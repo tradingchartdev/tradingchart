@@ -2,9 +2,9 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradingchart/src/render/geometry.dart';
-import 'package:tradingchart/src/render/scene.dart';
-import 'package:tradingchart/tradingchart.dart';
+import 'package:tradingchart_flutter/src/render/geometry.dart';
+import 'package:tradingchart_flutter/src/render/scene.dart';
+import 'package:tradingchart_flutter/tradingchart_flutter.dart';
 
 import 'helpers.dart';
 

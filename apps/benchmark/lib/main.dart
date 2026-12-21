@@ -5,7 +5,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:tradingchart/tradingchart.dart';
+import 'package:tradingchart_flutter/tradingchart_flutter.dart';
 
 const barCount = int.fromEnvironment('BARS', defaultValue: 50000);
 const exitWhenDone = bool.fromEnvironment('EXIT');

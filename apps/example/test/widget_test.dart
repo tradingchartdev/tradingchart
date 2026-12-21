@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradingchart/tradingchart.dart';
+import 'package:tradingchart_flutter/tradingchart_flutter.dart';
 import 'package:tradingchart_example/feed.dart';
 import 'package:tradingchart_example/main.dart';
 

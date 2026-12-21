@@ -350,7 +350,7 @@ class TradingChartState extends State<TradingChart>
       FlutterError.reportError(FlutterErrorDetails(
         exception: e,
         stack: stack,
-        library: 'tradingchart',
+        library: 'tradingchart_flutter',
         context: ErrorDescription('while loading older history'),
       ));
     } finally {
