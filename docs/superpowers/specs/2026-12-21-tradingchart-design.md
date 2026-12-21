@@ -231,7 +231,8 @@ Out (later versions): panes, chart types other than candles, log/percent scales,
 Rules for every version:
 - Every setting (theme, chart type, drawings, layouts, indicators) is plain JSON on the controller, so `tradingchart_ui` screens and app save/sync are UI over data that already exists.
 - Package roles: core = data, math, JSON models; widget = drawing and touch only (no dialogs); indicators = catalog; ui = ready-made screens; apps = feeds, watchlist, storage.
-- No third-party dependencies in published packages: only the Dart/Flutter SDK, our own packages, and (for `tradingchart_ui` only, decided in 0.5) packages published by flutter.dev.
+- No third-party dependencies in published packages: only the Dart/Flutter SDK and our own packages.
+- `tradingchart_ui` uses our own design on Flutter's basic widgets (no Material or Cupertino): the same look on every platform, styled by the same JSON theme as the chart. Behavior adapts to the device: layout by screen width (bottom sheet on phones, panel or popup on wide screens), mouse hover, right-click and keyboard shortcuts on desktop, touch and long-press on mobile.
 - Needs a server, so outside the packages: alerts, broker trading (`tradingchart_pro`).
 
 ## Later: commercial side (separate repos, not in this spec's scope)
