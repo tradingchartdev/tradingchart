@@ -7,7 +7,6 @@ import 'package:flutter/rendering.dart';
 
 import '../controller.dart';
 import '../legend.dart';
-import 'frame.dart';
 import 'geometry.dart';
 import 'label_cache.dart';
 import 'scene.dart';
@@ -34,37 +33,41 @@ class OverlayPainter extends CustomPainter {
     final c = controller;
     if (c.bars.isEmpty) return;
     final scene = ChartScene.compute(c, size);
-    final frame = scene.frame;
-    final plot = scene.main.plot;
-    if (plot.isEmpty) return;
+    if (scene.frame.plotWidth <= 0) return;
     final t = c.theme;
     labels
         .beginFrame(TextStyle(color: Color(t.labelText), fontSize: t.textSize));
 
+    final main = scene.main;
     final n = c.bars.length;
     final lastClose = c.bars.close(n - 1);
     final lastColor = lastClose >= c.bars.open(n - 1) ? t.upColor : t.downColor;
-    final ly = scene.main.price.priceToY(lastClose);
-    if (ly >= plot.top && ly <= plot.bottom) {
+    final ly = main.price.priceToY(lastClose);
+    if (main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom) {
       _line.color = Color(lastColor);
-      canvas.drawLine(Offset(plot.left, ly), Offset(plot.right, ly), _line);
-      _priceLabel(
-          canvas, scene.main.axis, ly, formatPrice(lastClose), lastColor);
+      canvas.drawLine(
+          Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
+      _priceLabel(canvas, main.axis, ly, formatPrice(lastClose), lastColor);
     }
 
     final pos = c.crosshair.value;
-    if (pos != null && plot.contains(pos)) {
+    final j = pos == null ? null : scene.frame.paneAt(pos);
+    if (pos != null && j != null) {
+      final pane = scene.panes[j];
       final i = barIndexAt(c, pos.dx, size)!;
       final x = scene.xOf(i);
       _dashes.clear();
-      dashLine(_dashes, plot.left, pos.dy, plot.right, pos.dy);
-      dashLine(_dashes, x, plot.top, x, plot.bottom);
+      dashLine(_dashes, pane.plot.left, pos.dy, pane.plot.right, pos.dy);
+      for (final p in scene.panes) {
+        dashLine(_dashes, x, p.plot.top, x, p.plot.bottom);
+      }
       _line.color = Color(t.crosshairColor);
       canvas.drawRawPoints(PointMode.lines, _dashes.view, _line);
-      _priceLabel(canvas, scene.main.axis, pos.dy,
-          formatPrice(scene.main.price.yToPrice(pos.dy)), t.labelBackground);
-      _timeLabel(canvas, frame, x, formatTime(c.bars.time(i).toInt()),
-          t.labelBackground);
+      final format = pane.isMain ? formatPrice : formatCompact;
+      _priceLabel(canvas, pane.axis, pos.dy,
+          format(pane.price.yToPrice(pos.dy)), t.labelBackground);
+      _timeLabel(canvas, scene.frame.timeAxis, x,
+          formatTime(c.bars.time(i).toInt()), t.labelBackground);
     }
     labels.endFrame();
   }
@@ -80,13 +83,12 @@ class OverlayPainter extends CustomPainter {
   }
 
   void _timeLabel(
-      Canvas canvas, ChartFrame frame, double x, String text, int background) {
+      Canvas canvas, Rect timeAxis, double x, String text, int background) {
     final p = labels.get(text);
     final w = p.width + 12;
-    final left = (x - w / 2)
-        .clamp(0.0, math.max(0.0, frame.timeAxis.right - w))
-        .toDouble();
-    final rect = Rect.fromLTWH(left, frame.timeAxis.top, w, p.height + 6);
+    final left =
+        (x - w / 2).clamp(0.0, math.max(0.0, timeAxis.right - w)).toDouble();
+    final rect = Rect.fromLTWH(left, timeAxis.top, w, p.height + 6);
     _fill.color = Color(background);
     canvas.drawRect(rect, _fill);
     p.paint(canvas, Offset(rect.left + 6, rect.top + 3));

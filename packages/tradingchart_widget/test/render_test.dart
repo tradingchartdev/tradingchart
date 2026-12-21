@@ -74,4 +74,43 @@ void main() {
     )));
     expect(find.text('custom ${c.bars[9].time}'), findsOneWidget);
   });
+
+  test('formatCompact', () {
+    expect(formatCompact(12.345), '12.35');
+    expect(formatCompact(1234), '1.23K');
+    expect(formatCompact(-4500000), '-4.50M');
+    expect(formatCompact(7e9), '7.00B');
+  });
+
+  testWidgets('three panes with crosshair', (tester) async {
+    final c = await pump(tester, size: const Size(600, 400));
+    c.addIndicator(Osc());
+    c.addIndicator(Hist());
+    c.crosshair.value = const Offset(300, 260);
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/three_panes.png'));
+  });
+
+  testWidgets('removing a pane under the crosshair does not throw',
+      (tester) async {
+    final c = await pump(tester, size: const Size(600, 400));
+    c.addIndicator(Osc());
+    c.crosshair.value = const Offset(300, 330);
+    await tester.pump();
+    c.removeIndicator('osc');
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(c.panes.panes.length, 1);
+  });
+
+  testWidgets('five panes in a tiny chart do not throw', (tester) async {
+    final c = await pump(tester, size: const Size(300, 150));
+    for (var i = 0; i < 4; i++) {
+      c.addIndicator(Ema(i + 2), newPane: true);
+    }
+    c.crosshair.value = const Offset(100, 100);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }

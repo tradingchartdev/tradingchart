@@ -37,3 +37,12 @@ class DefaultLegend extends StatelessWidget {
     );
   }
 }
+
+/// Short number for indicator values and their axes: 1.23K, 4.50M, 7.00B.
+String formatCompact(double v) {
+  final a = v.abs();
+  if (a >= 1e9) return '${(v / 1e9).toStringAsFixed(2)}B';
+  if (a >= 1e6) return '${(v / 1e6).toStringAsFixed(2)}M';
+  if (a >= 1e3) return '${(v / 1e3).toStringAsFixed(2)}K';
+  return v.toStringAsFixed(2);
+}

@@ -32,21 +32,23 @@ class BackgroundPainter extends CustomPainter {
     _fill.color = Color(t.background);
     canvas.drawRect(Offset.zero & size, _fill);
     final scene = ChartScene.compute(controller, size);
-    final frame = scene.frame;
-    final plot = scene.main.plot;
-    if (plot.isEmpty) return;
+    if (scene.frame.plotWidth <= 0) return;
     labels.beginFrame(TextStyle(color: Color(t.text), fontSize: t.textSize));
     _grid.clear();
 
-    final ticks = priceTicks(scene.main.price.min, scene.main.price.max,
-        math.max(2, plot.height ~/ 40));
-    for (final p in ticks) {
-      final y = scene.main.price.priceToY(p);
-      if (y < plot.top || y > plot.bottom) continue;
-      _grid.line(plot.left, y, plot.right, y);
-      final label = labels.get(formatPrice(p));
-      label.paint(
-          canvas, Offset(scene.main.axis.left + 6, y - label.height / 2));
+    for (final pane in scene.panes) {
+      final plot = pane.plot;
+      if (plot.height <= 0) continue;
+      final format = pane.isMain ? formatPrice : formatCompact;
+      final ticks = priceTicks(
+          pane.price.min, pane.price.max, math.max(2, plot.height ~/ 40));
+      for (final p in ticks) {
+        final y = pane.price.priceToY(p);
+        if (y < plot.top || y > plot.bottom) continue;
+        _grid.line(plot.left, y, plot.right, y);
+        final label = labels.get(format(p));
+        label.paint(canvas, Offset(pane.axis.left + 6, y - label.height / 2));
+      }
     }
 
     final range = scene.range;
@@ -58,22 +60,28 @@ class BackgroundPainter extends CustomPainter {
               (range.last - range.first)
           : 60000.0;
       final step = pickTimeStep(msPerBar / scene.viewport.barSpacing, 80);
+      final width = scene.frame.plotWidth;
       var lastX = double.negativeInfinity;
       for (final i
           in timeTickIndices(bars, range.first, range.last, step, offset)) {
         final x = scene.xOf(i);
-        if (x < plot.left || x > plot.right || x - lastX < 60) continue;
+        if (x < 0 || x > width || x - lastX < 60) continue;
         lastX = x;
-        _grid.line(x, plot.top, x, plot.bottom);
+        for (final pane in scene.panes) {
+          _grid.line(x, pane.plot.top, x, pane.plot.bottom);
+        }
         final label =
             labels.get(formatTimeLabel(bars.time(i).toInt() + offset, step));
         label.paint(
-            canvas, Offset(x - label.width / 2, frame.timeAxis.top + 4));
+            canvas, Offset(x - label.width / 2, scene.frame.timeAxis.top + 4));
       }
     }
 
-    _grid.line(plot.right, plot.top, plot.right, plot.bottom);
-    _grid.line(plot.left, plot.bottom, plot.right, plot.bottom);
+    for (final pane in scene.panes) {
+      final plot = pane.plot;
+      _grid.line(plot.right, plot.top, plot.right, plot.bottom);
+      _grid.line(plot.left, plot.bottom, plot.right, plot.bottom);
+    }
     _line.color = Color(t.grid);
     canvas.drawRawPoints(PointMode.lines, _grid.view, _line);
     labels.endFrame();
