@@ -1,4 +1,4 @@
-# tradingchart_flutter
+# tradingchart_widget
 
 Fast, customisable financial candlestick charts for Flutter.
 
@@ -12,11 +12,11 @@ Fast, customisable financial candlestick charts for Flutter.
 ## Quick start
 
 ```
-flutter pub add tradingchart_flutter
+flutter pub add tradingchart_widget
 ```
 
 ```dart
-import 'package:tradingchart_flutter/tradingchart_flutter.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 final controller = TradingChartController(pricePrecision: 5);
 controller.setBars(bars);            // List<Bar>, oldest first, UTC ms

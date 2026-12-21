@@ -4,7 +4,7 @@ Flutter financial charting packages, built from scratch for speed and customisat
 
 | Package | What |
 |---|---|
-| [tradingchart_flutter](packages/tradingchart_flutter) | The chart widget (start here) |
+| [tradingchart_widget](packages/tradingchart_widget) | The chart widget (start here) |
 | [tradingchart_core](packages/tradingchart_core) | Pure Dart core |
 
 Apps: `apps/example` (demo on generated offline data),
@@ -12,7 +12,7 @@ Apps: `apps/example` (demo on generated offline data),
 
     flutter pub get
     (cd packages/tradingchart_core && dart test)
-    (cd packages/tradingchart_flutter && flutter test)
+    (cd packages/tradingchart_widget && flutter test)
     (cd apps/example && flutter run)
 
 Licensed under Apache-2.0.

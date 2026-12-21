@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:tradingchart_flutter/tradingchart_flutter.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'feed.dart';
 

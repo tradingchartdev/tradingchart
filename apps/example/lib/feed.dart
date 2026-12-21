@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:tradingchart_flutter/tradingchart_flutter.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 typedef Tick = ({int time, double price});
 

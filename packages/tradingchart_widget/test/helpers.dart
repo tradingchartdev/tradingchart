@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
-import 'package:tradingchart_flutter/tradingchart_flutter.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 /// Deterministic random-walk 1-minute bars starting 2026-12-01 UTC.
 List<Bar> sampleBars(int n, {int seed = 1}) {
