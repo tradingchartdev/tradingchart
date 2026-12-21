@@ -19,3 +19,7 @@ E readEnum<E extends Enum>(
   return values.firstWhere((e) => e.name == name,
       orElse: () => throw FormatException('unknown $key "$name"'));
 }
+
+/// Reads [key] as an int, or null when absent or null.
+int? readOptInt(Map<String, Object?> json, String key) =>
+    json[key] == null ? null : readInt(json, key);

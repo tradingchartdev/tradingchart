@@ -6,7 +6,7 @@ import '../json.dart';
 import 'indicator.dart';
 
 /// Simple moving average.
-final class Sma implements Indicator {
+final class Sma extends Indicator {
   Sma(this.period, {this.source = PriceSource.close, this.color = 0xFFF2A93B}) {
     if (period < 1) {
       throw ArgumentError.value(period, 'period', 'must be >= 1');
@@ -29,7 +29,7 @@ final class Sma implements Indicator {
 
   @override
   late final List<PlotSpec> plots = [
-    PlotSpec(name: 'SMA $period', color: color),
+    LinePlot(name: 'SMA $period', color: color),
   ];
 
   @override
@@ -53,7 +53,7 @@ final class Sma implements Indicator {
 }
 
 /// Exponential moving average, seeded with the SMA of the first [period] bars.
-final class Ema implements Indicator {
+final class Ema extends Indicator {
   Ema(this.period, {this.source = PriceSource.close, this.color = 0xFF4C8DF6}) {
     if (period < 1) {
       throw ArgumentError.value(period, 'period', 'must be >= 1');
@@ -76,7 +76,7 @@ final class Ema implements Indicator {
 
   @override
   late final List<PlotSpec> plots = [
-    PlotSpec(name: 'EMA $period', color: color),
+    LinePlot(name: 'EMA $period', color: color),
   ];
 
   @override

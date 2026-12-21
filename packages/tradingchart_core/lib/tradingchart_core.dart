@@ -10,6 +10,7 @@ export 'src/scale/range_min_max.dart';
 export 'src/scale/time_ticks.dart';
 export 'src/indicators/indicator.dart';
 export 'src/indicators/moving_averages.dart';
+export 'src/indicators/volume.dart';
 export 'src/indicators/registry.dart';
 export 'src/json.dart';
 export 'src/model/template.dart';

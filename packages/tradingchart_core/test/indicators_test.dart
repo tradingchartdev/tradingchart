@@ -88,4 +88,61 @@ void main() {
       ..register('sma2', (j) => Sma(readInt(j, 'p')));
     expect(r.fromJson({'type': 'sma2', 'p': 7}).id, 'sma_7_close');
   });
+
+  test('Volume copies bar volume, sits on its own scale', () {
+    final s = BarSeries()
+      ..setAll([
+        const Bar(time: 0, open: 1, high: 2, low: 0, close: 2, volume: 5),
+        const Bar(time: 1, open: 2, high: 3, low: 1, close: 1, volume: 7),
+      ]);
+    final v = Volume();
+    expect(run(v, s), [5, 7]);
+    expect((v.id, v.ownScale, v.placement),
+        ('volume', true, IndicatorPlacement.overlay));
+    expect(v.title, 'Vol');
+    final plot = v.plots.single as HistogramPlot;
+    expect(plot.colorBy, HistogramColorBy.bar);
+    expect(plot.up, isNull);
+  });
+
+  test('histogram colours: sign, fading, bar direction', () {
+    const h =
+        HistogramPlot(name: 'h', up: 1, down: 2, upFading: 3, downFading: 4);
+    expect(h.colorOf(2, 1, false), 1);
+    expect(h.colorOf(1, 2, false), 3);
+    expect(h.colorOf(-2, -1, true), 2);
+    expect(h.colorOf(-1, -2, true), 4);
+    expect(h.colorOf(1, double.nan, false), 1);
+    const b =
+        HistogramPlot(name: 'b', up: 1, down: 2, colorBy: HistogramColorBy.bar);
+    expect(b.colorOf(5, 1, false), 2);
+    expect(b.colorOf(5, 1, true), 1);
+    const plain = HistogramPlot(name: 'p');
+    expect(plain.colorOf(1, 0, true), isNull);
+  });
+
+  test('defaults: no levels, no fills, not own scale, title from first plot',
+      () {
+    final e = Ema(20);
+    expect(e.levels, isEmpty);
+    expect(e.fills, isEmpty);
+    expect(e.ownScale, isFalse);
+    expect(e.title, 'EMA 20');
+    expect(e.plots.single, isA<LinePlot>());
+  });
+
+  test('PlotFill targets a plot or a level', () {
+    const a = PlotFill.plots(0, 1, color: 9);
+    const b = PlotFill.level(0, 2, color: 9);
+    expect((a.plotB, a.levelB), (1, null));
+    expect((b.plotB, b.levelB), (null, 2));
+  });
+
+  test('registry rebuilds Volume, rejects bad colours', () {
+    final r = IndicatorRegistry();
+    final v = r.fromJson(Volume(up: 1).toJson()) as Volume;
+    expect((v.up, v.down), (1, null));
+    expect(() => r.fromJson({'type': 'volume', 'up': 'red'}),
+        throwsFormatException);
+  });
 }

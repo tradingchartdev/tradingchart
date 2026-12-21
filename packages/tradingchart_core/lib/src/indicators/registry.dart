@@ -1,13 +1,19 @@
 import '../json.dart';
 import 'indicator.dart';
 import 'moving_averages.dart';
+import 'volume.dart';
 
 typedef IndicatorFactory = Indicator Function(Map<String, Object?> json);
 
 /// Rebuilds indicators from JSON by their `type`. Users add their own types.
 final class IndicatorRegistry {
   IndicatorRegistry([Map<String, IndicatorFactory> extra = const {}])
-      : _factories = {'sma': Sma.fromJson, 'ema': Ema.fromJson, ...extra};
+      : _factories = {
+          'sma': Sma.fromJson,
+          'ema': Ema.fromJson,
+          'volume': Volume.fromJson,
+          ...extra,
+        };
 
   final Map<String, IndicatorFactory> _factories;
 

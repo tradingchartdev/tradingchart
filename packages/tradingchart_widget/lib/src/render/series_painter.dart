@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/rendering.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
 import 'geometry.dart';
@@ -41,8 +42,10 @@ class SeriesPainter extends CustomPainter {
       for (var p = 0; p < plots.length; p++) {
         if (_lines.length <= n) _lines.add(FloatBuffer());
         final buffer = _lines[n++];
+        final plot = plots[p];
+        if (plot is! LinePlot) continue;
         buildLine(buffer, values[p], scene);
-        _segments(canvas, buffer, plots[p].color, plots[p].width);
+        _segments(canvas, buffer, plot.color, plot.width);
       }
     }
     canvas.restore();
