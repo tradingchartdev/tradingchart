@@ -111,33 +111,34 @@ abstract interface class Indicator {
 
 ### 3.4 Theme and template
 
-`ChartTheme`: background, grid, text colour/size, candle up/down body/border/wick, volume up/down,
-crosshair colour/style, last-price line. `ChartTheme.light()`, `ChartTheme.dark()`, `copyWith`, `toJson`/`fromJson`.
+`ChartTheme`: background, grid, text colour/size, candle up/down body and wick, volume up/down,
+crosshair colour, axis label background/text. Constants `ChartTheme.light` and `ChartTheme.dark`, `copyWith`,
+`toJson`/`fromJson`. Candle borders come later.
 
 `ChartTemplate` (v0.1 minimal): `{ type: 'template', version: 1, theme, indicators: [...] }`.
 `fromJson` validates and rejects unknown versions and bad values with `FormatException` (hostile JSON).
-Indicators are rebuilt from JSON through an `IndicatorRegistry` (`id prefix -> factory`), which users can extend.
+Indicators are rebuilt from JSON through an `IndicatorRegistry` (`type` field -> factory), which users can extend.
 
 ## 4. Widget (`tradingchart`)
 
 ### 4.1 Public API (v0.1)
 
 ```dart
-final controller = TradingChartController(pricePrecision: 5);
+final controller = TradingChartController(pricePrecision: 5, theme: ChartTheme.dark);
 controller.setBars(bars);                 // List<Bar>
 controller.updateLast(bar);               // live tick: replace or append
 controller.addIndicator(Ema(20));
 
 TradingChart(
   controller: controller,
-  theme: ChartTheme.dark(),
   timeZoneOffset: Duration.zero,          // label clock; data stays UTC
   onNeedHistory: (oldestTime) async {     // called once when the user scrolls near the left edge
     controller.prependBars(await myApi.olderThan(oldestTime));
   },
 )
 ```
-Controller also: `prependBars`, `removeIndicator`, `scrollToLast()`, `template` getter / `applyTemplate()`.
+Controller also: `prependBars`, `removeIndicator`, `scrollToLast()`, `theme` (settable), `template` getter /
+`applyTemplate()`. The controller owns theme and indicators, so a template is the controller's whole look.
 
 ### 4.2 Rendering
 
@@ -153,7 +154,8 @@ Rules (hard requirements):
 - Candle bodies: one `drawVertices` call for up, one for down. Wicks: one `drawRawPoints(PointMode.lines)` per colour.
   Volume: one `drawVertices` per colour. Indicator lines: one `drawRawPoints(PointMode.polygon)` per plot.
 - Level of detail: when `barSpacing < 2`, draw one high-low line per pixel column instead of candles.
-- No allocation inside `paint()`: `Paint` objects and `Float32List` vertex buffers are created once and grown on demand.
+- No per-bar allocation inside `paint()`: `Paint` objects and `Float32List` vertex buffers are created once and
+  grown on demand (a handful of small objects per frame, such as `Vertices`, is fine).
 - Axis labels: `TextPainter` cache keyed by label text, evicted when the label leaves the screen.
 
 ### 4.3 Gestures
@@ -163,13 +165,15 @@ One raw `Listener` (plus `MouseRegion` for hover), our own state machine:
 - pinch / mouse wheel / trackpad: zoom anchored at the focal point
 - long press (touch) or hover (mouse): crosshair, snapped to bar centre; drag after long press moves it
 - double tap: `scrollToLast()`
-- near the left edge with `onNeedHistory` set: one call at a time, until it completes
+- near the left edge with `onNeedHistory` set: one call at a time, until it completes. If a call adds no bars,
+  history is treated as exhausted until the next `setBars`
 
 ### 4.4 Extension points (v0.1)
 
 - Custom indicators: implement `Indicator`, register in `IndicatorRegistry` for JSON.
 - `legendBuilder`: replace the OHLC legend widget.
-- `priceFormatter` / `timeFormatter`: replace axis and crosshair label formatting.
+- `priceFormatter`: replaces price formatting (axis, crosshair, last price, legend).
+- `timeFormatter`: replaces the crosshair time label. Time axis ticks keep their built-in short formats.
 
 Custom series painters and drawing tools come later.
 
@@ -183,20 +187,22 @@ Custom series painters and drawing tools come later.
 ## 6. Testing
 
 - Core: `package:test` unit tests for `BarSeries`, `Viewport`, `PriceScale`, `RangeMinMax`, indicators
-  (values compared with KLineChart output for the same bars, fixtures in `test/fixtures/`), JSON round trip
+  (hand-computed vectors using KLineChart's formulas: SMA seed, then 2/(n+1) smoothing), JSON round trip
   and hostile JSON.
 - Widget: `flutter_test` widget tests for gestures (pan, zoom anchor, crosshair) and golden tests for
   light/dark themes, empty series, LOD mode.
 - Benchmark (`apps/benchmark`): 10k / 50k / 200k bars, scripted pan + pinch + 10 ticks/s, records
-  `FrameTiming` build and raster times in profile mode. Same scenarios against deriv_chart, fl_k_chart,
-  candlesticks (benchmark app only, never a package dependency).
+  `FrameTiming` build and raster times in profile mode. Running the same scenarios against deriv_chart,
+  fl_k_chart and candlesticks is a separate plan after v0.1 (benchmark app only, never a package dependency);
+  the README benchmark table waits for it.
 - v0.1 target: at 50k bars, p90 frame time (build + raster) under 8 ms on a mid-range Android phone
   (Snapdragon 7-series class), so 60 Hz holds with room to spare.
 
 ## 7. CI and publishing
 
-- `ci.yml` on every push and pull request: `dart format --set-exit-if-changed`, `dart analyze --fatal-infos`,
-  core tests, widget tests, goldens (Linux runner), `pana` score check.
+- `ci.yml` on every push and pull request (macOS runner, the same OS the goldens are made on):
+  `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos`, core tests, widget tests with goldens,
+  example test. `pana` runs locally before each release.
 - `publish.yml`: Dart team's reusable publish workflow, triggered by tags `tradingchart_core-v*` and `tradingchart-v*`.
 - Each package: README (GIF, 10-line quick start, benchmark table), CHANGELOG, example, dartdoc on every public API.
 - Semver. Anything unfinished is marked `@experimental`.
