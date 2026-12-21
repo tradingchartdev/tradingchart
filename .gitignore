@@ -6,3 +6,6 @@ build/
 
 # Local-only live feed for testing. Never commit.
 apps/example/lib/local/
+
+# Golden test diff output
+**/test/failures/

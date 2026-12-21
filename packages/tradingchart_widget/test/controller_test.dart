@@ -194,4 +194,15 @@ void main() {
       ['volume']
     ]);
   });
+
+  test('fills and levels pointing outside the indicator are rejected', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    expect(() => c.addIndicator(BadFill()), throwsArgumentError);
+    expect(c.indicatorCount, 1);
+    expect(
+        () => c.applyTemplate(
+            ChartTemplate(theme: ChartTheme.dark, indicators: [BadFill()])),
+        throwsArgumentError);
+    expect(c.indicatorAt(0).id, 'volume');
+  });
 }

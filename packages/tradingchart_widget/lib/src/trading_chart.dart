@@ -83,6 +83,10 @@ class TradingChartState extends State<TradingChart>
   final _legendIndex = ValueNotifier<int?>(null);
   late Listenable _legendInputs;
   int? _resizing;
+  int? _resizePointer;
+
+  /// Pointers that went down on a legend button: not chart gestures.
+  final _legendPointers = <int>{};
   double _resizeY = 0;
   MouseCursor _cursor = MouseCursor.defer;
 
@@ -195,7 +199,14 @@ class TradingChartState extends State<TradingChart>
               Positioned.fill(
                   child:
                       RepaintBoundary(child: CustomPaint(painter: _overlay))),
-              Positioned.fill(child: _legends()),
+              Positioned.fill(
+                // Runs before the chart's Listener, so a press on a legend
+                // button never pans, scrubs or double-taps the chart.
+                child: Listener(
+                  onPointerDown: (e) => _legendPointers.add(e.pointer),
+                  child: _legends(),
+                ),
+              ),
             ]),
           ),
         ),
@@ -221,6 +232,10 @@ class TradingChartState extends State<TradingChart>
   void _resize(double y) {
     final f = _frame, d = _resizing!;
     final panes = _c.panes.panes;
+    if (d + 1 >= panes.length) {
+      _resizing = null;
+      return;
+    }
     final ha = f.panes[d].height, hb = f.panes[d + 1].height;
     final total = ha + hb;
     if (total <= 0) return;
@@ -241,12 +256,15 @@ class TradingChartState extends State<TradingChart>
   }
 
   void _down(PointerDownEvent e) {
+    if (_legendPointers.contains(e.pointer)) return;
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
+    if (_resizing != null) return;
     if (_pointers.length == 1) {
       final d = _frame.dividerAt(e.localPosition.dy);
       if (d != null) {
         _resizing = d;
+        _resizePointer = e.pointer;
         _resizeY = e.localPosition.dy;
         return;
       }
@@ -273,7 +291,7 @@ class TradingChartState extends State<TradingChart>
     if (!_pointers.containsKey(e.pointer)) return;
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null) {
-      _resize(e.localPosition.dy);
+      if (e.pointer == _resizePointer) _resize(e.localPosition.dy);
       return;
     }
     if (_pointers.length >= 2) {
@@ -298,9 +316,10 @@ class TradingChartState extends State<TradingChart>
   }
 
   void _up(PointerEvent e) {
+    if (_legendPointers.remove(e.pointer)) return;
     _pointers.remove(e.pointer);
     if (_resizing != null) {
-      if (_pointers.isEmpty) _resizing = null;
+      if (e.pointer == _resizePointer) _resizing = null;
       return;
     }
     _longPress?.cancel();

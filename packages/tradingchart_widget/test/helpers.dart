@@ -104,3 +104,20 @@ final class Blank extends Indicator {
   @override
   Map<String, Object?> toJson() => {'type': 'blank'};
 }
+
+/// One plot, but a fill that points at plot 3: invalid.
+final class BadFill extends Indicator {
+  @override
+  String get id => 'bad';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+  @override
+  final List<PlotSpec> plots = const [LinePlot(name: 'Bad', color: 0xFFFFFFFF)];
+  @override
+  final List<PlotFill> fills = const [PlotFill.plots(0, 3, color: 0x33FFFFFF)];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {}
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'bad'};
+}

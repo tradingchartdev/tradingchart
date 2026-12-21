@@ -128,6 +128,7 @@ class TradingChartController extends ChangeNotifier {
       throw ArgumentError(
           'indicator "${indicator.id}" is already on the chart');
     }
+    _checkOutputs(indicator);
     final toNew = newPane ||
         (pane == null && indicator.placement == IndicatorPlacement.pane);
     _panes = _panes.withIndicator(indicator.id,
@@ -191,6 +192,7 @@ class TradingChartController extends ChangeNotifier {
     if (ids.toSet().length != ids.length) {
       throw ArgumentError('template has duplicate indicator ids');
     }
+    t.indicators.forEach(_checkOutputs);
     final error = t.panes.check(ids);
     if (error != null) throw ArgumentError('template panes: $error');
     _active
@@ -200,6 +202,18 @@ class TradingChartController extends ChangeNotifier {
     _panes = t.panes;
     _theme = t.theme;
     notifyListeners();
+  }
+
+  /// Throws [ArgumentError] if a fill names a plot or level that [x] lacks.
+  static void _checkOutputs(Indicator x) {
+    bool plot(int? i) => i == null || (i >= 0 && i < x.plots.length);
+    bool level(int? i) => i == null || (i >= 0 && i < x.levels.length);
+    for (final f in x.fills) {
+      if (!plot(f.plotA) || !plot(f.plotB) || !level(f.levelB)) {
+        throw ArgumentError(
+            'indicator "${x.id}" has a fill outside its plots or levels');
+      }
+    }
   }
 
   void _rebuildAll() {

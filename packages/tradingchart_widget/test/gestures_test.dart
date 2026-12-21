@@ -234,4 +234,50 @@ void main() {
     expect(c.indexOfIndicator('osc'), -1);
     expect(c.panes.panes.length, 1);
   });
+
+  testWidgets('a second finger does not move a divider being dragged',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    const y = 370 / 1.35 + 3;
+    final a = await tester.startGesture(const Offset(300, y));
+    await a.moveBy(const Offset(0, -20));
+    final w = c.panes.main.weight;
+    final b = await tester.startGesture(const Offset(500, 50));
+    await b.moveBy(const Offset(0, 30));
+    expect(c.panes.main.weight, w);
+    await a.up();
+    await b.up();
+  });
+
+  testWidgets('panes closing during a divider drag do not throw',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    const y = 370 / 1.35 + 3;
+    final a = await tester.startGesture(const Offset(300, y));
+    c.removeIndicator('volume');
+    await tester.pump();
+    await a.moveBy(const Offset(0, -20));
+    await a.up();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('double tap on a legend button does not jump to the last bar',
+      (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(500));
+    var opened = 0;
+    await tester.pumpWidget(host(
+        TradingChart(controller: c, onIndicatorSettings: (_) => opened++)));
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
+    await tester.pump();
+    await tester.tap(find.text('⚙'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('⚙'));
+    await tester.pump();
+    expect(opened, 2);
+    expect(c.viewport.value.rightIndex, 100);
+  });
 }
