@@ -3,3 +3,6 @@ build/
 .idea/
 *.iml
 .DS_Store
+
+# Local-only live feed for testing. Never commit.
+apps/example/lib/local/
