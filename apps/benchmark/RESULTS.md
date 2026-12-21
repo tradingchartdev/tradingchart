@@ -12,3 +12,15 @@ Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and aut
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.
 Android: `flutter run --profile -d <device> --dart-define=BARS=50000` and read the BENCH line from the console.
+
+## Android: Xiaomi 11T Pro (2107113SG), Android 14, Impeller/Vulkan, 120 Hz
+
+Profile mode, 2026-12-21. 10 s run (5 s pan, 5 s zoom) with 10 ticks/s. Times in ms.
+
+| Bars | Frames | Build p50 | Build p90 | Build p99 | Raster p50 | Raster p90 | Raster p99 | p90 build + raster |
+|---|---|---|---|---|---|---|---|---|
+| 10,000 | 1176 | 1.00 | 1.45 | 2.77 | 2.66 | 3.94 | 5.04 | 5.39 |
+| 50,000 | 1163 | 0.99 | 1.46 | 2.71 | 2.70 | 4.17 | 4.98 | 5.63 |
+| 200,000 | 1166 | 0.99 | 1.40 | 2.50 | 2.70 | 4.13 | 5.12 | 5.53 |
+
+Target (p90 build + raster under 8 ms): met at every size.

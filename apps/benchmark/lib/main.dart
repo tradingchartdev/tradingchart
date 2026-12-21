@@ -109,7 +109,8 @@ class _BenchPageState extends State<BenchPage>
         'raster_p$p': pct(raster, p),
       },
     };
-    stdout.writeln('BENCH ${jsonEncode(report)}');
+    // ignore: avoid_print
+    print('BENCH ${jsonEncode(report)}');
     setState(
       () => _result = const JsonEncoder.withIndent('  ').convert(report),
     );
