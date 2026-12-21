@@ -23,7 +23,7 @@ Success means:
 | Monorepo tool | Dart pub workspaces (Dart 3.6+; local SDK is 3.12.2). No melos |
 | License | Apache-2.0 |
 | Contributions | Copyright-assignment CLA via CLA Assistant, active before the first outside pull request |
-| Publisher | Verified publisher `tradingchart.dev` on pub.dev |
+| Publisher | Verified publisher `flutter.tradingchart.dev` on pub.dev (DNS TXT on that subdomain). `tradingchart.dev` stays the live charting site |
 | Releases | First release by hand, then GitHub Actions automated publishing on tags `<package>-v<version>` |
 | Docs + demo | `flutter.tradingchart.dev` (Flutter web build of the example app), on the existing server |
 | Data | Packages never fetch data. The user supplies bars and ticks |
