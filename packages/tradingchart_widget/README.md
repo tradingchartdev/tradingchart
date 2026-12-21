@@ -34,6 +34,19 @@ socket.listen((bar) => controller.updateLast(bar));
 
 The package never fetches data: use any REST, WebSocket or other source.
 
+## Formatting prices and times
+
+```dart
+// Declare once (top level, static or a State field), not inline in build().
+String formatPrice(double p) => '\$${p.toStringAsFixed(2)}';
+
+TradingChart(controller: controller, priceFormatter: formatPrice);
+```
+
+A formatter written inline in `build()` is a new function on every rebuild, so
+the chart has to rebuild its painters each time. Keep it in one place and the
+chart stays at full speed.
+
 ## Templates
 
 ```dart

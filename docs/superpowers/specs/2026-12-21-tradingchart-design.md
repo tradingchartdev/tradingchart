@@ -19,7 +19,7 @@ Success means:
 | Topic | Decision |
 |---|---|
 | Location | Local Mac, `/Volumes/external/App/tradingchart`, one GitHub repo (public later) |
-| Packages | `tradingchart_core`, `tradingchart`, `tradingchart_ui` (later), `tradingchart_script` (later) |
+| Packages | `tradingchart_core`, `tradingchart_widget`, `tradingchart_ui` (later), `tradingchart_script` (later) |
 | Monorepo tool | Dart pub workspaces (Dart 3.6+; local SDK is 3.12.2). No melos |
 | License | Apache-2.0 |
 | Contributions | Copyright-assignment CLA via CLA Assistant, active before the first outside pull request |
@@ -32,7 +32,7 @@ Success means:
 | Platforms | Android, iOS, web, macOS, Windows, Linux |
 | Reference oracle | The KLineChart web app on tradingchart.dev: same bars must give the same indicator values |
 
-Names: `tradingchart`, `tradingchart_core`, `tradingchart_script` are free on pub.dev (checked 2026-12-21).
+Names: pub.dev rejected `tradingchart` and `tradingchart_flutter` as too similar to `trading_chart` and `trading_chart_flutter` (it ignores underscores), so the widget package is `tradingchart_widget`. Published 2026-12-21: `tradingchart_core` and `tradingchart_widget`. Check underscore variants before naming a new package.
 Never use "TradingView" or "Pine" in package names or store text (TradingView trademarks).
 
 ## 1. Repository layout
@@ -44,7 +44,7 @@ tradingchart/
   CONTRIBUTING.md            how to contribute + CLA link
   packages/
     tradingchart_core/       pure Dart
-    tradingchart/            Flutter widget + engine
+    tradingchart_widget/     Flutter widget + engine
   apps/
     example/                 quick start + every feature, also the web demo
     benchmark/               frame-time benchmark app
@@ -59,7 +59,7 @@ tradingchart/
 | Package | Owns | Never contains |
 |---|---|---|
 | `tradingchart_core` | Bar storage, viewport and scale math, range min/max, indicator math, plot model, theme/template/layout models and their JSON | `dart:ui`, Flutter, I/O |
-| `tradingchart` | Widgets, painters, gestures, controller, extension points | Network, persistence, app UI (dialogs, toolbars) |
+| `tradingchart_widget` | Widgets, painters, gestures, controller, extension points | Network, persistence, app UI (dialogs, toolbars) |
 | `tradingchart_ui` (later) | Ready-made settings dialog, indicator picker, drawing toolbar, layout picker | Engine code |
 | `tradingchart_script` (later) | Lexer, parser, shared IR, bar-by-bar runtime in an isolate | Rendering |
 
@@ -119,7 +119,7 @@ crosshair colour, axis label background/text. Constants `ChartTheme.light` and `
 `fromJson` validates and rejects unknown versions and bad values with `FormatException` (hostile JSON).
 Indicators are rebuilt from JSON through an `IndicatorRegistry` (`type` field -> factory), which users can extend.
 
-## 4. Widget (`tradingchart`)
+## 4. Widget (`tradingchart_widget`)
 
 ### 4.1 Public API (v0.1)
 
@@ -203,7 +203,7 @@ Custom series painters and drawing tools come later.
 - `ci.yml` on every push and pull request (macOS runner, the same OS the goldens are made on):
   `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos`, core tests, widget tests with goldens,
   example test. `pana` runs locally before each release.
-- `publish.yml`: Dart team's reusable publish workflow, triggered by tags `tradingchart_core-v*` and `tradingchart-v*`.
+- `publish.yml`: Dart team's reusable publish workflow, triggered by tags `tradingchart_core-v*` and `tradingchart_widget-v*`.
 - Each package: README (GIF, 10-line quick start, benchmark table), CHANGELOG, example, dartdoc on every public API.
 - Semver. Anything unfinished is marked `@experimental`.
 
@@ -232,7 +232,7 @@ Out (later versions): panes, chart types other than candles, log/percent scales,
 
 | Repo | License | Contents |
 |---|---|---|
-| `tradingchart` (public) | Apache-2.0 | core, widget, indicators, ui, script |
+| `tradingchartdev/tradingchart` (public repo) | Apache-2.0 | core, widget, indicators, ui, script |
 | `tradingchart_pro` (private) | Commercial | trading module (order panel, positions, order lines on the chart), broker connectors; depends on the public packages from pub.dev |
 | FIX gateway (private, Go, on the server) | Commercial | FIX 4.4 sessions to brokers/LPs, WebSocket/REST for the app. FIX never runs inside the Flutter app |
 

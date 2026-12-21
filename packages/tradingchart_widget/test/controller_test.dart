@@ -79,6 +79,15 @@ void main() {
     expect(c.plotValues(0)[0][999], closeTo(998, 1e-6));
   });
 
+  test('plotValues has one value per bar', () {
+    final c = TradingChartController()
+      ..setBars([at(0, 1), at(60, 2), at(120, 3)]);
+    c.addIndicator(Sma(2));
+    expect(c.plotValues(0)[0].length, 3);
+    c.updateLast(at(180, 4));
+    expect(c.plotValues(0)[0].length, 4);
+  });
+
   test('template round trip', () {
     final c = TradingChartController()..setBars(sampleBars(50));
     c.addIndicator(Ema(20));

@@ -1,6 +1,6 @@
 name: tradingchart_widget
 description: Fast, customisable financial candlestick charts for Flutter - volume, indicators, crosshair, pan and zoom, live updates, themes and templates.
-version: 0.1.0
+version: 0.1.1
 homepage: https://flutter.tradingchart.dev
 repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_widget
 issue_tracker: https://github.com/tradingchartdev/tradingchart/issues

@@ -56,7 +56,12 @@ class TradingChartController extends ChangeNotifier {
   Indicator indicatorAt(int k) => _active[k].indicator;
 
   /// `plotValues(k)[p][i]`: plot p of indicator k at bar i (NaN = none).
-  List<Float64List> plotValues(int k) => _active[k].out;
+  /// Each list has one value per bar. Views, not copies: read them right
+  /// away, the next data change can replace them.
+  List<Float64List> plotValues(int k) => [
+        for (final values in _active[k].out)
+          Float64List.sublistView(values, 0, _bars.length)
+      ];
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
 
   /// Replaces all bars and scrolls to the last one.
