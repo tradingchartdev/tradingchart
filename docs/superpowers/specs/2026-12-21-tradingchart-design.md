@@ -25,7 +25,8 @@ Success means:
 | Contributions | Copyright-assignment CLA via CLA Assistant, active before the first outside pull request |
 | Publisher | Verified publisher `flutter.tradingchart.dev` on pub.dev (DNS TXT on that subdomain). `tradingchart.dev` stays the live charting site |
 | Releases | First release by hand, then GitHub Actions automated publishing on tags `<package>-v<version>` |
-| Docs + demo | `flutter.tradingchart.dev` (Flutter web build of the example app), on the existing server |
+| Website | `flutter.tradingchart.dev` on the existing server: feature tour, live demo (Flutter web build of the example app), benchmark results, guides. Built after v0.1 is published |
+| API docs | pub.dev's automatic dartdoc (`pub.dev/documentation/<package>/latest`), linked from the website. Not self-hosted |
 | Data | Packages never fetch data. The user supplies bars and ticks |
 | Dependencies | core: Dart SDK only. widget: Flutter SDK + core only. Example app: official Dart/Flutter packages only |
 | Platforms | Android, iOS, web, macOS, Windows, Linux |
