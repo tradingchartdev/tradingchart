@@ -222,8 +222,18 @@ Out (later versions): panes, chart types other than candles, log/percent scales,
 | Version | Adds |
 |---|---|
 | 0.1 | Section 8 |
-| 0.2 | Indicator panes (shared X, own Y, resizable), RSI, MACD, Bollinger, more plot kinds, chart types (bars, line, area, Heikin Ashi), log/percent scale |
+| 0.2 | Indicator panes (shared X, own Y, resizable), more plot kinds, chart types (bars, line, area, Heikin Ashi), log/percent scale. New package `tradingchart_indicators`: full catalog (MACD, RSI, BOLL, KDJ, ATR, Ichimoku...) written from scratch on our incremental `Indicator` interface; KLineChart output is used only as a test oracle, no code copied |
 | 0.3 | Drawings in world coordinates (time, price): trend line, horizontal line, rectangle, Fibonacci, magnet |
 | 0.4 | `ChartGrid` split layouts with sync (symbol, interval, crosshair, time), `ChartLayout` JSON |
 | 0.5 | `tradingchart_ui`: settings dialog, indicator picker, drawing toolbar, layout picker; `apps/terminal` |
 | 0.6+ | `tradingchart_script`: Pine-style subset (`indicator`, `input.*`, `var`, `:=`, `if`/`for`, tuples, `ta.*`, `math.*`, `plot`, `plotshape`, `hline`, `bgcolor`, `fill`), then an MQL-style front end on the same IR |
+
+## Later: commercial side (separate repos, not in this spec's scope)
+
+| Repo | License | Contents |
+|---|---|---|
+| `tradingchart` (public) | Apache-2.0 | core, widget, indicators, ui, script |
+| `tradingchart_pro` (private) | Commercial | trading module (order panel, positions, order lines on the chart), broker connectors; depends on the public packages from pub.dev |
+| FIX gateway (private, Go, on the server) | Commercial | FIX 4.4 sessions to brokers/LPs, WebSocket/REST for the app. FIX never runs inside the Flutter app |
+
+Longer term: broker subscriptions with a client dashboard (white-label terminal, like cTrader's model).
