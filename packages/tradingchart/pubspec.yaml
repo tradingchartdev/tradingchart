@@ -2,6 +2,8 @@ name: tradingchart
 description: Fast, customisable financial candlestick charts for Flutter - volume, indicators, crosshair, pan and zoom, live updates, themes and templates.
 version: 0.1.0
 homepage: https://flutter.tradingchart.dev
+repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart
+issue_tracker: https://github.com/tradingchartdev/tradingchart/issues
 topics: [chart, finance, trading, candlestick]
 environment:
   sdk: ^3.6.0
