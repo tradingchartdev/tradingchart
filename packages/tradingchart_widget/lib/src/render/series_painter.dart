@@ -8,14 +8,16 @@ import '../controller.dart';
 import 'geometry.dart';
 import 'scene.dart';
 
-/// Volume, wicks, candle bodies and indicator lines: a few batched draw calls.
+/// Per pane: own-scale indicators (volume), candles (main pane), then the
+/// other indicators' fills, plots and levels. A few batched draw calls each.
 class SeriesPainter extends CustomPainter {
   SeriesPainter(this.controller)
       : super(repaint: Listenable.merge([controller, controller.viewport]));
 
   final TradingChartController controller;
   final _geometry = SeriesGeometry();
-  final _lines = <FloatBuffer>[];
+  final _buffer = FloatBuffer();
+  final _byColor = <int, FloatBuffer>{};
   final _fill = Paint()..style = PaintingStyle.fill;
   final _stroke = Paint()
     ..style = PaintingStyle.stroke
@@ -26,29 +28,58 @@ class SeriesPainter extends CustomPainter {
     final scene = ChartScene.compute(controller, size);
     if (scene.range == null) return;
     final t = controller.theme;
-    final g = _geometry..build(controller.bars, scene);
-    canvas.save();
-    canvas.clipRect(scene.frame.plot);
-    _vertices(canvas, g.upVolume, t.volumeUpColor);
-    _vertices(canvas, g.downVolume, t.volumeDownColor);
-    _segments(canvas, g.upWicks, t.upWickColor, 1);
-    _segments(canvas, g.downWicks, t.downWickColor, 1);
-    _vertices(canvas, g.upBodies, t.upColor);
-    _vertices(canvas, g.downBodies, t.downColor);
-    var n = 0;
-    for (var k = 0; k < controller.indicatorCount; k++) {
-      final plots = controller.indicatorAt(k).plots;
-      final values = controller.plotValues(k);
-      for (var p = 0; p < plots.length; p++) {
-        if (_lines.length <= n) _lines.add(FloatBuffer());
-        final buffer = _lines[n++];
-        final plot = plots[p];
-        if (plot is! LinePlot) continue;
-        buildLine(buffer, values[p], scene);
-        _segments(canvas, buffer, plot.color, plot.width);
+    for (final pane in scene.panes) {
+      if (pane.plot.isEmpty) continue;
+      canvas.save();
+      canvas.clipRect(pane.plot);
+      for (final k in pane.indicators) {
+        if (pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
+      }
+      if (pane.isMain) {
+        final g = _geometry..build(controller.bars, scene);
+        _segments(canvas, g.upWicks, t.upWickColor, 1);
+        _segments(canvas, g.downWicks, t.downWickColor, 1);
+        _vertices(canvas, g.upBodies, t.upColor);
+        _vertices(canvas, g.downBodies, t.downColor);
+      }
+      for (final k in pane.indicators) {
+        if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
+      }
+      canvas.restore();
+    }
+  }
+
+  void _indicator(
+      Canvas canvas, ChartScene scene, PaneScene pane, int k, ChartTheme t) {
+    final ind = controller.indicatorAt(k);
+    final values = controller.plotValues(k);
+    final s = pane.scaleOf(k);
+    for (final f in ind.fills) {
+      final b = f.plotB;
+      final l = f.levelB;
+      buildFill(_buffer, values[f.plotA], scene, s,
+          b: b == null ? null : values[b],
+          level: l == null ? null : ind.levels[l].value);
+      _vertices(canvas, _buffer, f.color);
+    }
+    for (var p = 0; p < ind.plots.length; p++) {
+      switch (ind.plots[p]) {
+        case LinePlot(:final color, :final width):
+          buildLine(_buffer, values[p], scene, s);
+          _segments(canvas, _buffer, color, width);
+        case final HistogramPlot h:
+          buildHistogram(_byColor, values[p], h, controller.bars, scene, s, t);
+          _byColor.forEach((color, b) => _vertices(canvas, b, color));
       }
     }
-    canvas.restore();
+    for (final l in ind.levels) {
+      final y = s.priceToY(l.value);
+      _buffer.clear();
+      l.dashed
+          ? dashLine(_buffer, pane.plot.left, y, pane.plot.right, y)
+          : _buffer.line(pane.plot.left, y, pane.plot.right, y);
+      _segments(canvas, _buffer, l.color, l.width);
+    }
   }
 
   void _vertices(Canvas canvas, FloatBuffer b, int color) {

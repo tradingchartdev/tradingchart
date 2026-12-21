@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:tradingchart_core/tradingchart_core.dart';
 
-import 'frame.dart';
 import 'scene.dart';
 
 /// Growable float buffer reused across frames, so drawing allocates nothing
@@ -47,6 +46,20 @@ final class FloatBuffer {
     length = n;
   }
 
+  void triangle(
+      double x1, double y1, double x2, double y2, double x3, double y3) {
+    _room(6);
+    final d = _data;
+    var n = length;
+    d[n++] = x1;
+    d[n++] = y1;
+    d[n++] = x2;
+    d[n++] = y2;
+    d[n++] = x3;
+    d[n++] = y3;
+    length = n;
+  }
+
   void _room(int n) {
     if (length + n <= _data.length) return;
     final next = Float32List(math.max(_data.length * 2, length + n));
@@ -55,33 +68,26 @@ final class FloatBuffer {
   }
 }
 
-/// Candle, wick and volume geometry for one frame, split by colour.
+/// Candle and wick geometry for one frame in the main pane, split by colour.
 final class SeriesGeometry {
   final upBodies = FloatBuffer();
   final downBodies = FloatBuffer();
   final upWicks = FloatBuffer();
   final downWicks = FloatBuffer();
-  final upVolume = FloatBuffer();
-  final downVolume = FloatBuffer();
 
   void build(BarData bars, ChartScene scene) {
     upBodies.clear();
     downBodies.clear();
     upWicks.clear();
     downWicks.clear();
-    upVolume.clear();
-    downVolume.clear();
     final range = scene.range;
     if (range == null) return;
+    final s = scene.main.price;
     if (scene.viewport.barSpacing < 2) {
-      _compressed(bars, scene, range.first, range.last);
+      _compressed(bars, scene, s, range.first, range.last);
       return;
     }
-    final s = scene.price;
-    final plot = scene.frame.plot;
-    final half =
-        math.max(0.5, (scene.viewport.barSpacing * 0.8).floorToDouble() / 2);
-    final volHeight = plot.height * ChartFrame.volumeShare;
+    final half = barHalfWidth(scene);
     for (var i = range.first; i <= range.last; i++) {
       final x = scene.xOf(i);
       final o = bars.open(i), c = bars.close(i);
@@ -92,35 +98,21 @@ final class SeriesGeometry {
       (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
       (up ? upWicks : downWicks)
           .line(x, s.priceToY(bars.high(i)), x, s.priceToY(bars.low(i)));
-      if (scene.volumeMax > 0) {
-        final h = bars.volume(i) / scene.volumeMax * volHeight;
-        (up ? upVolume : downVolume)
-            .rect(x - half, plot.bottom - h, x + half, plot.bottom);
-      }
     }
   }
 
   /// Several bars per pixel: one high-low line per pixel column.
-  void _compressed(BarData bars, ChartScene scene, int first, int last) {
-    final s = scene.price;
-    final plot = scene.frame.plot;
-    final volHeight = plot.height * ChartFrame.volumeShare;
+  void _compressed(
+      BarData bars, ChartScene scene, PriceScale s, int first, int last) {
     var col = scene.xOf(first).floor();
     var open = bars.open(first), close = bars.close(first);
     var high = bars.high(first), low = bars.low(first);
-    var volume = bars.volume(first);
 
     void flush() {
-      final up = close >= open;
       final x = col + 0.5;
       final yh = s.priceToY(high);
       final yl = math.max(s.priceToY(low), yh + 1);
-      (up ? upWicks : downWicks).line(x, yh, x, yl);
-      if (scene.volumeMax > 0) {
-        final h = volume / scene.volumeMax * volHeight;
-        (up ? upVolume : downVolume)
-            .rect(col.toDouble(), plot.bottom - h, col + 1.0, plot.bottom);
-      }
+      (close >= open ? upWicks : downWicks).line(x, yh, x, yl);
     }
 
     for (var i = first + 1; i <= last; i++) {
@@ -131,11 +123,9 @@ final class SeriesGeometry {
         open = bars.open(i);
         high = bars.high(i);
         low = bars.low(i);
-        volume = bars.volume(i);
       } else {
         high = math.max(high, bars.high(i));
         low = math.min(low, bars.low(i));
-        volume = math.max(volume, bars.volume(i));
       }
       close = bars.close(i);
     }
@@ -143,16 +133,105 @@ final class SeriesGeometry {
   }
 }
 
+/// Half the width of a candle body or histogram bar.
+double barHalfWidth(ChartScene scene) =>
+    math.max(0.5, (scene.viewport.barSpacing * 0.8).floorToDouble() / 2);
+
 /// Segments between neighbouring finite values of one plot.
-void buildLine(FloatBuffer out, Float64List values, ChartScene scene) {
+void buildLine(
+    FloatBuffer out, Float64List values, ChartScene scene, PriceScale s) {
   out.clear();
   final range = scene.range;
   if (range == null) return;
-  final s = scene.price;
   for (var i = range.first; i < range.last; i++) {
     final a = values[i], b = values[i + 1];
     if (a.isFinite && b.isFinite) {
       out.line(scene.xOf(i), s.priceToY(a), scene.xOf(i + 1), s.priceToY(b));
     }
+  }
+}
+
+/// Histogram bars from zero to each value, grouped by ARGB colour in [out]
+/// (every buffer in [out] is cleared first). Below 2 px per bar, one bar per
+/// pixel column: the largest value in that column.
+void buildHistogram(
+    Map<int, FloatBuffer> out,
+    Float64List values,
+    HistogramPlot plot,
+    BarData bars,
+    ChartScene scene,
+    PriceScale s,
+    ChartTheme theme) {
+  for (final b in out.values) {
+    b.clear();
+  }
+  final range = scene.range;
+  if (range == null) return;
+  final base = s.priceToY(0).clamp(s.top, s.bottom).toDouble();
+
+  void bar(int i, double left, double right) {
+    final v = values[i];
+    if (!v.isFinite) return;
+    final barUp = bars.close(i) >= bars.open(i);
+    final prev = i > 0 ? values[i - 1] : double.nan;
+    final color = plot.colorOf(v, prev, barUp) ??
+        (plot.isUp(v, barUp) ? theme.volumeUpColor : theme.volumeDownColor);
+    final y = s.priceToY(v);
+    out
+        .putIfAbsent(color, FloatBuffer.new)
+        .rect(left, math.min(y, base), right, math.max(y, base));
+  }
+
+  if (scene.viewport.barSpacing >= 2) {
+    final half = barHalfWidth(scene);
+    for (var i = range.first; i <= range.last; i++) {
+      final x = scene.xOf(i);
+      bar(i, x - half, x + half);
+    }
+    return;
+  }
+  var col = scene.xOf(range.first).floor();
+  var best = range.first;
+  for (var i = range.first + 1; i <= range.last; i++) {
+    final c = scene.xOf(i).floor();
+    if (c != col) {
+      bar(best, col.toDouble(), col + 1.0);
+      col = c;
+      best = i;
+    } else if (!(values[best].abs() >= values[i].abs())) {
+      best = i;
+    }
+  }
+  bar(best, col.toDouble(), col + 1.0);
+}
+
+/// Triangles shading between [a] and either [b] or a fixed [level].
+void buildFill(FloatBuffer out, Float64List a, ChartScene scene, PriceScale s,
+    {Float64List? b, double? level}) {
+  out.clear();
+  final range = scene.range;
+  if (range == null) return;
+  double other(int i) => b != null ? b[i] : level ?? double.nan;
+  for (var i = range.first; i < range.last; i++) {
+    final a0 = a[i], a1 = a[i + 1], b0 = other(i), b1 = other(i + 1);
+    if (!(a0.isFinite && a1.isFinite && b0.isFinite && b1.isFinite)) continue;
+    final x0 = scene.xOf(i), x1 = scene.xOf(i + 1);
+    final ya0 = s.priceToY(a0), ya1 = s.priceToY(a1);
+    final yb0 = s.priceToY(b0), yb1 = s.priceToY(b1);
+    out
+      ..triangle(x0, ya0, x1, ya1, x1, yb1)
+      ..triangle(x0, ya0, x1, yb1, x0, yb0);
+  }
+}
+
+/// A dashed line (4 px on, 4 px off) appended to [out].
+void dashLine(FloatBuffer out, double x1, double y1, double x2, double y2) {
+  const on = 4.0, period = 8.0;
+  final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+  if (length == 0) return;
+  final dx = (x2 - x1) / length, dy = (y2 - y1) / length;
+  for (var d = 0.0; d < length; d += period) {
+    final e = math.min(d + on, length);
+    out.line(x1 + dx * d, y1 + dy * d, x1 + dx * e, y1 + dy * e);
   }
 }

@@ -195,13 +195,13 @@ class TradingChartState extends State<TradingChart>
     });
   }
 
-  Rect get _plot => ChartFrame.of(_size).plot;
+  double get _plotWidth =>
+      math.max(0.0, _size.width - ChartFrame.priceAxisWidth);
   ChartViewport get _vp => _c.viewport.value;
 
   void _setViewport(ChartViewport v) {
-    final plot = _plot;
-    _c.viewport.value = v.clamp(_c.bars.length, plot.width);
-    _maybeLoadHistory(plot.width);
+    _c.viewport.value = v.clamp(_c.bars.length, _plotWidth);
+    _maybeLoadHistory(_plotWidth);
   }
 
   void _down(PointerDownEvent e) {
@@ -231,7 +231,7 @@ class TradingChartState extends State<TradingChart>
     if (_pointers.length >= 2) {
       final d = _spread(), p = _pinchDistance;
       if (p != null && p > 0 && d > 0) {
-        _setViewport(_vp.zoom(d / p, _focal().dx - _plot.left, _plot.width));
+        _setViewport(_vp.zoom(d / p, _focal().dx, _plotWidth));
       }
       _pinchDistance = d;
       return;
@@ -289,8 +289,8 @@ class TradingChartState extends State<TradingChart>
       final s = event as PointerScrollEvent;
       final d = s.scrollDelta;
       if (d.dy != 0) {
-        _setViewport(_vp.zoom(math.exp(-d.dy / 300),
-            s.localPosition.dx - _plot.left, _plot.width));
+        _setViewport(
+            _vp.zoom(math.exp(-d.dy / 300), s.localPosition.dx, _plotWidth));
       } else if (d.dx != 0) {
         _setViewport(_vp.pan(-d.dx));
       }
@@ -300,9 +300,8 @@ class TradingChartState extends State<TradingChart>
   void _panZoom(PointerPanZoomUpdateEvent e) {
     final ratio = e.scale / _trackpadScale;
     _trackpadScale = e.scale;
-    _setViewport(_vp
-        .pan(e.panDelta.dx)
-        .zoom(ratio, e.localPosition.dx - _plot.left, _plot.width));
+    _setViewport(
+        _vp.pan(e.panDelta.dx).zoom(ratio, e.localPosition.dx, _plotWidth));
   }
 
   double _spread() {

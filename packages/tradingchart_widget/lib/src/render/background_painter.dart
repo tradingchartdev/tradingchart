@@ -33,20 +33,20 @@ class BackgroundPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, _fill);
     final scene = ChartScene.compute(controller, size);
     final frame = scene.frame;
-    final plot = frame.plot;
+    final plot = scene.main.plot;
     if (plot.isEmpty) return;
     labels.beginFrame(TextStyle(color: Color(t.text), fontSize: t.textSize));
     _grid.clear();
 
-    final ticks = priceTicks(
-        scene.price.min, scene.price.max, math.max(2, plot.height ~/ 40));
+    final ticks = priceTicks(scene.main.price.min, scene.main.price.max,
+        math.max(2, plot.height ~/ 40));
     for (final p in ticks) {
-      final y = scene.price.priceToY(p);
+      final y = scene.main.price.priceToY(p);
       if (y < plot.top || y > plot.bottom) continue;
       _grid.line(plot.left, y, plot.right, y);
       final label = labels.get(formatPrice(p));
       label.paint(
-          canvas, Offset(frame.priceAxis.left + 6, y - label.height / 2));
+          canvas, Offset(scene.main.axis.left + 6, y - label.height / 2));
     }
 
     final range = scene.range;

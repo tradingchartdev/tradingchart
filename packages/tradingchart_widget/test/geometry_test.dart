@@ -41,7 +41,6 @@ void main() {
     expect(g.upBodies.view[0], 173);
     // Doji body is 1 px tall: floats are l,t,r,t,r,b,l,t,r,b,l,b.
     expect(g.upBodies.view[17] - g.upBodies.view[13], 1);
-    expect(g.upVolume.length + g.downVolume.length, 36);
   });
 
   test('flat market draws 1 px bodies', () {
@@ -69,8 +68,9 @@ void main() {
   test('lines skip NaN gaps', () {
     final c = TradingChartController()..setBars(sampleBars(4));
     final out = FloatBuffer();
-    buildLine(out, Float64List.fromList([1, double.nan, 3, 4]),
-        ChartScene.compute(c, size));
+    final scene = ChartScene.compute(c, size);
+    buildLine(out, Float64List.fromList([1, double.nan, 3, 4]), scene,
+        scene.main.price);
     expect(out.length, 4);
   });
 
@@ -88,5 +88,50 @@ void main() {
     expect(barIndexAt(c, 176, size), 0);
     expect(barIndexAt(c, -1000, size), 0);
     expect(barIndexAt(c, 235, size), 2);
+  });
+
+  test('volume histogram: by bar direction, bottom 20%, theme colours', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final out = <int, FloatBuffer>{};
+    final plot = c.indicatorAt(0).plots.single as HistogramPlot;
+    buildHistogram(out, c.plotValues(0)[0], plot, c.bars, scene,
+        scene.main.scaleOf(0), ChartTheme.dark);
+    expect(out[ChartTheme.dark.volumeUpColor]!.length, 24); // up + doji
+    expect(out[ChartTheme.dark.volumeDownColor]!.length, 12);
+    final v = out[ChartTheme.dark.volumeUpColor]!.view;
+    expect(v[1], closeTo(176 - 176 * 0.2, 1e-3)); // top of a full bar
+    expect(v[5], closeTo(176, 1e-3)); // bottom
+  });
+
+  test('histogram reuses buffers and clears them', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final out = <int, FloatBuffer>{};
+    final plot = c.indicatorAt(0).plots.single as HistogramPlot;
+    for (var n = 0; n < 2; n++) {
+      buildHistogram(out, c.plotValues(0)[0], plot, c.bars, scene,
+          scene.main.scaleOf(0), ChartTheme.dark);
+    }
+    expect(out[ChartTheme.dark.volumeDownColor]!.length, 12);
+  });
+
+  test('fill to a level skips NaN', () {
+    final c = TradingChartController()..setBars(sampleBars(4));
+    final scene = ChartScene.compute(c, size);
+    final out = FloatBuffer();
+    buildFill(out, Float64List.fromList([1, 2, 3, 4]), scene, scene.main.price,
+        level: 2.5);
+    expect(out.length, 36); // 3 quads x 2 triangles x 6 floats
+    buildFill(out, Float64List.fromList([1, double.nan, 3, 4]), scene,
+        scene.main.price,
+        level: 2.5);
+    expect(out.length, 12);
+  });
+
+  test('dashLine makes 4 px dashes every 8 px', () {
+    final out = FloatBuffer();
+    dashLine(out, 0, 0, 16, 0);
+    expect(out.view.toList(), [0, 0, 4, 0, 8, 0, 12, 0]);
   });
 }

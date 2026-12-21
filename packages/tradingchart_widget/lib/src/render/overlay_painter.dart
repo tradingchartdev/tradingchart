@@ -35,7 +35,7 @@ class OverlayPainter extends CustomPainter {
     if (c.bars.isEmpty) return;
     final scene = ChartScene.compute(c, size);
     final frame = scene.frame;
-    final plot = frame.plot;
+    final plot = scene.main.plot;
     if (plot.isEmpty) return;
     final t = c.theme;
     labels
@@ -44,11 +44,12 @@ class OverlayPainter extends CustomPainter {
     final n = c.bars.length;
     final lastClose = c.bars.close(n - 1);
     final lastColor = lastClose >= c.bars.open(n - 1) ? t.upColor : t.downColor;
-    final ly = scene.price.priceToY(lastClose);
+    final ly = scene.main.price.priceToY(lastClose);
     if (ly >= plot.top && ly <= plot.bottom) {
       _line.color = Color(lastColor);
       canvas.drawLine(Offset(plot.left, ly), Offset(plot.right, ly), _line);
-      _priceLabel(canvas, frame, ly, formatPrice(lastClose), lastColor);
+      _priceLabel(
+          canvas, scene.main.axis, ly, formatPrice(lastClose), lastColor);
     }
 
     final pos = c.crosshair.value;
@@ -56,34 +57,23 @@ class OverlayPainter extends CustomPainter {
       final i = barIndexAt(c, pos.dx, size)!;
       final x = scene.xOf(i);
       _dashes.clear();
-      _dash(plot.left, pos.dy, plot.right, pos.dy);
-      _dash(x, plot.top, x, plot.bottom);
+      dashLine(_dashes, plot.left, pos.dy, plot.right, pos.dy);
+      dashLine(_dashes, x, plot.top, x, plot.bottom);
       _line.color = Color(t.crosshairColor);
       canvas.drawRawPoints(PointMode.lines, _dashes.view, _line);
-      _priceLabel(canvas, frame, pos.dy,
-          formatPrice(scene.price.yToPrice(pos.dy)), t.labelBackground);
+      _priceLabel(canvas, scene.main.axis, pos.dy,
+          formatPrice(scene.main.price.yToPrice(pos.dy)), t.labelBackground);
       _timeLabel(canvas, frame, x, formatTime(c.bars.time(i).toInt()),
           t.labelBackground);
     }
     labels.endFrame();
   }
 
-  void _dash(double x1, double y1, double x2, double y2) {
-    const on = 4.0, period = 8.0;
-    final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
-    if (length == 0) return;
-    final dx = (x2 - x1) / length, dy = (y2 - y1) / length;
-    for (var d = 0.0; d < length; d += period) {
-      final e = math.min(d + on, length);
-      _dashes.line(x1 + dx * d, y1 + dy * d, x1 + dx * e, y1 + dy * e);
-    }
-  }
-
   void _priceLabel(
-      Canvas canvas, ChartFrame frame, double y, String text, int background) {
+      Canvas canvas, Rect axis, double y, String text, int background) {
     final p = labels.get(text);
-    final rect = Rect.fromLTWH(frame.priceAxis.left, y - p.height / 2 - 2,
-        frame.priceAxis.width, p.height + 4);
+    final rect = Rect.fromLTWH(
+        axis.left, y - p.height / 2 - 2, axis.width, p.height + 4);
     _fill.color = Color(background);
     canvas.drawRect(rect, _fill);
     p.paint(canvas, Offset(rect.left + 6, rect.top + 2));

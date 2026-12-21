@@ -38,10 +38,6 @@ class TradingChartController extends ChangeNotifier {
   final _priceRange = RangeMinMax();
   RangeQuery get priceRange => _priceRange;
 
-  /// Volume of every bar in `high`, for the volume scale.
-  final _volumeRange = RangeMinMax();
-  RangeQuery get volumeRange => _volumeRange;
-
   final List<_Active> _active = [];
   int _epoch = 0;
   ChartTheme _theme;
@@ -117,7 +113,6 @@ class TradingChartController extends ChangeNotifier {
     }
     final i = _bars.length - 1;
     _priceRange.set(i, bar.low, bar.high);
-    _volumeRange.set(i, 0, bar.volume);
     for (final a in _active) {
       _update(a, i);
     }
@@ -209,7 +204,6 @@ class TradingChartController extends ChangeNotifier {
 
   void _rebuildAll() {
     _priceRange.build(_bars.length, bars.low, bars.high);
-    _volumeRange.build(_bars.length, (_) => 0, bars.volume);
     _active.forEach(_recompute);
   }
 

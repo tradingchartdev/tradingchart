@@ -6,56 +6,134 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 import '../controller.dart';
 import 'frame.dart';
 
+/// One pane's rect, scale and visible indicators for one frame.
+final class PaneScene {
+  const PaneScene(
+      this.pane, this.plot, this.axis, this.price, this.indicators, this.own);
+
+  final Pane pane;
+  final Rect plot;
+  final Rect axis;
+  final PriceScale price;
+
+  /// Controller indexes of the visible indicators, bottom to top.
+  final List<int> indicators;
+
+  /// Own scales of own-scale indicators that share this pane.
+  final Map<int, PriceScale> own;
+
+  bool get isMain => pane.id == PaneLayout.mainId;
+
+  PriceScale scaleOf(int k) => own[k] ?? price;
+}
+
 /// What the painters share for one frame: layout, visible bars and scales.
 final class ChartScene {
-  const ChartScene._(
-      this.frame, this.viewport, this.range, this.price, this.volumeMax);
+  const ChartScene._(this.frame, this.viewport, this.range, this.panes);
 
   static ChartScene compute(TradingChartController c, Size size) {
-    final frame = ChartFrame.of(size);
+    final layout = c.panes.panes;
+    final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);
     final v = c.viewport.value;
-    final range = v.visibleRange(frame.plot.width, c.bars.length);
-    var low = double.infinity, high = double.negativeInfinity, volumeMax = 0.0;
+    final range = v.visibleRange(frame.plotWidth, c.bars.length);
+    return ChartScene._(frame, v, range, [
+      for (var j = 0; j < layout.length; j++)
+        _pane(c, layout[j], frame.panes[j], frame.axes[j], range),
+    ]);
+  }
+
+  static PaneScene _pane(TradingChartController c, Pane pane, Rect plot,
+      Rect axis, ({int first, int last})? range) {
+    final ks = [
+      for (final id in pane.indicatorIds)
+        if (!pane.hidden.contains(id) && c.indexOfIndicator(id) >= 0)
+          c.indexOfIndicator(id),
+    ];
+    final isMain = pane.id == PaneLayout.mainId;
+    final shared = [
+      for (final k in ks)
+        if (c.indicatorAt(k).ownScale) k
+    ];
+    final rest = [
+      for (final k in ks)
+        if (!c.indicatorAt(k).ownScale) k
+    ];
+    // Own-scale indicators alone in a pane use the pane's scale.
+    final alone = !isMain && rest.isEmpty;
+    var low = double.infinity, high = double.negativeInfinity;
     if (range != null) {
-      final r = c.priceRange.query(range.first, range.last);
-      low = r.low;
-      high = r.high;
-      for (var k = 0; k < c.indicatorCount; k++) {
-        for (var p = 0; p < c.indicatorAt(k).plots.length; p++) {
-          final q = c.plotRange(k, p).query(range.first, range.last);
-          low = math.min(low, q.low);
-          high = math.max(high, q.high);
-        }
+      if (isMain) {
+        final r = c.priceRange.query(range.first, range.last);
+        low = r.low;
+        high = r.high;
       }
-      volumeMax = c.volumeRange.query(range.first, range.last).high;
+      for (final k in alone ? ks : rest) {
+        final r = _indicatorRange(c, k, range);
+        low = math.min(low, r.low);
+        high = math.max(high, r.high);
+      }
     }
     if (!low.isFinite || !high.isFinite) {
       low = 0;
       high = 1;
     }
+    final own = <int, PriceScale>{};
+    if (!alone && range != null) {
+      for (final k in shared) {
+        final r = _indicatorRange(c, k, range);
+        final lo = r.low.isFinite ? math.min(0.0, r.low) : 0.0;
+        final hi = r.high.isFinite && r.high > lo ? r.high : lo + 1;
+        own[k] = PriceScale(
+            top: plot.bottom - plot.height * ChartFrame.ownScaleShare,
+            bottom: plot.bottom,
+            min: lo,
+            max: hi);
+      }
+    }
     final price = PriceScale.fit(
-        top: frame.plot.top, bottom: frame.plot.bottom, low: low, high: high);
-    return ChartScene._(
-        frame, v, range, price, volumeMax.isFinite ? volumeMax : 0);
+        top: plot.top, bottom: plot.bottom, low: low, high: high);
+    return PaneScene(pane, plot, axis, price, ks, own);
+  }
+
+  /// Min/max of indicator [k] over [range], including 0 for histograms and
+  /// every level. Infinite when it has no finite value.
+  static ({double low, double high}) _indicatorRange(
+      TradingChartController c, int k, ({int first, int last}) range) {
+    final ind = c.indicatorAt(k);
+    var low = double.infinity, high = double.negativeInfinity;
+    for (var p = 0; p < ind.plots.length; p++) {
+      final q = c.plotRange(k, p).query(range.first, range.last);
+      low = math.min(low, q.low);
+      high = math.max(high, q.high);
+      if (ind.plots[p] is HistogramPlot && q.low.isFinite) {
+        low = math.min(low, 0);
+        high = math.max(high, 0);
+      }
+    }
+    for (final l in ind.levels) {
+      low = math.min(low, l.value);
+      high = math.max(high, l.value);
+    }
+    return (low: low, high: high);
   }
 
   final ChartFrame frame;
   final ChartViewport viewport;
   final ({int first, int last})? range;
-  final PriceScale price;
-  final double volumeMax;
+  final List<PaneScene> panes;
+
+  PaneScene get main => panes.firstWhere((p) => p.isMain);
 
   /// Centre x (box coordinates) of bar [i].
-  double xOf(int i) =>
-      frame.plot.left + viewport.indexToX(i.toDouble(), frame.plot.width);
+  double xOf(int i) => viewport.indexToX(i.toDouble(), frame.plotWidth);
 }
 
 /// Bar under box x, clamped to the data. Null without bars or plot.
 int? barIndexAt(TradingChartController c, double x, Size size) {
-  final plot = ChartFrame.of(size).plot;
-  if (c.bars.isEmpty || plot.width <= 0) return null;
+  final width = size.width - ChartFrame.priceAxisWidth;
+  if (c.bars.isEmpty || width <= 0) return null;
   return c.viewport.value
-      .xToIndex(x - plot.left, plot.width)
+      .xToIndex(x, width)
       .round()
       .clamp(0, c.bars.length - 1);
 }
