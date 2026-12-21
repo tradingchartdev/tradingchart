@@ -10,13 +10,17 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 /// [viewport] and [crosshair] are separate notifiers, so panning and moving
 /// the crosshair never rebuild widgets.
 class TradingChartController extends ChangeNotifier {
+  /// [volume]: start with the [Volume] indicator on the main pane.
   TradingChartController(
-      {this.pricePrecision = 2, ChartTheme theme = ChartTheme.dark})
+      {this.pricePrecision = 2,
+      ChartTheme theme = ChartTheme.dark,
+      bool volume = true})
       : _theme = theme {
     if (pricePrecision < 0 || pricePrecision > 12) {
       throw ArgumentError.value(
           pricePrecision, 'pricePrecision', 'must be 0..12');
     }
+    if (volume) addIndicator(Volume());
   }
 
   final int pricePrecision;
@@ -51,6 +55,16 @@ class TradingChartController extends ChangeNotifier {
     _theme = value;
     notifyListeners();
   }
+
+  PaneLayout _panes = const PaneLayout();
+
+  /// Panes top to bottom and the indicators in each. Change them through the
+  /// controller's methods.
+  PaneLayout get panes => _panes;
+
+  /// Index of indicator [id] for [indicatorAt] and [plotValues], or -1.
+  int indexOfIndicator(String id) =>
+      _active.indexWhere((a) => a.indicator.id == id);
 
   int get indicatorCount => _active.length;
   Indicator indicatorAt(int k) => _active[k].indicator;
@@ -110,20 +124,59 @@ class TradingChartController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Throws [ArgumentError] if an indicator with the same id is on the chart.
-  void addIndicator(Indicator indicator) {
-    if (_active.any((a) => a.indicator.id == indicator.id)) {
+  /// Adds [indicator] on top of [pane], or in a new pane at the bottom when
+  /// [newPane] is true. Without either, its [Indicator.placement] decides.
+  /// Throws [ArgumentError] (changing nothing) for a duplicate id or an
+  /// unknown pane.
+  void addIndicator(Indicator indicator, {String? pane, bool newPane = false}) {
+    if (indexOfIndicator(indicator.id) >= 0) {
       throw ArgumentError(
           'indicator "${indicator.id}" is already on the chart');
     }
+    final toNew = newPane ||
+        (pane == null && indicator.placement == IndicatorPlacement.pane);
+    _panes = _panes.withIndicator(indicator.id,
+        pane: toNew ? null : pane ?? PaneLayout.mainId);
     final a = _Active(indicator);
     _active.add(a);
     _recompute(a);
     notifyListeners();
   }
 
+  /// Removes indicator [id]; its pane closes if it was the last one there.
   void removeIndicator(String id) {
+    if (indexOfIndicator(id) < 0) return;
     _active.removeWhere((a) => a.indicator.id == id);
+    _panes = _panes.without(id);
+    notifyListeners();
+  }
+
+  /// Moves indicator [id] to pane [toPane], or to a new pane at the bottom
+  /// when [newPane] is true. Throws [ArgumentError] for unknown ids.
+  void moveIndicator(String id, {String? toPane, bool newPane = false}) {
+    if (!newPane && toPane == null) {
+      throw ArgumentError('give toPane or newPane: true');
+    }
+    _panes = _panes.moved(id, toPane: newPane ? null : toPane);
+    notifyListeners();
+  }
+
+  /// Moves pane [paneId] to position [toIndex] (0 = top).
+  void movePane(String paneId, int toIndex) {
+    _panes = _panes.movedPane(paneId, toIndex);
+    notifyListeners();
+  }
+
+  /// Sets pane weights (shares of the height). Throws [ArgumentError] for
+  /// unknown panes and weights that are not > 0.
+  void resizePanes(Map<String, double> weights) {
+    _panes = _panes.resized(weights);
+    notifyListeners();
+  }
+
+  /// A hidden indicator keeps computing but is not drawn or autoscaled.
+  void setIndicatorHidden(String id, bool hidden) {
+    _panes = _panes.withHidden(id, hidden);
     notifyListeners();
   }
 
@@ -131,19 +184,25 @@ class TradingChartController extends ChangeNotifier {
       viewport.value = viewport.value.followLast(_bars.length);
 
   ChartTemplate get template => ChartTemplate(
-      theme: _theme, indicators: [for (final a in _active) a.indicator]);
+      theme: _theme,
+      indicators: [for (final a in _active) a.indicator],
+      panes: _panes);
 
-  /// Replaces theme and indicators. Throws [ArgumentError] (changing nothing)
-  /// if two indicators share an id.
+  /// Replaces theme, indicators and panes. Throws [ArgumentError] (changing
+  /// nothing) if two indicators share an id or the panes do not hold exactly
+  /// the template's indicators.
   void applyTemplate(ChartTemplate t) {
-    final ids = {for (final i in t.indicators) i.id};
-    if (ids.length != t.indicators.length) {
+    final ids = [for (final i in t.indicators) i.id];
+    if (ids.toSet().length != ids.length) {
       throw ArgumentError('template has duplicate indicator ids');
     }
+    final error = t.panes.check(ids);
+    if (error != null) throw ArgumentError('template panes: $error');
     _active
       ..clear()
       ..addAll(t.indicators.map(_Active.new));
     _active.forEach(_recompute);
+    _panes = t.panes;
     _theme = t.theme;
     notifyListeners();
   }

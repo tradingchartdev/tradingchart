@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -30,3 +31,76 @@ Widget host(Widget child, {Size size = const Size(800, 400)}) => Directionality(
         child: SizedBox.fromSize(size: size, child: child),
       ),
     );
+
+/// close - 100, in its own pane, with +-1 levels and a fill to level 0.
+final class Osc extends Indicator {
+  @override
+  String get id => 'osc';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+  @override
+  final List<PlotSpec> plots = const [LinePlot(name: 'Osc', color: 0xFF4C8DF6)];
+  @override
+  final List<Level> levels = const [
+    Level(1, color: 0xFF888888),
+    Level(-1, color: 0xFF888888),
+  ];
+  @override
+  final List<PlotFill> fills = const [PlotFill.level(0, 0, color: 0x334C8DF6)];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = bars.close(i) - 100;
+    }
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'osc'};
+}
+
+/// close - open as a histogram with fading colours, in its own pane.
+final class Hist extends Indicator {
+  @override
+  String get id => 'hist';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+  @override
+  final List<PlotSpec> plots = const [
+    HistogramPlot(
+        name: 'Hist',
+        up: 0xFF1DB98A,
+        down: 0xFFE5484D,
+        upFading: 0x881DB98A,
+        downFading: 0x88E5484D),
+  ];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = bars.close(i) - bars.open(i);
+    }
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'hist'};
+}
+
+/// All values NaN, in its own pane.
+final class Blank extends Indicator {
+  @override
+  String get id => 'blank';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+  @override
+  final List<PlotSpec> plots = const [
+    LinePlot(name: 'Blank', color: 0xFFFFFFFF)
+  ];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = double.nan;
+    }
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'blank'};
+}

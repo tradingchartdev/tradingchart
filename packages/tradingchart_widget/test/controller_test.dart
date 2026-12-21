@@ -55,7 +55,7 @@ void main() {
   });
 
   test('indicators compute, update live and can be removed', () {
-    final c = TradingChartController()
+    final c = TradingChartController(volume: false)
       ..setBars([at(0, 1), at(60, 2), at(120, 3)]);
     c.addIndicator(Sma(2));
     expect(c.indicatorCount, 1);
@@ -71,7 +71,7 @@ void main() {
   });
 
   test('indicator buffers grow with many live bars', () {
-    final c = TradingChartController()..setBars([at(0, 1)]);
+    final c = TradingChartController(volume: false)..setBars([at(0, 1)]);
     c.addIndicator(Ema(3));
     for (var t = 1; t < 1000; t++) {
       c.updateLast(at(t * 60, t.toDouble()));
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('plotValues has one value per bar', () {
-    final c = TradingChartController()
+    final c = TradingChartController(volume: false)
       ..setBars([at(0, 1), at(60, 2), at(120, 3)]);
     c.addIndicator(Sma(2));
     expect(c.plotValues(0)[0].length, 3);
@@ -89,10 +89,11 @@ void main() {
   });
 
   test('template round trip', () {
-    final c = TradingChartController()..setBars(sampleBars(50));
+    final c = TradingChartController(volume: false)..setBars(sampleBars(50));
     c.addIndicator(Ema(20));
     c.theme = ChartTheme.light;
-    final other = TradingChartController()..setBars(sampleBars(50));
+    final other = TradingChartController(volume: false)
+      ..setBars(sampleBars(50));
     other.applyTemplate(c.template);
     expect(other.theme, ChartTheme.light);
     expect(other.indicatorAt(0).id, 'ema_20_close');
@@ -116,5 +117,81 @@ void main() {
   test('bad precision throws', () {
     expect(
         () => TradingChartController(pricePrecision: -1), throwsArgumentError);
+  });
+
+  List<List<String>> layout(TradingChartController c) =>
+      [for (final p in c.panes.panes) p.indicatorIds];
+
+  test('volume is on the main pane by default', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    expect(layout(c), [
+      ['volume']
+    ]);
+    expect(c.plotValues(0)[0][3], c.bars.volume(3));
+    expect(TradingChartController(volume: false).indicatorCount, 0);
+  });
+
+  test('pane indicators open panes, stack, move and close', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    c.addIndicator(Osc());
+    c.addIndicator(Hist(), pane: 'pane_1');
+    c.addIndicator(Ema(5), newPane: true);
+    expect(layout(c), [
+      ['volume'],
+      ['osc', 'hist'],
+      ['ema_5_close']
+    ]);
+    c.moveIndicator('ema_5_close', toPane: 'main');
+    c.moveIndicator('volume', newPane: true);
+    expect(layout(c), [
+      ['ema_5_close'],
+      ['osc', 'hist'],
+      ['volume']
+    ]);
+    c.removeIndicator('osc');
+    c.removeIndicator('hist');
+    expect(layout(c), [
+      ['ema_5_close'],
+      ['volume']
+    ]);
+    c.movePane('main', 1);
+    expect(c.panes.panes.last.id, 'main');
+    c.resizePanes({'main': 3});
+    expect(c.panes.main.weight, 3);
+    c.setIndicatorHidden('volume', true);
+    expect(c.panes.panes.first.hidden, {'volume'});
+  });
+
+  test('bad pane arguments throw and change nothing', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    expect(() => c.addIndicator(Osc(), pane: 'nope'), throwsArgumentError);
+    expect(c.indicatorCount, 1);
+    expect(() => c.moveIndicator('volume'), throwsArgumentError);
+    expect(() => c.moveIndicator('ghost', newPane: true), throwsArgumentError);
+    expect(() => c.resizePanes({'main': -1}), throwsArgumentError);
+    expect(layout(c), [
+      ['volume']
+    ]);
+  });
+
+  test('template keeps panes; mismatched panes are rejected', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    c.addIndicator(Ema(5));
+    c.moveIndicator('volume', newPane: true);
+    final other = TradingChartController()..setBars(sampleBars(10));
+    other.applyTemplate(c.template);
+    expect(layout(other), [
+      ['ema_5_close'],
+      ['volume']
+    ]);
+    final bad = ChartTemplate(
+        theme: ChartTheme.dark,
+        indicators: [Ema(5)],
+        panes: const PaneLayout().withIndicator('ema_9_close', pane: 'main'));
+    expect(() => other.applyTemplate(bad), throwsArgumentError);
+    expect(layout(other), [
+      ['ema_5_close'],
+      ['volume']
+    ]);
   });
 }
