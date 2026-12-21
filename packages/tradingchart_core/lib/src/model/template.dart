@@ -1,25 +1,33 @@
 import '../indicators/indicator.dart';
 import '../indicators/registry.dart';
+import '../indicators/volume.dart';
 import '../json.dart';
+import 'pane_layout.dart';
 import 'theme.dart';
 
-/// A chart's whole look: theme plus indicators. Saved and loaded as JSON.
+/// A chart's whole look: theme, indicators and panes. Saved and loaded as
+/// JSON. Drawings are not part of it (they belong to a symbol).
 final class ChartTemplate {
-  const ChartTemplate({required this.theme, this.indicators = const []});
+  ChartTemplate(
+      {required this.theme, this.indicators = const [], PaneLayout? panes})
+      : panes = panes ?? PaneLayout.forIndicators(indicators);
 
-  static const version = 1;
+  static const version = 2;
 
   final ChartTheme theme;
   final List<Indicator> indicators;
+  final PaneLayout panes;
 
   Map<String, Object?> toJson() => {
         'type': 'template',
         'version': version,
         'theme': theme.toJson(),
         'indicators': [for (final i in indicators) i.toJson()],
+        'panes': panes.toJson(),
       };
 
-  /// Throws [FormatException] for anything that is not a valid template.
+  /// Reads versions 1 and 2. Throws [FormatException] for anything that is
+  /// not a valid template.
   factory ChartTemplate.fromJson(Object? json, IndicatorRegistry registry) {
     if (json is! Map<String, Object?>) {
       throw const FormatException('template must be a JSON object');
@@ -27,17 +35,32 @@ final class ChartTemplate {
     if (json['type'] != 'template') {
       throw const FormatException('not a template');
     }
-    if (json['version'] != version) {
-      throw FormatException('unsupported template version ${json['version']}');
+    final v = json['version'];
+    if (v != 1 && v != version) {
+      throw FormatException('unsupported template version $v');
     }
     final theme =
         ChartTheme.fromJson(readField<Map<String, Object?>>(json, 'theme'));
-    final list = readField<List<Object?>>(json, 'indicators');
-    return ChartTemplate(theme: theme, indicators: [
-      for (final e in list)
+    final indicators = [
+      for (final e in readField<List<Object?>>(json, 'indicators'))
         e is Map<String, Object?>
             ? registry.fromJson(e)
             : throw const FormatException('indicator must be a JSON object'),
-    ]);
+    ];
+    final ids = [for (final i in indicators) i.id];
+    if (ids.toSet().length != ids.length) {
+      throw const FormatException('duplicate indicator ids');
+    }
+    if (v == 1) {
+      // v0.1 drew volume itself; since v0.2 it is an indicator.
+      return ChartTemplate(theme: theme, indicators: [
+        if (!ids.contains('volume')) Volume(),
+        ...indicators,
+      ]);
+    }
+    return ChartTemplate(
+        theme: theme,
+        indicators: indicators,
+        panes: PaneLayout.fromJson(json['panes'], ids));
   }
 }

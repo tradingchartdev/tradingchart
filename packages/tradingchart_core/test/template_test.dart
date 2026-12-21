@@ -51,4 +51,46 @@ void main() {
     expect(() => ChartTemplate.fromJson(badColor, registry),
         throwsFormatException);
   });
+
+  test('template v2 keeps panes', () {
+    final panes = const PaneLayout()
+        .withIndicator('volume', pane: 'main')
+        .withIndicator('ema_20_close');
+    final t = ChartTemplate(
+        theme: ChartTheme.dark, indicators: [Volume(), Ema(20)], panes: panes);
+    final back =
+        ChartTemplate.fromJson(jsonDecode(jsonEncode(t.toJson())), registry);
+    expect(t.toJson()['version'], 2);
+    expect([
+      for (final p in back.panes.panes) p.indicatorIds
+    ], [
+      ['volume'],
+      ['ema_20_close']
+    ]);
+  });
+
+  test('template v1 gets Volume on the main pane', () {
+    final v1 = {
+      'type': 'template',
+      'version': 1,
+      'theme': ChartTheme.light.toJson(),
+      'indicators': [Ema(20).toJson()],
+    };
+    final t = ChartTemplate.fromJson(jsonDecode(jsonEncode(v1)), registry);
+    expect(t.indicators.map((i) => i.id), ['volume', 'ema_20_close']);
+    expect(t.panes.main.indicatorIds, ['volume', 'ema_20_close']);
+  });
+
+  test('template v2 with bad panes or duplicate ids throws', () {
+    Map<String, Object?> good() => jsonDecode(jsonEncode(
+        ChartTemplate(theme: ChartTheme.dark, indicators: [Ema(5)])
+            .toJson())) as Map<String, Object?>;
+    expect(() => ChartTemplate.fromJson(good()..remove('panes'), registry),
+        throwsFormatException);
+    expect(
+        () => ChartTemplate.fromJson(
+            good()..['indicators'] = [Ema(5).toJson(), Ema(5).toJson()],
+            registry),
+        throwsFormatException);
+  });
 }
