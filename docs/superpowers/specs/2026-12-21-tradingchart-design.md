@@ -205,7 +205,8 @@ Custom series painters and drawing tools come later.
 
 In: `BarSeries`, `Viewport`, `PriceScale`, autoscale, SMA/EMA, theme light/dark, minimal template JSON,
 `TradingChart` with candles + volume + crosshair + legend + last-price line, pan/zoom/fling, history paging,
-live updates, example app, web demo, benchmark app, CI, docs.
+live updates, example app (runs on web too), benchmark app, CI, README + dartdoc comments.
+The `flutter.tradingchart.dev` website comes right after v0.1 is published.
 
 Out (later versions): panes, chart types other than candles, log/percent scales, drawings, split layouts,
 `tradingchart_ui`, scripts.
