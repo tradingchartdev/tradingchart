@@ -1,0 +1,91 @@
+import '../bar_series.dart';
+
+const _minute = 60000;
+const _hour = 60 * _minute;
+const _day = 24 * _hour;
+const _week = 7 * _day;
+const _monthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Distance between time-axis labels: a fixed [ms], or whole calendar
+/// [months] when [months] > 0.
+final class TimeStep {
+  const TimeStep.ms(this.ms) : months = 0;
+  const TimeStep.months(this.months) : ms = 0;
+
+  final int ms;
+  final int months;
+
+  int get approxMs => months > 0 ? months * 30 * _day : ms;
+}
+
+const timeSteps = [
+  TimeStep.ms(_minute),
+  TimeStep.ms(5 * _minute),
+  TimeStep.ms(15 * _minute),
+  TimeStep.ms(30 * _minute),
+  TimeStep.ms(_hour),
+  TimeStep.ms(2 * _hour),
+  TimeStep.ms(4 * _hour),
+  TimeStep.ms(6 * _hour),
+  TimeStep.ms(12 * _hour),
+  TimeStep.ms(_day),
+  TimeStep.ms(2 * _day),
+  TimeStep.ms(_week),
+  TimeStep.months(1),
+  TimeStep.months(3),
+  TimeStep.months(6),
+  TimeStep.months(12),
+];
+
+/// Smallest step whose labels land at least [minLabelPx] apart.
+TimeStep pickTimeStep(double msPerPx, double minLabelPx) =>
+    timeSteps.firstWhere((s) => s.approxMs >= msPerPx * minLabelPx,
+        orElse: () => timeSteps.last);
+
+/// Which label bucket [localMs] falls in. Weeks start on Monday.
+int timeBucket(int localMs, TimeStep step) {
+  if (step.months > 0) {
+    final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
+    return (d.year * 12 + d.month - 1) ~/ step.months;
+  }
+  // 1970-01-01 was a Thursday; shifting by 3 days puts week edges on Monday.
+  final shifted = step.ms == _week ? localMs + 3 * _day : localMs;
+  return (shifted / step.ms).floor();
+}
+
+/// Bars in [first]..[last] that start a new bucket: where labels go.
+List<int> timeTickIndices(
+    BarData bars, int first, int last, TimeStep step, int offsetMs) {
+  final out = <int>[];
+  final from = first > 0 ? first - 1 : 0;
+  var prev = timeBucket(bars.time(from).toInt() + offsetMs, step);
+  for (var i = first; i <= last; i++) {
+    final b = timeBucket(bars.time(i).toInt() + offsetMs, step);
+    if (b != prev) out.add(i);
+    prev = b;
+  }
+  return out;
+}
+
+/// Short axis label for a tick at [localMs].
+String formatTimeLabel(int localMs, TimeStep step) {
+  final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
+  final month = _monthNames[d.month - 1];
+  if (step.months >= 12) return '${d.year}';
+  if (step.months > 0) return d.month == 1 ? '${d.year}' : month;
+  if (step.ms >= _day) return d.day == 1 ? month : '${d.day}';
+  if (d.hour == 0 && d.minute == 0) return '${d.day} $month';
+  return '${_two(d.hour)}:${_two(d.minute)}';
+}
+
+/// Full label for the crosshair: `2026-12-21 14:05`.
+String formatTimeFull(int localMs) {
+  final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
+  return '${d.year}-${_two(d.month)}-${_two(d.day)} '
+      '${_two(d.hour)}:${_two(d.minute)}';
+}
+
+String _two(int n) => n.toString().padLeft(2, '0');

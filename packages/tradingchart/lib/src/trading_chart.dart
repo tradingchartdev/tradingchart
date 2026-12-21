@@ -1,0 +1,373 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+import 'controller.dart';
+import 'legend.dart';
+import 'render/background_painter.dart';
+import 'render/frame.dart';
+import 'render/overlay_painter.dart';
+import 'render/scene.dart';
+import 'render/series_painter.dart';
+
+/// A candlestick chart with volume, indicator overlays, crosshair and legend.
+///
+/// Give it a bounded size (it falls back to 400 x 300 when unbounded). Pass
+/// stable formatter functions: new ones rebuild the painters.
+class TradingChart extends StatefulWidget {
+  const TradingChart({
+    super.key,
+    required this.controller,
+    this.timeZoneOffset = Duration.zero,
+    this.onNeedHistory,
+    this.legendBuilder,
+    this.priceFormatter,
+    this.timeFormatter,
+  });
+
+  final TradingChartController controller;
+
+  /// Clock used for labels. Data stays in UTC.
+  final Duration timeZoneOffset;
+
+  /// Called (one call at a time) when the user scrolls near the oldest bar.
+  /// Load older bars and pass them to [TradingChartController.prependBars].
+  /// If a call adds no bars, it is not called again until the next setBars.
+  final Future<void> Function(int oldestTime)? onNeedHistory;
+
+  final LegendBuilder? legendBuilder;
+
+  /// Price text everywhere. Default: `toStringAsFixed(pricePrecision)`.
+  final PriceFormatter? priceFormatter;
+
+  /// Crosshair time label. Default: `2026-12-21 14:05` in [timeZoneOffset].
+  final TimeFormatter? timeFormatter;
+
+  @override
+  State<TradingChart> createState() => TradingChartState();
+}
+
+class TradingChartState extends State<TradingChart>
+    with SingleTickerProviderStateMixin {
+  late BackgroundPainter _background;
+  late SeriesPainter _series;
+  late OverlayPainter _overlay;
+  late PriceFormatter _formatPrice;
+  Size _size = Size.zero;
+  final _pointers = <int, Offset>{};
+  VelocityTracker? _velocity;
+  Timer? _longPress;
+  bool _scrubbing = false;
+  bool _moved = false;
+  Offset _downPos = Offset.zero;
+  double? _pinchDistance;
+  double _trackpadScale = 1;
+  int _lastTapMs = -1000;
+  Offset _lastTapPos = Offset.zero;
+  Ticker? _fling;
+  FrictionSimulation? _flingSim;
+  double _flingX = 0;
+  TradingChartController? _loadingFor;
+  (TradingChartController, int)? _exhausted;
+  Timer? _historyPause;
+  final _legendIndex = ValueNotifier<int?>(null);
+  late Listenable _legendInputs;
+
+  TradingChartController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _makePainters();
+    _listen(_c);
+  }
+
+  void _listen(TradingChartController c) {
+    for (final l in [c, c.viewport, c.crosshair]) {
+      l.addListener(_updateLegendIndex);
+    }
+    _legendInputs = Listenable.merge([c, _legendIndex]);
+    _updateLegendIndex();
+  }
+
+  void _unlisten(TradingChartController c) {
+    for (final l in [c, c.viewport, c.crosshair]) {
+      l.removeListener(_updateLegendIndex);
+    }
+  }
+
+  void _updateLegendIndex() {
+    final pos = _c.crosshair.value;
+    _legendIndex.value = _c.bars.isEmpty
+        ? null
+        : pos == null
+            ? _c.bars.length - 1
+            : barIndexAt(_c, pos.dx, _size);
+  }
+
+  @override
+  void didUpdateWidget(TradingChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget;
+    if (old.controller != widget.controller) {
+      _unlisten(old.controller);
+      _listen(_c);
+    }
+    if (old.controller != widget.controller ||
+        old.priceFormatter != widget.priceFormatter ||
+        old.timeFormatter != widget.timeFormatter ||
+        old.timeZoneOffset != widget.timeZoneOffset) {
+      _disposePainters();
+      _makePainters();
+    }
+  }
+
+  void _makePainters() {
+    final precision = _c.pricePrecision;
+    final offset = widget.timeZoneOffset.inMilliseconds;
+    _formatPrice = widget.priceFormatter ?? (p) => p.toStringAsFixed(precision);
+    final formatTime =
+        widget.timeFormatter ?? (t) => formatTimeFull(t + offset);
+    _background = BackgroundPainter(_c,
+        formatPrice: _formatPrice, timeZoneOffset: widget.timeZoneOffset);
+    _series = SeriesPainter(_c);
+    _overlay =
+        OverlayPainter(_c, formatPrice: _formatPrice, formatTime: formatTime);
+  }
+
+  void _disposePainters() {
+    _background.dispose();
+    _overlay.dispose();
+  }
+
+  @override
+  void dispose() {
+    _longPress?.cancel();
+    _historyPause?.cancel();
+    _fling?.dispose();
+    _unlisten(_c);
+    _legendIndex.dispose();
+    _disposePainters();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      _size = Size(
+        constraints.hasBoundedWidth ? constraints.maxWidth : 400,
+        constraints.hasBoundedHeight ? constraints.maxHeight : 300,
+      );
+      return MouseRegion(
+        onHover: (e) => _c.crosshair.value = e.localPosition,
+        onExit: (_) => _c.crosshair.value = null,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _down,
+          onPointerMove: _move,
+          onPointerUp: _up,
+          onPointerCancel: _up,
+          onPointerSignal: _signal,
+          onPointerPanZoomStart: (_) => _trackpadScale = 1,
+          onPointerPanZoomUpdate: _panZoom,
+          child: SizedBox.fromSize(
+            size: _size,
+            child: Stack(children: [
+              Positioned.fill(
+                  child: RepaintBoundary(
+                      child: CustomPaint(painter: _background))),
+              Positioned.fill(
+                  child: RepaintBoundary(child: CustomPaint(painter: _series))),
+              Positioned.fill(
+                  child:
+                      RepaintBoundary(child: CustomPaint(painter: _overlay))),
+              Positioned(
+                  left: 8, top: 4, child: IgnorePointer(child: _legend())),
+            ]),
+          ),
+        ),
+      );
+    });
+  }
+
+  Rect get _plot => ChartFrame.of(_size).plot;
+  ChartViewport get _vp => _c.viewport.value;
+
+  void _setViewport(ChartViewport v) {
+    final plot = _plot;
+    _c.viewport.value = v.clamp(_c.bars.length, plot.width);
+    _maybeLoadHistory(plot.width);
+  }
+
+  void _down(PointerDownEvent e) {
+    _fling?.stop();
+    _pointers[e.pointer] = e.localPosition;
+    if (_pointers.length == 1) {
+      _moved = false;
+      _downPos = e.localPosition;
+      _velocity = VelocityTracker.withKind(e.kind)
+        ..addPosition(e.timeStamp, e.localPosition);
+      if (e.kind == PointerDeviceKind.touch) {
+        _longPress = Timer(kLongPressTimeout, () {
+          _scrubbing = true;
+          _c.crosshair.value = _pointers.values.first;
+        });
+      }
+    } else {
+      _longPress?.cancel();
+      _velocity = null;
+      _pinchDistance = _spread();
+    }
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (!_pointers.containsKey(e.pointer)) return;
+    _pointers[e.pointer] = e.localPosition;
+    if (_pointers.length >= 2) {
+      final d = _spread(), p = _pinchDistance;
+      if (p != null && p > 0 && d > 0) {
+        _setViewport(_vp.zoom(d / p, _focal().dx - _plot.left, _plot.width));
+      }
+      _pinchDistance = d;
+      return;
+    }
+    _velocity?.addPosition(e.timeStamp, e.localPosition);
+    if (_scrubbing) {
+      _c.crosshair.value = e.localPosition;
+      return;
+    }
+    if ((e.localPosition - _downPos).distance > kTouchSlop) {
+      _moved = true;
+      _longPress?.cancel();
+    }
+    if (e.kind == PointerDeviceKind.mouse) _c.crosshair.value = e.localPosition;
+    if (_moved) _setViewport(_vp.pan(e.delta.dx));
+  }
+
+  void _up(PointerEvent e) {
+    _pointers.remove(e.pointer);
+    _longPress?.cancel();
+    if (_pointers.isNotEmpty) {
+      _pinchDistance = _pointers.length >= 2 ? _spread() : null;
+      return;
+    }
+    _pinchDistance = null;
+    if (_scrubbing) {
+      _scrubbing = false;
+      _c.crosshair.value = null;
+      return;
+    }
+    if (e is! PointerUpEvent) return;
+    if (!_moved) {
+      _tap(e);
+      return;
+    }
+    final v = _velocity?.getVelocity().pixelsPerSecond.dx ?? 0;
+    if (v.abs() > 100) _startFling(v);
+  }
+
+  void _tap(PointerUpEvent e) {
+    final now = e.timeStamp.inMilliseconds;
+    if (now - _lastTapMs < 300 &&
+        (e.localPosition - _lastTapPos).distance < 20) {
+      _c.scrollToLast();
+      _lastTapMs = -1000;
+    } else {
+      _lastTapMs = now;
+      _lastTapPos = e.localPosition;
+    }
+  }
+
+  void _signal(PointerSignalEvent e) {
+    if (e is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(e, (event) {
+      final s = event as PointerScrollEvent;
+      final d = s.scrollDelta;
+      if (d.dy != 0) {
+        _setViewport(_vp.zoom(math.exp(-d.dy / 300),
+            s.localPosition.dx - _plot.left, _plot.width));
+      } else if (d.dx != 0) {
+        _setViewport(_vp.pan(-d.dx));
+      }
+    });
+  }
+
+  void _panZoom(PointerPanZoomUpdateEvent e) {
+    final ratio = e.scale / _trackpadScale;
+    _trackpadScale = e.scale;
+    _setViewport(_vp
+        .pan(e.panDelta.dx)
+        .zoom(ratio, e.localPosition.dx - _plot.left, _plot.width));
+  }
+
+  double _spread() {
+    final p = _pointers.values.take(2).toList();
+    return p.length < 2 ? 0 : (p[0] - p[1]).distance;
+  }
+
+  Offset _focal() {
+    final p = _pointers.values.take(2).toList();
+    return (p[0] + p[1]) / 2;
+  }
+
+  void _startFling(double velocity) {
+    _flingSim = FrictionSimulation(0.135, 0, velocity);
+    _flingX = 0;
+    _fling ??= createTicker((elapsed) {
+      final t = elapsed.inMicroseconds / 1e6;
+      final sim = _flingSim!;
+      final x = sim.x(t);
+      _setViewport(_vp.pan(x - _flingX));
+      _flingX = x;
+      if (sim.isDone(t)) _fling!.stop();
+    });
+    _fling!
+      ..stop()
+      ..start();
+  }
+
+  Future<void> _maybeLoadHistory(double width) async {
+    final load = widget.onNeedHistory;
+    final c = _c;
+    if (load == null || _loadingFor == c || c.bars.isEmpty) return;
+    if (_exhausted == (c, c.epoch) || _historyPause != null) return;
+    if (c.viewport.value.xToIndex(0, width) > 20) return;
+    _loadingFor = c;
+    final epoch = c.epoch, oldest = c.bars.time(0);
+    try {
+      await load(oldest.toInt());
+      if (c.epoch == epoch && c.bars.time(0) == oldest) _exhausted = (c, epoch);
+    } catch (e, stack) {
+      // Wait a moment before retrying, so a failing feed is not hammered.
+      _historyPause = Timer(const Duration(seconds: 2), () {
+        _historyPause = null;
+      });
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: e,
+        stack: stack,
+        library: 'tradingchart',
+        context: ErrorDescription('while loading older history'),
+      ));
+    } finally {
+      if (_loadingFor == c) _loadingFor = null;
+    }
+  }
+
+  Widget _legend() => ListenableBuilder(
+        listenable: _legendInputs,
+        builder: (context, _) {
+          final i = _legendIndex.value;
+          final bar = i == null ? null : _c.bars[i];
+          final builder = widget.legendBuilder;
+          return builder != null
+              ? builder(context, bar)
+              : DefaultLegend(
+                  bar: bar, theme: _c.theme, formatPrice: _formatPrice);
+        },
+      );
+}

@@ -1,0 +1,9 @@
+name: tradingchart_workspace
+publish_to: none
+environment:
+  sdk: ^3.6.0
+workspace:
+  - packages/tradingchart_core
+  - packages/tradingchart
+  - apps/example
+  - apps/benchmark

@@ -1,0 +1,185 @@
+import 'dart:math' as math;
+import 'dart:ui' show Offset;
+
+import 'package:flutter/foundation.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+/// One chart's data, indicators, theme and view.
+///
+/// Listeners of the controller hear data, theme and indicator changes.
+/// [viewport] and [crosshair] are separate notifiers, so panning and moving
+/// the crosshair never rebuild widgets.
+class TradingChartController extends ChangeNotifier {
+  TradingChartController(
+      {this.pricePrecision = 2, ChartTheme theme = ChartTheme.dark})
+      : _theme = theme {
+    if (pricePrecision < 0 || pricePrecision > 12) {
+      throw ArgumentError.value(
+          pricePrecision, 'pricePrecision', 'must be 0..12');
+    }
+  }
+
+  final int pricePrecision;
+  final _bars = BarSeries();
+
+  /// The bars, oldest first. Change them through the controller's methods.
+  BarData get bars => _bars;
+  final ValueNotifier<ChartViewport> viewport =
+      ValueNotifier(const ChartViewport());
+
+  /// Pointer position in the chart box (local pixels); null when hidden.
+  final ValueNotifier<Offset?> crosshair = ValueNotifier(null);
+
+  /// Low/high of every bar, for autoscale.
+  final _priceRange = RangeMinMax();
+  RangeQuery get priceRange => _priceRange;
+
+  /// Volume of every bar in `high`, for the volume scale.
+  final _volumeRange = RangeMinMax();
+  RangeQuery get volumeRange => _volumeRange;
+
+  final List<_Active> _active = [];
+  int _epoch = 0;
+  ChartTheme _theme;
+
+  /// Increments on every [setBars]: a new data set.
+  int get epoch => _epoch;
+
+  ChartTheme get theme => _theme;
+  set theme(ChartTheme value) {
+    if (value == _theme) return;
+    _theme = value;
+    notifyListeners();
+  }
+
+  int get indicatorCount => _active.length;
+  Indicator indicatorAt(int k) => _active[k].indicator;
+
+  /// `plotValues(k)[p][i]`: plot p of indicator k at bar i (NaN = none).
+  List<Float64List> plotValues(int k) => _active[k].out;
+  RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
+
+  /// Replaces all bars and scrolls to the last one.
+  void setBars(List<Bar> list) {
+    _bars.setAll(list);
+    _epoch++;
+    _rebuildAll();
+    viewport.value = viewport.value.followLast(_bars.length);
+    notifyListeners();
+  }
+
+  /// Adds older bars at the front; the view stays on the same bars.
+  void prependBars(List<Bar> list) {
+    if (list.isEmpty) return;
+    _bars.prepend(list);
+    _rebuildAll();
+    final v = viewport.value;
+    viewport.value = ChartViewport(
+        barSpacing: v.barSpacing, rightIndex: v.rightIndex + list.length);
+    notifyListeners();
+  }
+
+  /// Live update: a bar with the last bar's time replaces it, a newer one is
+  /// appended. Throws [ArgumentError] for an older time.
+  void updateLast(Bar bar) {
+    final n = _bars.length;
+    if (n > 0 && bar.time == _bars.time(n - 1)) {
+      _bars.updateLast(bar);
+    } else {
+      final v = viewport.value;
+      final following = n == 0 || v.rightIndex >= n - 1;
+      _bars.append(bar);
+      if (following) {
+        viewport.value = n == 0
+            ? v.followLast(1)
+            : ChartViewport(
+                barSpacing: v.barSpacing, rightIndex: v.rightIndex + 1);
+      }
+    }
+    final i = _bars.length - 1;
+    _priceRange.set(i, bar.low, bar.high);
+    _volumeRange.set(i, 0, bar.volume);
+    for (final a in _active) {
+      _update(a, i);
+    }
+    notifyListeners();
+  }
+
+  /// Throws [ArgumentError] if an indicator with the same id is on the chart.
+  void addIndicator(Indicator indicator) {
+    if (_active.any((a) => a.indicator.id == indicator.id)) {
+      throw ArgumentError(
+          'indicator "${indicator.id}" is already on the chart');
+    }
+    final a = _Active(indicator);
+    _active.add(a);
+    _recompute(a);
+    notifyListeners();
+  }
+
+  void removeIndicator(String id) {
+    _active.removeWhere((a) => a.indicator.id == id);
+    notifyListeners();
+  }
+
+  void scrollToLast() =>
+      viewport.value = viewport.value.followLast(_bars.length);
+
+  ChartTemplate get template => ChartTemplate(
+      theme: _theme, indicators: [for (final a in _active) a.indicator]);
+
+  /// Replaces theme and indicators. Throws [ArgumentError] (changing nothing)
+  /// if two indicators share an id.
+  void applyTemplate(ChartTemplate t) {
+    final ids = {for (final i in t.indicators) i.id};
+    if (ids.length != t.indicators.length) {
+      throw ArgumentError('template has duplicate indicator ids');
+    }
+    _active
+      ..clear()
+      ..addAll(t.indicators.map(_Active.new));
+    _active.forEach(_recompute);
+    _theme = t.theme;
+    notifyListeners();
+  }
+
+  void _rebuildAll() {
+    _priceRange.build(_bars.length, bars.low, bars.high);
+    _volumeRange.build(_bars.length, (_) => 0, bars.volume);
+    _active.forEach(_recompute);
+  }
+
+  void _recompute(_Active a) {
+    final capacity = math.max(256, _bars.length * 2);
+    a.out = [for (final _ in a.indicator.plots) Float64List(capacity)];
+    a.indicator.compute(bars, 0, a.out);
+    for (var p = 0; p < a.out.length; p++) {
+      final values = a.out[p];
+      a.ranges[p].build(_bars.length, (i) => values[i], (i) => values[i]);
+    }
+  }
+
+  void _update(_Active a, int i) {
+    if (a.out.isNotEmpty && a.out.first.length <= i) return _recompute(a);
+    a.indicator.compute(bars, i, a.out);
+    for (var p = 0; p < a.out.length; p++) {
+      a.ranges[p].set(i, a.out[p][i], a.out[p][i]);
+    }
+  }
+
+  @override
+  void dispose() {
+    viewport.dispose();
+    crosshair.dispose();
+    super.dispose();
+  }
+}
+
+class _Active {
+  _Active(this.indicator)
+      : ranges = [for (final _ in indicator.plots) RangeMinMax()];
+
+  final Indicator indicator;
+  final List<RangeMinMax> ranges;
+  List<Float64List> out = const [];
+}

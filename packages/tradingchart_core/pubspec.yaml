@@ -1,0 +1,11 @@
+name: tradingchart_core
+description: Pure Dart core of the tradingchart financial charting packages - bar storage, viewport and price scale math, indicators and JSON models.
+version: 0.1.0
+homepage: https://flutter.tradingchart.dev
+topics: [chart, finance, trading, candlestick]
+environment:
+  sdk: ^3.6.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.25.0

@@ -1,0 +1,127 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:tradingchart/tradingchart.dart';
+
+import 'feed.dart';
+
+/// Runs on generated offline data. Plug in your own [Feed] for real prices.
+void main() => runApp(ExampleApp(feed: FakeFeed()));
+
+class ExampleApp extends StatelessWidget {
+  const ExampleApp({super.key, required this.feed});
+
+  final Feed feed;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'tradingchart example',
+    theme: ThemeData.dark(),
+    home: ChartPage(feed: feed),
+  );
+}
+
+class ChartPage extends StatefulWidget {
+  const ChartPage({super.key, required this.feed});
+
+  final Feed feed;
+
+  @override
+  State<ChartPage> createState() => _ChartPageState();
+}
+
+class _ChartPageState extends State<ChartPage> {
+  late final _controller = TradingChartController(
+    pricePrecision: widget.feed.precision,
+  );
+  StreamSubscription<Tick>? _ticks;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addIndicator(Ema(20));
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      _controller.setBars(await widget.feed.history());
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+      return;
+    }
+    if (!mounted) return;
+    _ticks = widget.feed.ticks().listen((t) {
+      final bars = _controller.bars;
+      if (bars.isEmpty) return;
+      _controller.updateLast(
+        mergeTick(bars[bars.length - 1], t.time, t.price, widget.feed.periodMs),
+      );
+    });
+  }
+
+  Future<void> _loadOlder(int oldestTime) async =>
+      _controller.prependBars(await widget.feed.history(before: oldestTime));
+
+  void _toggle(Indicator indicator) {
+    final has = Iterable.generate(
+      _controller.indicatorCount,
+    ).any((k) => _controller.indicatorAt(k).id == indicator.id);
+    has
+        ? _controller.removeIndicator(indicator.id)
+        : _controller.addIndicator(indicator);
+  }
+
+  void _showTemplate() {
+    final json = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(_controller.template.toJson());
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Template JSON'),
+        content: SingleChildScrollView(child: SelectableText(json)),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticks?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_error ?? widget.feed.title),
+      actions: [
+        IconButton(
+          tooltip: 'Light / dark',
+          icon: const Icon(Icons.brightness_6),
+          onPressed: () =>
+              _controller.theme = _controller.theme == ChartTheme.dark
+              ? ChartTheme.light
+              : ChartTheme.dark,
+        ),
+        TextButton(
+          onPressed: () => _toggle(Ema(20)),
+          child: const Text('EMA 20'),
+        ),
+        TextButton(
+          onPressed: () => _toggle(Sma(50)),
+          child: const Text('SMA 50'),
+        ),
+        IconButton(
+          tooltip: 'Template JSON',
+          icon: const Icon(Icons.data_object),
+          onPressed: _showTemplate,
+        ),
+      ],
+    ),
+    body: TradingChart(controller: _controller, onNeedHistory: _loadOlder),
+  );
+}

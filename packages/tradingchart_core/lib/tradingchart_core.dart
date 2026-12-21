@@ -1,0 +1,16 @@
+/// Pure Dart core of the tradingchart packages.
+library;
+
+export 'src/bar.dart';
+export 'src/bar_series.dart';
+export 'src/scale/chart_viewport.dart';
+export 'src/scale/price_scale.dart';
+export 'src/scale/price_ticks.dart';
+export 'src/scale/range_min_max.dart';
+export 'src/scale/time_ticks.dart';
+export 'src/indicators/indicator.dart';
+export 'src/indicators/moving_averages.dart';
+export 'src/indicators/registry.dart';
+export 'src/json.dart';
+export 'src/model/template.dart';
+export 'src/model/theme.dart';

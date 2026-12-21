@@ -1,0 +1,15 @@
+# tradingchart v0.1 - see docs/superpowers/plans/2026-12-21-tradingchart-v0.1.md
+- [x] 1 Workspace, Bar, BarSeries
+- [x] 2 Viewport
+- [x] 3 PriceScale, RangeMinMax, price ticks
+- [x] 4 Time ticks and labels
+- [x] 5 Indicators (SMA, EMA, registry)
+- [x] 6 Theme and template JSON
+- [x] 7 Widget package + controller
+- [x] 8 Frame, scene, geometry
+- [x] 9 Painters, TradingChart widget, goldens
+- [x] 10 Gestures and history paging
+- [x] 11 Example app
+- [x] 12 Benchmark app
+- [x] 13 Docs, license, CI, publishing (pana: tradingchart_core 160/160; tradingchart 50/160 only because tradingchart_core is not on pub.dev yet - re-run pana after publishing core)
+- [x] 14 Final verification (automated part; manual app check + Android benchmark: user)

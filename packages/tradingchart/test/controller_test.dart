@@ -1,0 +1,111 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart/tradingchart.dart';
+
+import 'helpers.dart';
+
+Bar at(int t, double c) =>
+    Bar(time: t, open: c, high: c, low: c, close: c, volume: 1);
+
+void main() {
+  test('setBars follows the last bar and bumps epoch', () {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    expect(c.viewport.value.rightIndex, 104);
+    expect(c.epoch, 1);
+  });
+
+  test('updateLast replaces same time, appends newer and follows', () {
+    final c = TradingChartController()..setBars([at(0, 1), at(60, 2)]);
+    c.updateLast(at(60, 3));
+    expect((c.bars.length, c.bars.close(1)), (2, 3.0));
+    final r = c.viewport.value.rightIndex;
+    c.updateLast(at(120, 4));
+    expect(c.bars.length, 3);
+    expect(c.viewport.value.rightIndex, r + 1);
+  });
+
+  test('updateLast does not move a view scrolled into history', () {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 10);
+    c.updateLast(at(sampleBars(100).last.time + 60000, 1));
+    expect(c.viewport.value.rightIndex, 10);
+  });
+
+  test('updateLast on empty chart starts and follows', () {
+    final c = TradingChartController();
+    c.updateLast(at(0, 5));
+    expect(c.bars.length, 1);
+    expect(c.viewport.value.rightIndex, 5);
+    expect(c.priceRange.query(0, 0), (low: 5.0, high: 5.0));
+  });
+
+  test('updateLast with an older time throws and changes nothing', () {
+    final c = TradingChartController()..setBars([at(0, 1), at(60, 2)]);
+    expect(() => c.updateLast(at(30, 9)), throwsArgumentError);
+    expect(c.bars.length, 2);
+  });
+
+  test('prependBars keeps the same bars on screen', () {
+    final all = sampleBars(300);
+    final c = TradingChartController()..setBars(all.sublist(100));
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 50);
+    final timeAtRight = c.bars.time(50);
+    c.prependBars(all.sublist(0, 100));
+    expect(c.viewport.value.rightIndex, 150);
+    expect(c.bars.time(150), timeAtRight);
+  });
+
+  test('indicators compute, update live and can be removed', () {
+    final c = TradingChartController()
+      ..setBars([at(0, 1), at(60, 2), at(120, 3)]);
+    c.addIndicator(Sma(2));
+    expect(c.indicatorCount, 1);
+    expect(c.plotValues(0)[0][2], 2.5);
+    c.updateLast(at(120, 5));
+    expect(c.plotValues(0)[0][2], 3.5);
+    c.updateLast(at(180, 7));
+    expect(c.plotValues(0)[0][3], 6);
+    expect(c.plotRange(0, 0).query(0, 3).high, 6);
+    expect(() => c.addIndicator(Sma(2)), throwsArgumentError);
+    c.removeIndicator('sma_2_close');
+    expect(c.indicatorCount, 0);
+  });
+
+  test('indicator buffers grow with many live bars', () {
+    final c = TradingChartController()..setBars([at(0, 1)]);
+    c.addIndicator(Ema(3));
+    for (var t = 1; t < 1000; t++) {
+      c.updateLast(at(t * 60, t.toDouble()));
+    }
+    expect(c.plotValues(0)[0][999], closeTo(998, 1e-6));
+  });
+
+  test('template round trip', () {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    c.addIndicator(Ema(20));
+    c.theme = ChartTheme.light;
+    final other = TradingChartController()..setBars(sampleBars(50));
+    other.applyTemplate(c.template);
+    expect(other.theme, ChartTheme.light);
+    expect(other.indicatorAt(0).id, 'ema_20_close');
+    expect(
+        () => other.applyTemplate(ChartTemplate(
+            theme: ChartTheme.dark, indicators: [Sma(2), Sma(2)])),
+        throwsArgumentError);
+    expect(other.indicatorAt(0).id, 'ema_20_close');
+  });
+
+  test('notifies listeners on data changes', () {
+    final c = TradingChartController();
+    var n = 0;
+    c.addListener(() => n++);
+    c.setBars([at(0, 1)]);
+    c.updateLast(at(0, 2));
+    c.theme = ChartTheme.light;
+    expect(n, 3);
+  });
+
+  test('bad precision throws', () {
+    expect(
+        () => TradingChartController(pricePrecision: -1), throwsArgumentError);
+  });
+}
