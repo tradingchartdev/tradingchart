@@ -1,7 +1,10 @@
 name: ci
 on:
   push:
+    branches: ['**'] # not tags: a tag's commit already passed CI on its branch
+    paths-ignore: ['docs/**', 'tasks/**', '**.md']
   pull_request:
+    paths-ignore: ['docs/**', 'tasks/**', '**.md']
 jobs:
   test:
     runs-on: macos-latest
