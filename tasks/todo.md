@@ -1,15 +1,10 @@
-# tradingchart v0.1 - see docs/superpowers/plans/2026-12-21-tradingchart-v0.1.md
-- [x] 1 Workspace, Bar, BarSeries
-- [x] 2 Viewport
-- [x] 3 PriceScale, RangeMinMax, price ticks
-- [x] 4 Time ticks and labels
-- [x] 5 Indicators (SMA, EMA, registry)
-- [x] 6 Theme and template JSON
-- [x] 7 Widget package + controller
-- [x] 8 Frame, scene, geometry
-- [x] 9 Painters, TradingChart widget, goldens
-- [x] 10 Gestures and history paging
-- [x] 11 Example app
-- [x] 12 Benchmark app
-- [x] 13 Docs, license, CI, publishing (pana: tradingchart_core 160/160; tradingchart 50/160 only because tradingchart_core is not on pub.dev yet - re-run pana after publishing core)
-- [x] 14 Final verification (automated part; manual app check + Android benchmark: user)
+# tradingchart v0.2 - see docs/superpowers/plans/2026-12-22-tradingchart-v0.2-plan1-panes.md
+- [x] 1 Indicator output model and Volume (core)
+- [x] 2 PaneLayout (core)
+- [x] 3 Template version 2 (core)
+- [x] 4 Controller pane API
+- [x] 5 Pane frame, scene and series painter
+- [x] 6 Background and overlay across panes
+- [x] 7 Pane legends, divider drag, reorder
+- [x] 8 Example, docs, final verification
+Next plans: 2 chart types + scales + countdown, 3 drawing engine, 4 tool catalog, 5 tradingchart_ui

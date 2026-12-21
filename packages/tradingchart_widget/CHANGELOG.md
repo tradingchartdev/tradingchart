@@ -1,3 +1,9 @@
+## Unreleased
+
+- Indicator panes: add, stack, move, hide, remove, resize by dragging, reorder; pane legends.
+- Histogram, level and fill drawing. Volume is the `Volume` indicator (on by default).
+- BREAKING: `volumeRange` removed; `addIndicator` takes `pane` / `newPane`.
+
 ## 0.1.1
 
 - `plotValues` lists now hold exactly one value per bar (they had spare capacity at the end).

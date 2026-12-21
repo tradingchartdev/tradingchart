@@ -74,6 +74,13 @@ class _ChartPageState extends State<ChartPage> {
         : _controller.addIndicator(indicator);
   }
 
+  void _toggleVolumePane() {
+    if (_controller.indexOfIndicator('volume') < 0) return;
+    _controller.panes.main.indicatorIds.contains('volume')
+        ? _controller.moveIndicator('volume', newPane: true)
+        : _controller.moveIndicator('volume', toPane: PaneLayout.mainId);
+  }
+
   void _showTemplate() {
     final json = const JsonEncoder.withIndent(
       '  ',
@@ -114,6 +121,10 @@ class _ChartPageState extends State<ChartPage> {
         TextButton(
           onPressed: () => _toggle(Sma(50)),
           child: const Text('SMA 50'),
+        ),
+        TextButton(
+          onPressed: _toggleVolumePane,
+          child: const Text('Volume pane'),
         ),
         IconButton(
           tooltip: 'Template JSON',

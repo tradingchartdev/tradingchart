@@ -47,6 +47,22 @@ A formatter written inline in `build()` is a new function on every rebuild, so
 the chart has to rebuild its painters each time. Keep it in one place and the
 chart stays at full speed.
 
+
+## Panes
+
+Indicators with `placement: IndicatorPlacement.pane` open a new pane below the chart. Any indicator
+can be stacked in an existing pane or moved, as in TradingView:
+
+```dart
+controller.addIndicator(myOscillator);                  // new pane below
+controller.addIndicator(other, pane: 'pane_1');         // stack in that pane
+controller.moveIndicator('volume', newPane: true);      // volume in its own pane
+controller.movePane('pane_1', 0);                       // reorder
+```
+
+Drag the gap between panes to resize them. Each pane legend has hide, settings and remove buttons
+(`onIndicatorSettings` receives the indicator id). Panes are saved in the template.
+
 ## Templates
 
 ```dart
@@ -56,7 +72,8 @@ controller.applyTemplate(ChartTemplate.fromJson(jsonDecode(json), IndicatorRegis
 
 ## Custom indicators
 
-Implement `Indicator` (fill `out[plot][i]` from `fromIndex` onwards) and register its JSON
-`type` with `IndicatorRegistry.register` so templates can rebuild it.
+Extend `Indicator` (fill `out[plot][i]` from `fromIndex` onwards) and register its JSON
+`type` with `IndicatorRegistry.register` so templates can rebuild it. Plots are `LinePlot` or
+`HistogramPlot`; `levels` and `fills` add horizontal levels and shading.
 
 Live demo, guides and benchmarks: https://flutter.tradingchart.dev
