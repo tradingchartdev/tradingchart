@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
@@ -45,4 +47,81 @@ String formatCompact(double v) {
   if (a >= 1e6) return '${(v / 1e6).toStringAsFixed(2)}M';
   if (a >= 1e3) return '${(v / 1e3).toStringAsFixed(2)}K';
   return v.toStringAsFixed(2);
+}
+
+/// A small text button used in legends.
+class LegendButton extends StatelessWidget {
+  const LegendButton(this.glyph,
+      {super.key, required this.theme, required this.onTap});
+
+  final String glyph;
+  final ChartTheme theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(glyph,
+              style: TextStyle(
+                  color: Color(theme.text), fontSize: theme.textSize)),
+        ),
+      );
+}
+
+/// One indicator's legend row: title, values at bar [index] and buttons.
+class IndicatorLegend extends StatelessWidget {
+  const IndicatorLegend({
+    super.key,
+    required this.indicator,
+    required this.values,
+    required this.index,
+    required this.hidden,
+    required this.theme,
+    required this.format,
+    required this.onHide,
+    required this.onRemove,
+    this.onSettings,
+  });
+
+  final Indicator indicator;
+  final List<Float64List> values;
+  final int? index;
+  final bool hidden;
+  final ChartTheme theme;
+  final PriceFormatter format;
+  final VoidCallback onHide;
+  final VoidCallback onRemove;
+  final VoidCallback? onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(color: Color(theme.text), fontSize: theme.textSize);
+    final i = index;
+    final settings = onSettings;
+    return Opacity(
+      opacity: hidden ? 0.5 : 1,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(indicator.title, style: style),
+        if (!hidden && i != null)
+          for (var p = 0; p < indicator.plots.length; p++)
+            if (values[p][i].isFinite)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Text(format(values[p][i]),
+                    style: style.copyWith(
+                        color: switch (indicator.plots[p]) {
+                      LinePlot(:final color) => Color(color),
+                      HistogramPlot() => Color(theme.text),
+                    })),
+              ),
+        const SizedBox(width: 4),
+        LegendButton(hidden ? '○' : '◉', theme: theme, onTap: onHide),
+        if (settings != null) LegendButton('⚙', theme: theme, onTap: settings),
+        LegendButton('✕', theme: theme, onTap: onRemove),
+      ]),
+    );
+  }
 }

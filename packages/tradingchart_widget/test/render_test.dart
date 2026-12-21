@@ -113,4 +113,15 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('indicator legend shows values at the hovered bar',
+      (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(Ema(5));
+    await tester.pump();
+    final last = c.plotValues(1)[0][c.bars.length - 1];
+    expect(find.text(last.toStringAsFixed(2)), findsOneWidget);
+    expect(find.text('EMA 5'), findsOneWidget);
+    expect(find.text('Vol'), findsOneWidget);
+  });
 }

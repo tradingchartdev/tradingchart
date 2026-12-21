@@ -28,6 +28,7 @@ class TradingChart extends StatefulWidget {
     this.legendBuilder,
     this.priceFormatter,
     this.timeFormatter,
+    this.onIndicatorSettings,
   });
 
   final TradingChartController controller;
@@ -47,6 +48,10 @@ class TradingChart extends StatefulWidget {
 
   /// Crosshair time label. Default: `2026-12-21 14:05` in [timeZoneOffset].
   final TimeFormatter? timeFormatter;
+
+  /// Called when the user taps an indicator's settings button. Without it the
+  /// button is hidden.
+  final void Function(String id)? onIndicatorSettings;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -77,6 +82,9 @@ class TradingChartState extends State<TradingChart>
   Timer? _historyPause;
   final _legendIndex = ValueNotifier<int?>(null);
   late Listenable _legendInputs;
+  int? _resizing;
+  double _resizeY = 0;
+  MouseCursor _cursor = MouseCursor.defer;
 
   TradingChartController get _c => widget.controller;
 
@@ -164,7 +172,8 @@ class TradingChartState extends State<TradingChart>
         constraints.hasBoundedHeight ? constraints.maxHeight : 300,
       );
       return MouseRegion(
-        onHover: (e) => _c.crosshair.value = e.localPosition,
+        cursor: _cursor,
+        onHover: _hover,
         onExit: (_) => _c.crosshair.value = null,
         child: Listener(
           behavior: HitTestBehavior.opaque,
@@ -186,8 +195,7 @@ class TradingChartState extends State<TradingChart>
               Positioned.fill(
                   child:
                       RepaintBoundary(child: CustomPaint(painter: _overlay))),
-              Positioned(
-                  left: 8, top: 4, child: IgnorePointer(child: _legend())),
+              Positioned.fill(child: _legends()),
             ]),
           ),
         ),
@@ -199,6 +207,34 @@ class TradingChartState extends State<TradingChart>
       math.max(0.0, _size.width - ChartFrame.priceAxisWidth);
   ChartViewport get _vp => _c.viewport.value;
 
+  ChartFrame get _frame =>
+      ChartFrame.of(_size, [for (final p in _c.panes.panes) p.weight]);
+
+  void _hover(PointerHoverEvent e) {
+    _c.crosshair.value = e.localPosition;
+    final cursor = _frame.dividerAt(e.localPosition.dy) != null
+        ? SystemMouseCursors.resizeRow
+        : MouseCursor.defer;
+    if (cursor != _cursor) setState(() => _cursor = cursor);
+  }
+
+  void _resize(double y) {
+    final f = _frame, d = _resizing!;
+    final panes = _c.panes.panes;
+    final ha = f.panes[d].height, hb = f.panes[d + 1].height;
+    final total = ha + hb;
+    if (total <= 0) return;
+    const min = ChartFrame.minPaneHeight;
+    final lo = math.min(min, total / 2), hi = math.max(total - min, total / 2);
+    final next = (ha + y - _resizeY).clamp(lo, hi).toDouble();
+    _resizeY = y;
+    final w = panes[d].weight + panes[d + 1].weight;
+    _c.resizePanes({
+      panes[d].id: w * next / total,
+      panes[d + 1].id: w * (total - next) / total
+    });
+  }
+
   void _setViewport(ChartViewport v) {
     _c.viewport.value = v.clamp(_c.bars.length, _plotWidth);
     _maybeLoadHistory(_plotWidth);
@@ -207,6 +243,14 @@ class TradingChartState extends State<TradingChart>
   void _down(PointerDownEvent e) {
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
+    if (_pointers.length == 1) {
+      final d = _frame.dividerAt(e.localPosition.dy);
+      if (d != null) {
+        _resizing = d;
+        _resizeY = e.localPosition.dy;
+        return;
+      }
+    }
     if (_pointers.length == 1) {
       _moved = false;
       _downPos = e.localPosition;
@@ -228,6 +272,10 @@ class TradingChartState extends State<TradingChart>
   void _move(PointerMoveEvent e) {
     if (!_pointers.containsKey(e.pointer)) return;
     _pointers[e.pointer] = e.localPosition;
+    if (_resizing != null) {
+      _resize(e.localPosition.dy);
+      return;
+    }
     if (_pointers.length >= 2) {
       final d = _spread(), p = _pinchDistance;
       if (p != null && p > 0 && d > 0) {
@@ -251,6 +299,10 @@ class TradingChartState extends State<TradingChart>
 
   void _up(PointerEvent e) {
     _pointers.remove(e.pointer);
+    if (_resizing != null) {
+      if (_pointers.isEmpty) _resizing = null;
+      return;
+    }
     _longPress?.cancel();
     if (_pointers.isNotEmpty) {
       _pinchDistance = _pointers.length >= 2 ? _spread() : null;
@@ -357,16 +409,77 @@ class TradingChartState extends State<TradingChart>
     }
   }
 
-  Widget _legend() => ListenableBuilder(
+  Widget _legends() => ListenableBuilder(
         listenable: _legendInputs,
         builder: (context, _) {
+          final layout = _c.panes.panes;
+          final frame = _frame;
           final i = _legendIndex.value;
-          final bar = i == null ? null : _c.bars[i];
-          final builder = widget.legendBuilder;
-          return builder != null
-              ? builder(context, bar)
-              : DefaultLegend(
-                  bar: bar, theme: _c.theme, formatPrice: _formatPrice);
+          final t = _c.theme;
+          final children = <Widget>[];
+          for (var j = 0; j < layout.length; j++) {
+            final pane = layout[j];
+            final rect = frame.panes[j];
+            if (rect.height < 16) continue;
+            final isMain = pane.id == PaneLayout.mainId;
+            children.add(Positioned(
+              left: 8,
+              top: rect.top + 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isMain) _mainLegend(i),
+                  for (final id in pane.indicatorIds)
+                    if (_c.indexOfIndicator(id) >= 0)
+                      _indicatorLegend(id, pane, isMain, i),
+                ],
+              ),
+            ));
+            if (layout.length > 1) {
+              children.add(Positioned(
+                right: ChartFrame.priceAxisWidth + 4,
+                top: rect.top + 4,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (j > 0)
+                    LegendButton('↑',
+                        theme: t, onTap: () => _c.movePane(pane.id, j - 1)),
+                  if (j < layout.length - 1)
+                    LegendButton('↓',
+                        theme: t, onTap: () => _c.movePane(pane.id, j + 1)),
+                ]),
+              ));
+            }
+          }
+          return Stack(children: children);
         },
       );
+
+  Widget _mainLegend(int? i) {
+    final bar = i == null ? null : _c.bars[i];
+    final builder = widget.legendBuilder;
+    return IgnorePointer(
+      child: builder != null
+          ? builder(context, bar)
+          : DefaultLegend(bar: bar, theme: _c.theme, formatPrice: _formatPrice),
+    );
+  }
+
+  Widget _indicatorLegend(String id, Pane pane, bool isMain, int? i) {
+    final k = _c.indexOfIndicator(id);
+    final ind = _c.indicatorAt(k);
+    final settings = widget.onIndicatorSettings;
+    final hidden = pane.hidden.contains(id);
+    return IndicatorLegend(
+      indicator: ind,
+      values: _c.plotValues(k),
+      index: i,
+      hidden: hidden,
+      theme: _c.theme,
+      format: isMain && !ind.ownScale ? _formatPrice : formatCompact,
+      onHide: () => _c.setIndicatorHidden(id, !hidden),
+      onRemove: () => _c.removeIndicator(id),
+      onSettings: settings == null ? null : () => settings(id),
+    );
+  }
 }

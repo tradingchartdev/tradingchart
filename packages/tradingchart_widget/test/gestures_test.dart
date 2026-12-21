@@ -196,4 +196,42 @@ void main() {
     expect(page.offset, 0);
     expect(c.viewport.value.barSpacing, isNot(spacing));
   });
+
+  testWidgets('dragging a divider resizes the two panes, not the view',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    final v = c.viewport.value;
+    // 800 x 400: 370 px of panes split 1 : 0.35, divider centre below main.
+    const y = 370 / 1.35 + 3;
+    await tester.timedDragFrom(const Offset(300, y), const Offset(0, -50),
+        const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final w = [for (final p in c.panes.panes) p.weight];
+    expect(w[0] / (w[0] + w[1]) * 370, closeTo(370 / 1.35 - 50, 2));
+    expect(c.viewport.value, v);
+  });
+
+  testWidgets('legend buttons hide, remove, open settings and move panes',
+      (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    String? settings;
+    await tester.pumpWidget(host(TradingChart(
+        controller: c, onIndicatorSettings: (id) => settings = id)));
+    await tester.tap(find.text('◉'));
+    await tester.pump();
+    expect(c.panes.main.hidden, {'volume'});
+    await tester.tap(find.text('⚙'));
+    expect(settings, 'volume');
+    c.addIndicator(Osc());
+    await tester.pump();
+    await tester.tap(find.text('↑'));
+    await tester.pump();
+    expect(c.panes.panes.first.id, 'pane_1');
+    await tester.tap(find.text('✕').first);
+    await tester.pump();
+    expect(c.indexOfIndicator('osc'), -1);
+    expect(c.panes.panes.length, 1);
+  });
 }
