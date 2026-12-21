@@ -222,11 +222,17 @@ Out (later versions): panes, chart types other than candles, log/percent scales,
 | Version | Adds |
 |---|---|
 | 0.1 | Section 8 |
-| 0.2 | Indicator panes (shared X, own Y, resizable), more plot kinds, chart types (bars, line, area, Heikin Ashi), log/percent scale. New package `tradingchart_indicators`: full catalog (MACD, RSI, BOLL, KDJ, ATR, Ichimoku...) written from scratch on our incremental `Indicator` interface; KLineChart output is used only as a test oracle, no code copied |
-| 0.3 | Drawings in world coordinates (time, price): trend line, horizontal line, rectangle, Fibonacci, magnet |
-| 0.4 | `ChartGrid` split layouts with sync (symbol, interval, crosshair, time), `ChartLayout` JSON |
-| 0.5 | `tradingchart_ui`: settings dialog, indicator picker, drawing toolbar, layout picker; `apps/terminal` |
+| 0.2 | Bar countdown on the last-price label. Indicator panes (shared X, own Y, resizable), more plot kinds, chart types (bars, line, area, Heikin Ashi), log/percent scale. New package `tradingchart_indicators`: full catalog (MACD, RSI, BOLL, KDJ, ATR, Ichimoku...) written from scratch on our incremental `Indicator` interface; KLineChart output is used only as a test oracle, no code copied |
+| 0.3 | Drawings in world coordinates (time, price): trend line, horizontal line, rectangle, Fibonacci, magnet; undo/redo |
+| 0.4 | `ChartGrid` split layouts with sync (symbol, interval, crosshair, time), `ChartLayout` JSON; compare (second symbol overlaid on the percent scale); bar replay |
+| 0.5 | `tradingchart_ui`: analysis hub, settings dialog, indicator picker, drawing toolbar, layout picker, object tree, timeframe and symbol pickers, save/open; `apps/terminal` (feed, watchlist, persistence) |
 | 0.6+ | `tradingchart_script`: Pine-style subset (`indicator`, `input.*`, `var`, `:=`, `if`/`for`, tuples, `ta.*`, `math.*`, `plot`, `plotshape`, `hline`, `bgcolor`, `fill`), then an MQL-style front end on the same IR |
+
+Rules for every version:
+- Every setting (theme, chart type, drawings, layouts, indicators) is plain JSON on the controller, so `tradingchart_ui` screens and app save/sync are UI over data that already exists.
+- Package roles: core = data, math, JSON models; widget = drawing and touch only (no dialogs); indicators = catalog; ui = ready-made screens; apps = feeds, watchlist, storage.
+- No third-party dependencies in published packages: only the Dart/Flutter SDK, our own packages, and (for `tradingchart_ui` only, decided in 0.5) packages published by flutter.dev.
+- Needs a server, so outside the packages: alerts, broker trading (`tradingchart_pro`).
 
 ## Later: commercial side (separate repos, not in this spec's scope)
 
