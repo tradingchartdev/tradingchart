@@ -12,4 +12,4 @@
 - [x] 11 Shapes
 - [x] 12 Text, measure, icon
 - [x] 13 Whole registry, benchmark, example, docs, final review
-Plans 1-3 done and merged. Next plan: 5 tradingchart_ui (drawing tools on the right, instrument list slot on the left)
+Plans 1-4 done and merged. Next plan: 5 tradingchart_ui (drawing tools on the right, instrument list slot on the left)
