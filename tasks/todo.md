@@ -6,5 +6,5 @@
 - [x] 5 Oscillators
 - [x] 6 Volatility and volume
 - [x] 7 Picker and settings, ui 0.3.0
-- [ ] 8 Example, benchmark, docs, final check
+- [x] 8 Example, benchmark, docs, final check
 v0.2 is done and published.
