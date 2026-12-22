@@ -15,6 +15,10 @@ With 8 indicators from tradingchart_indicators, `INDICATORS=8` (Apple M1, macOS,
 p50 1.23 / 2.49, p90 2.83 / 2.94, p99 4.01 / 3.20. Before indicator lines were drawn as one path, p90 raster was about 8 ms.
 Not measured on a phone yet.
 
+With a watchlist of 500 symbols and 50 quotes a second beside the chart, `WATCHLIST=500` (Apple M1, macOS, 2026-12-22,
+50,000 bars, 706 frames): p50 1.76 / 1.79, p90 2.52 / 2.18, p99 3.16 / 2.59. The same screen without it: p90 1.36 / 2.07.
+Not measured on a phone yet.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

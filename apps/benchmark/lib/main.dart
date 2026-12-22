@@ -15,6 +15,9 @@ const drawingCount = int.fromEnvironment('DRAWINGS');
 const indicatorCount = int.fromEnvironment('INDICATORS');
 const withUi = bool.fromEnvironment('UI');
 
+/// Symbols in a watchlist beside the chart, with 50 quotes a second.
+const watchCount = int.fromEnvironment('WATCHLIST');
+
 final List<Indicator> catalogMix = [
   Bollinger(20),
   Ichimoku(),
@@ -46,6 +49,31 @@ List<Bar> randomWalk(int count, {int seed = 7}) {
   });
 }
 
+class WatchSource extends ListSymbolSource {
+  @override
+  final symbols = [
+    for (var i = 0; i < watchCount; i++) SymbolInfo(id: 'SYM$i', precision: 2),
+  ];
+  @override
+  List<Timeframe> get timeframes => [Timeframe.minutes(1)];
+  @override
+  Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) async => [];
+  @override
+  Stream<PriceTick> ticks(SymbolInfo s) => const Stream.empty();
+
+  /// The first 30 change: those on the screen, the hardest case.
+  @override
+  Stream<Map<String, SymbolQuote>> quotes(Set<String> ids) async* {
+    SymbolQuote quote(int i) =>
+        SymbolQuote(price: 100 + sin(i) * 2, previousClose: 100);
+    yield {for (final (i, id) in ids.indexed) id: quote(i)};
+    yield* Stream.periodic(
+      const Duration(milliseconds: 20),
+      (i) => {'SYM${i % min(30, watchCount)}': quote(i)},
+    );
+  }
+}
+
 class BenchPage extends StatefulWidget {
   const BenchPage({super.key});
 
@@ -61,6 +89,13 @@ class _BenchPageState extends State<BenchPage>
   late final Ticker _ticker;
   late final Timer _ticks;
   String _result = 'running ($barCount bars)';
+
+  final _watched = WatchSource();
+  late final _state = TerminalState(
+    watchlists: [
+      Watchlist('Bench', [for (final s in _watched.symbols) WatchSymbol(s.id)]),
+    ],
+  );
 
   @override
   void initState() {
@@ -166,7 +201,8 @@ class _BenchPageState extends State<BenchPage>
       'panes': _controller.panes.panes.length,
       'indicators': _controller.indicatorCount,
       'drawings': drawingCount,
-      'ui': withUi,
+      'ui': withUi || watchCount > 0,
+      'watchlist': watchCount,
       'frames': _timings.length,
       for (final p in [50, 90, 99]) ...{
         'build_p$p': pct(build, p),
@@ -194,11 +230,21 @@ class _BenchPageState extends State<BenchPage>
     body: Column(
       children: [
         Expanded(
-          child: withUi
+          child: withUi || watchCount > 0
               ? TradingChartScaffold(
                   controller: _controller,
                   title: 'BENCH',
-                  leftBuilder: (_, _) => const Text('list'),
+                  leftWidth: 300,
+                  leftBuilder: (_, _) => watchCount == 0
+                      ? const Text('list')
+                      : WatchlistPanel(
+                          source: _watched,
+                          state: _state,
+                          onState: (_) {},
+                          onOpen: (_) {},
+                          onAdd: () {},
+                          onError: Error.throwWithStackTrace,
+                        ),
                 )
               : TradingChart(controller: _controller),
         ),
