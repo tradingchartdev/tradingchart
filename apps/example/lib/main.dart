@@ -178,6 +178,24 @@ class _ChartPageState extends State<ChartPage> {
             ];
           },
         ),
+        PopupMenuButton<void Function()>(
+          tooltip: 'Draw',
+          icon: const Icon(Icons.edit),
+          onSelected: (f) => f(),
+          itemBuilder: (_) => [
+            for (final t in _controller.drawingTools.types)
+              PopupMenuItem(
+                value: () => _controller.startDrawing(t),
+                child: Text(t),
+              ),
+            PopupMenuItem(value: _controller.undo, child: const Text('Undo')),
+            PopupMenuItem(value: _controller.redo, child: const Text('Redo')),
+            PopupMenuItem(
+              value: _controller.removeAllDrawings,
+              child: const Text('Delete all drawings'),
+            ),
+          ],
+        ),
         IconButton(
           tooltip: 'Template JSON',
           icon: const Icon(Icons.data_object),

@@ -15,3 +15,11 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Running
+
+    flutter run --profile
+
+With 3 panes and 200 trend lines (the v0.2 target is p90 under 8 ms at 50k bars on the benchmark phone):
+
+    flutter run --profile --dart-define=DRAWINGS=200
