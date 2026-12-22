@@ -36,6 +36,7 @@ class TradingChart extends StatefulWidget {
     this.onDrawingsChanged,
     this.onSelectionChanged,
     this.onContextMenu,
+    this.onPickBar,
     this.autofocus = false,
   });
 
@@ -84,6 +85,10 @@ class TradingChart extends StatefulWidget {
   /// Called on a right click, with its place on the screen and the drawing
   /// under it (null: none).
   final void Function(Offset globalPosition, String? drawingId)? onContextMenu;
+
+  /// While set, a click or tap calls it with the time (UTC ms) of the bar
+  /// there, and draws and selects nothing. Everything else works as always.
+  final void Function(int time)? onPickBar;
 
   /// Take the keyboard at the start, if nothing else has it. Otherwise the
   /// first press on the chart does.
@@ -452,7 +457,7 @@ class TradingChartState extends State<TradingChart>
         _moved = false;
         return;
       }
-      if (_input.down(e, _scene)) {
+      if (widget.onPickBar == null && _input.down(e, _scene)) {
         _drawPointer = e.pointer;
         return;
       }
@@ -568,6 +573,13 @@ class TradingChartState extends State<TradingChart>
   }
 
   void _tap(PointerUpEvent e) {
+    final pick = widget.onPickBar;
+    if (pick != null && _frame.paneAt(e.localPosition) != null) {
+      _lastTapMs = -1000;
+      final i = barIndexAt(_c, e.localPosition.dx, _size);
+      if (i != null) pick(_c.bars.time(i).toInt());
+      return;
+    }
     final now = e.timeStamp.inMilliseconds;
     final isDouble =
         now - _lastTapMs < 300 && (e.localPosition - _lastTapPos).distance < 20;

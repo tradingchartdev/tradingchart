@@ -1,3 +1,9 @@
+## 0.3.3
+
+- Bar replay: `setReplayTime` shows only the bars that ended by a moment, for candles, indicators, scales and compared symbols alike. `nextReplayTime` and `previousReplayTime` step by one bar, `loadedBars` has all bars, and `barEnd` tells where bars of unequal length end. Bars that arrive meanwhile wait for their time.
+- `TradingChart.onPickBar`: the user picks a bar with a click or tap.
+- The new `ChartTheme` switches hide the grid, price line, countdown and parts of the legend. `showChange` adds the change from the bar before.
+
 ## 0.3.2
 
 - Compare: up to 5 more symbols as lines over the main pane, all starting together at the first visible bar. `addCompared`, `setComparedBars`, `updateCompared`, `changeCompared`, `removeCompared`, `comparison` and `setComparison` on the controller.

@@ -10,6 +10,7 @@ Fast, customisable financial charts for Flutter, with indicator panes and drawin
 - Volume, SMA and EMA, crosshair with axis labels, legend, last price with a countdown
 - Pan, fling, pinch, mouse wheel and trackpad zoom anchored at the pointer
 - Live updates and on-demand history loading
+- Bar replay: go back to any moment and let the bars come again
 - Themes and templates as plain JSON
 - No dependencies besides Flutter; runs on Android, iOS, web, macOS, Windows and Linux
 - Frame cost stays flat from 10k to 200k bars (about 3.7 ms build + raster at p90 on an Apple M1)
@@ -106,6 +107,27 @@ row in the legend to hide or remove it. `TradingChart.onComparedSettings` and `o
 for your own settings and for a failed load (`series.noted('Could not load', canRetry: true)` with
 `controller.changeCompared`). On screens narrower than 600 the whole row opens your settings in place of
 those buttons, so offer hide and remove there.
+
+## Bar replay
+
+The chart can stop at a moment in the past. It then shows only the bars that had ended, and
+indicators, scales and compared symbols know nothing of the rest.
+
+```dart
+TradingChart(
+  controller: controller,
+  onPickBar: picking                             // a click or tap picks the bar to start from
+      ? (time) => controller.setReplayTime(controller.endOf(time))
+      : null,
+);
+controller.setReplayTime(controller.nextReplayTime);     // one bar on; null after the last one
+controller.setReplayTime(controller.previousReplayTime); // one bar back
+controller.setReplayTime(null);                          // live again
+```
+
+Stepping past the last bar gives null, which goes live: check `nextReplayTime` first. Keep giving the
+chart live and older bars during a replay; they show when their time comes. For bars of unequal length,
+such as months, set `controller.barEnd`.
 
 ## Drawings
 
