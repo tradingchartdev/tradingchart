@@ -165,4 +165,21 @@ void main() {
     expect(find.textContaining('C ${c.seriesBars.close(n).toStringAsFixed(2)}'),
         findsOneWidget);
   });
+
+  for (final type in [
+    ChartType.line,
+    ChartType.lineWithMarkers,
+    ChartType.stepLine,
+    ChartType.area,
+    ChartType.hlcArea,
+    ChartType.baseline,
+  ]) {
+    testWidgets('chart type ${type.name}', (tester) async {
+      final c = await pump(tester);
+      c.chartType = type;
+      await tester.pump();
+      await expectLater(find.byType(TradingChart),
+          matchesGoldenFile('goldens/type_${type.name}.png'));
+    });
+  }
 }

@@ -26,6 +26,12 @@ final class FloatBuffer {
     _data[length++] = y2;
   }
 
+  void point(double x, double y) {
+    _room(2);
+    _data[length++] = x;
+    _data[length++] = y;
+  }
+
   /// Two triangles: (l,t) (r,t) (r,b) and (l,t) (r,b) (l,b).
   void rect(double l, double t, double r, double b) {
     _room(12);
@@ -200,15 +206,49 @@ void buildHighLow(
 
 /// Segments between neighbouring finite values of one plot.
 void buildLine(
-    FloatBuffer out, Float64List values, ChartScene scene, PriceScale s) {
+        FloatBuffer out, Float64List values, ChartScene scene, PriceScale s) =>
+    buildPolyline(out, (i) => values[i], scene, s);
+
+/// Segments between neighbouring finite values of [v].
+void buildPolyline(
+    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s) {
   out.clear();
   final range = scene.range;
   if (range == null) return;
   for (var i = range.first; i < range.last; i++) {
-    final a = values[i], b = values[i + 1];
+    final a = v(i), b = v(i + 1);
     if (a.isFinite && b.isFinite) {
       out.line(scene.xOf(i), s.priceToY(a), scene.xOf(i + 1), s.priceToY(b));
     }
+  }
+}
+
+/// Horizontal to the next bar, then vertical to its value.
+void buildSteps(
+    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s) {
+  out.clear();
+  final range = scene.range;
+  if (range == null) return;
+  for (var i = range.first; i < range.last; i++) {
+    final a = v(i), b = v(i + 1);
+    if (!(a.isFinite && b.isFinite)) continue;
+    final x0 = scene.xOf(i), x1 = scene.xOf(i + 1);
+    final ya = s.priceToY(a);
+    out
+      ..line(x0, ya, x1, ya)
+      ..line(x1, ya, x1, s.priceToY(b));
+  }
+}
+
+/// One (x, y) pair per finite value of [v].
+void buildPoints(
+    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s) {
+  out.clear();
+  final range = scene.range;
+  if (range == null) return;
+  for (var i = range.first; i <= range.last; i++) {
+    final a = v(i);
+    if (a.isFinite) out.point(scene.xOf(i), s.priceToY(a));
   }
 }
 
@@ -268,13 +308,18 @@ void buildHistogram(
 
 /// Triangles shading between [a] and either [b] or a fixed [level].
 void buildFill(FloatBuffer out, Float64List a, ChartScene scene, PriceScale s,
-    {Float64List? b, double? level}) {
+        {Float64List? b, double? level}) =>
+    buildBand(out, (i) => a[i],
+        b != null ? (i) => b[i] : (_) => level ?? double.nan, scene, s);
+
+/// Triangles shading between [a] and [b] wherever both are finite.
+void buildBand(FloatBuffer out, double Function(int i) a,
+    double Function(int i) b, ChartScene scene, PriceScale s) {
   out.clear();
   final range = scene.range;
   if (range == null) return;
-  double other(int i) => b != null ? b[i] : level ?? double.nan;
   for (var i = range.first; i < range.last; i++) {
-    final a0 = a[i], a1 = a[i + 1], b0 = other(i), b1 = other(i + 1);
+    final a0 = a(i), a1 = a(i + 1), b0 = b(i), b1 = b(i + 1);
     if (!(a0.isFinite && a1.isFinite && b0.isFinite && b1.isFinite)) continue;
     final x0 = scene.xOf(i), x1 = scene.xOf(i + 1);
     final ya0 = s.priceToY(a0), ya1 = s.priceToY(a1);

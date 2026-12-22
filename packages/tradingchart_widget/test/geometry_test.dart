@@ -189,4 +189,31 @@ void main() {
     near(out.view.sublist(0, 2), [173, s.priceToY(2.5)]);
     expect(out.view[5], closeTo(s.priceToY(0.5), 1e-3));
   });
+
+  test('polyline, steps, points and band over closes', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final s = scene.main.price, out = FloatBuffer();
+    final x0 = scene.xOf(0), x1 = scene.xOf(1);
+    buildPolyline(out, c.bars.close, scene, s);
+    expect(out.length, 8);
+    near(out.view.sublist(0, 4), [x0, s.priceToY(2), x1, s.priceToY(1)]);
+    buildSteps(out, c.bars.close, scene, s);
+    expect(out.length, 16);
+    near(out.view.sublist(0, 8), [
+      x0, s.priceToY(2), x1, s.priceToY(2), //
+      x1, s.priceToY(2), x1, s.priceToY(1),
+    ]);
+    buildPoints(out, c.bars.close, scene, s);
+    near(out.view, [
+      x0,
+      s.priceToY(2),
+      x1,
+      s.priceToY(1),
+      scene.xOf(2),
+      s.priceToY(1.5),
+    ]);
+    buildBand(out, c.bars.close, (_) => 1, scene, s);
+    expect(out.length, 24); // 2 segments x 2 triangles
+  });
 }

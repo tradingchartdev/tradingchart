@@ -17,6 +17,8 @@ class SeriesPainter extends CustomPainter {
   final TradingChartController controller;
   final _geometry = SeriesGeometry();
   final _buffer = FloatBuffer();
+  final _buffer2 = FloatBuffer();
+  final _area = Paint()..style = PaintingStyle.fill;
   final _byColor = <int, FloatBuffer>{};
   final _fill = Paint()..style = PaintingStyle.fill;
   final _stroke = Paint()
@@ -57,6 +59,69 @@ class SeriesPainter extends CustomPainter {
       case ChartType.highLow:
         buildHighLow(_buffer, bars, scene, s);
         _vertices(canvas, _buffer, t.lineColor);
+      case ChartType.line:
+        buildPolyline(_buffer, bars.close, scene, s);
+        _segments(canvas, _buffer, t.lineColor, t.lineWidth);
+      case ChartType.lineWithMarkers:
+        buildPolyline(_buffer, bars.close, scene, s);
+        _segments(canvas, _buffer, t.lineColor, t.lineWidth);
+        if (scene.viewport.barSpacing >= 4) {
+          buildPoints(_buffer, bars.close, scene, s);
+          _points(canvas, _buffer, t.lineColor, t.lineWidth * 3);
+        }
+      case ChartType.stepLine:
+        buildSteps(_buffer, bars.close, scene, s);
+        _segments(canvas, _buffer, t.lineColor, t.lineWidth);
+      case ChartType.area:
+        final plot = pane.plot;
+        final bottom = s.yToPrice(plot.bottom);
+        buildBand(_buffer, bars.close, (_) => bottom, scene, s);
+        if (!_buffer.isEmpty) {
+          _area.shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(t.areaTopColor), Color(t.areaBottomColor)],
+          ).createShader(plot);
+          canvas.drawVertices(Vertices.raw(VertexMode.triangles, _buffer.view),
+              BlendMode.srcOver, _area);
+        }
+        buildPolyline(_buffer, bars.close, scene, s);
+        _segments(canvas, _buffer, t.lineColor, t.lineWidth);
+      case ChartType.hlcArea:
+        buildBand(_buffer, bars.high, bars.close, scene, s);
+        _vertices(canvas, _buffer, t.hlcUpFillColor);
+        buildBand(_buffer, bars.close, bars.low, scene, s);
+        _vertices(canvas, _buffer, t.hlcDownFillColor);
+        buildPolyline(_buffer, bars.high, scene, s);
+        _segments(canvas, _buffer, t.upColor, 1);
+        buildPolyline(_buffer, bars.low, scene, s);
+        _segments(canvas, _buffer, t.downColor, 1);
+        buildPolyline(_buffer, bars.close, scene, s);
+        _segments(canvas, _buffer, t.lineColor, t.lineWidth);
+      case ChartType.baseline:
+        final plot = pane.plot;
+        final baseY = plot.bottom - plot.height * t.baselineLevel;
+        final base = s.yToPrice(baseY);
+        buildBand(_buffer, bars.close, (_) => base, scene, s);
+        buildPolyline(_buffer2, bars.close, scene, s);
+        for (final (clip, fill, line) in [
+          (
+            Rect.fromLTRB(plot.left, plot.top, plot.right, baseY),
+            t.baselineUpFillColor,
+            t.baselineUpLineColor
+          ),
+          (
+            Rect.fromLTRB(plot.left, baseY, plot.right, plot.bottom),
+            t.baselineDownFillColor,
+            t.baselineDownLineColor
+          ),
+        ]) {
+          canvas.save();
+          canvas.clipRect(clip);
+          _vertices(canvas, _buffer, fill);
+          _segments(canvas, _buffer2, line, t.lineWidth);
+          canvas.restore();
+        }
       case final type:
         g.build(bars, scene, type: type);
         final ohlc = type == ChartType.bars;
@@ -113,6 +178,16 @@ class SeriesPainter extends CustomPainter {
       ..color = Color(color)
       ..strokeWidth = width;
     canvas.drawRawPoints(PointMode.lines, b.view, _stroke);
+  }
+
+  void _points(Canvas canvas, FloatBuffer b, int color, double size) {
+    if (b.isEmpty) return;
+    _stroke
+      ..color = Color(color)
+      ..strokeWidth = size
+      ..strokeCap = StrokeCap.round;
+    canvas.drawRawPoints(PointMode.points, b.view, _stroke);
+    _stroke.strokeCap = StrokeCap.butt;
   }
 
   @override
