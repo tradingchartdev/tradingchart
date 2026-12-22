@@ -183,7 +183,7 @@ final class CompareFeed {
 
   /// Older bars of the chart come in many ways. All change its first bar.
   void _countPages() {
-    final bars = controller.bars;
+    final bars = controller.loadedBars;
     final first = bars.isEmpty ? double.nan : bars.time(0);
     if (controller.epoch != _epoch) {
       _epoch = controller.epoch;
@@ -207,7 +207,7 @@ final class CompareFeed {
     if (loader == null || line.reaching) return;
     line.reaching = true;
     while (!line.closed && !bars.isEmpty && bars.time(0) > _first) {
-      final chart = controller.bars;
+      final chart = controller.loadedBars;
       if (chart.isEmpty) break; // another interval just now
       if (bars.time(0) > chart.time(chart.length - 1)) {
         if (line.ahead == _pagesAhead) break;

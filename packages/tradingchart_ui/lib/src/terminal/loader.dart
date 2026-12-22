@@ -9,7 +9,8 @@ import 'retry.dart';
 enum LoadStatus { idle, loading, ready, empty, failed }
 
 /// Puts one symbol's bars and live prices on one chart: switching, older
-/// history, bigger timeframes, broken connections. Tells its listeners about
+/// history, bigger timeframes, broken connections. A replay changes nothing
+/// here: it only hides bars. Tells its listeners about
 /// [symbol], [timeframe] and [status].
 class ChartLoader extends ChangeNotifier {
   ChartLoader(
@@ -63,6 +64,9 @@ class ChartLoader extends ChangeNotifier {
   Timer? _pause;
   int _fills = 0;
 
+  /// The source may have older bars than the loaded ones.
+  bool get hasOlder => !_ended;
+
   bool get _built => _from != _timeframe;
 
   /// Those of [wanted] that [source] can serve.
@@ -104,6 +108,7 @@ class ChartLoader extends ChangeNotifier {
     _held = [];
     _fills = 0;
     controller
+      ..barEnd = ((start) => barEnd(start, t))
       ..interval = t.duration
       ..setBars(const []);
     _set(LoadStatus.loading);
@@ -122,7 +127,7 @@ class ChartLoader extends ChangeNotifier {
       for (var page = 1; !_ended; page++) {
         await _older(run);
         if (run != _run) return;
-        final n = controller.bars.length;
+        final n = controller.loadedBars.length;
         if (n > 0 && _status == LoadStatus.loading) {
           _release();
           _set(LoadStatus.ready);
@@ -180,7 +185,7 @@ class ChartLoader extends ChangeNotifier {
 
   void _prepend(List<Bar> bars) {
     if (bars.isEmpty) return;
-    if (controller.bars.isEmpty) {
+    if (controller.loadedBars.isEmpty) {
       controller.setBars(bars);
       _syncInterval();
     } else {
@@ -202,10 +207,10 @@ class ChartLoader extends ChangeNotifier {
 
   Future<void> _loadOlder(int run) async {
     await _firstLoad;
-    if (run != _run || controller.bars.isEmpty) return;
-    final first = controller.bars.time(0);
+    if (run != _run || controller.loadedBars.isEmpty) return;
+    final first = controller.loadedBars.time(0);
     var tries = 0;
-    while (run == _run && !_ended && controller.bars.time(0) == first) {
+    while (run == _run && !_ended && controller.loadedBars.time(0) == first) {
       try {
         await _older(run);
         tries = 0;
@@ -228,7 +233,7 @@ class ChartLoader extends ChangeNotifier {
       return;
     }
     try {
-      final bars = controller.bars, n = bars.length;
+      final bars = controller.loadedBars, n = bars.length;
       if (n == 0) {
         controller.setBars([firstBar(tick, _timeframe!)]);
         _syncInterval();
@@ -238,7 +243,7 @@ class ChartLoader extends ChangeNotifier {
       final next = addTick(bars[n - 1], tick, _timeframe!);
       if (next == null) return;
       controller.updateLast(next);
-      if (controller.bars.length != n) _syncInterval();
+      if (controller.loadedBars.length != n) _syncInterval();
     } catch (e, stack) {
       onError(e, stack); // such as a price that is not a number
     }
@@ -252,9 +257,10 @@ class ChartLoader extends ChangeNotifier {
 
   /// The last bar's real length: months differ.
   void _syncInterval() {
-    final last = controller.bars.time(controller.bars.length - 1).toInt();
-    controller.interval =
-        Duration(milliseconds: barEnd(last, _timeframe!) - last);
+    final last =
+        controller.loadedBars.time(controller.loadedBars.length - 1).toInt();
+    final length = Duration(milliseconds: barEnd(last, _timeframe!) - last);
+    if (controller.interval != length) controller.interval = length;
   }
 
   /// Loads the bars that are missing since the last one, such as after a
@@ -262,13 +268,14 @@ class ChartLoader extends ChangeNotifier {
   Future<void> refresh() async {
     final symbol = _symbol;
     if (symbol == null || _status == LoadStatus.loading) return;
-    if (controller.bars.isEmpty) return open(symbol, _timeframe!);
+    if (controller.loadedBars.isEmpty) return open(symbol, _timeframe!);
     if (_firstLoad != null || (_held != null && _again == null)) return;
     _again?.cancel();
     _again = null;
     _held ??= [];
     final run = _run;
-    final last = controller.bars.time(controller.bars.length - 1).toInt();
+    final last =
+        controller.loadedBars.time(controller.loadedBars.length - 1).toInt();
     try {
       var found = await _page(null);
       for (var page = 1;

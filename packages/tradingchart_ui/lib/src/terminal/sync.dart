@@ -107,9 +107,13 @@ final class ChartSync {
   }
 
   /// The bars changed, and the chart has moved for it.
-  void _barsChanged(ChartCell c) => _followers[c]!
-    ..first = _first(c)
-    ..length = c.controller.bars.length;
+  void _barsChanged(ChartCell c) {
+    _followers[c]!
+      ..first = _first(c)
+      ..length = c.controller.bars.length;
+    // A replay can show the first bar of a chart, and hide them all.
+    if (c.controller.replayTime != null) _statusChanged(c);
+  }
 
   void _statusChanged(ChartCell c) {
     final f = _followers[c]!, ready = _ready(c);
