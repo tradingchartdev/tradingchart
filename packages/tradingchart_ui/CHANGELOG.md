@@ -3,7 +3,7 @@
 - Compare: up to 5 more symbols as lines over each chart of a `TradingTerminal`, in percent from the left edge of the screen. A button next to the symbol opens the search; on phones it is in the "More" menu. Each line has a price tag, and a row in the legend to hide, change or remove it.
 - The compared symbols load by themselves, follow live prices and are saved with each chart. What 0.5 saved is still read.
 - `TradingChartScaffold` and `ChartTopBar`: `onCompare` shows the button in your own screen. `ChartArea.onComparedRetry` is called for a line that failed to load.
-- New `showCompareSettings`: colour and width of a compared symbol.
+- New `showCompareSettings`: colour and width of a compared symbol, hide and remove. On phones a tap on its row in the legend opens it.
 - `showSymbolSearch`: `title`, and `notice` for a line over the results.
 - `ChartSetup.compare`, and `onError` for `ChartSetup.fromJson` and `TerminalState.fromJson`.
 

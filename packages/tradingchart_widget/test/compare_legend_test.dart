@@ -19,10 +19,12 @@ void main() {
   Future<void> show(WidgetTester tester, TradingChartController c,
           {Size size = const Size(800, 400),
           double textScale = 1,
+          double screen = 800,
           void Function(String)? onSettings,
           void Function(String)? onRetry}) =>
       tester.pumpWidget(MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        data: MediaQueryData(
+            size: Size(screen, 600), textScaler: TextScaler.linear(textScale)),
         child: host(
             TradingChart(
                 controller: c,
@@ -59,6 +61,26 @@ void main() {
     c.updateCompared('x', at(299, 500));
     await tester.pump();
     expect(change(tester), changeText((500 / (100 + firstOf(c)) - 1) * 100));
+  });
+
+  testWidgets('narrow screens: the row is the settings button', (tester) async {
+    final c = chart(), asked = <String>[];
+    c.changeCompared(c.comparison.series.single.noted('Oh', canRetry: true));
+    await show(tester, c,
+        screen: 400,
+        onSettings: asked.add,
+        onRetry: (id) => asked.add('retry $id'));
+    for (final glyph in ['✕', '◉', '⚙']) {
+      expect(tap(glyph), findsNothing);
+    }
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(24));
+    final view = c.viewport.value;
+    await tester.tap(tap('Other'));
+    await tester.tap(tap('↻'));
+    expect(asked, ['x', 'retry x']);
+    expect(c.viewport.value, view);
+    await show(tester, c, screen: 400); // nothing else could remove it
+    expect(tap('✕'), findsOneWidget);
   });
 
   testWidgets('scrolling without a pointer', (tester) async {

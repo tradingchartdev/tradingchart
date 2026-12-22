@@ -45,6 +45,10 @@ final class CompareFeed {
   /// Older pages a line may load for each page of the chart's own symbol.
   static const _pagesPerPage = 10;
 
+  /// And pages that are newer than all of the chart: a coin has a whole
+  /// weekend of them after a stock's last bar.
+  static const _pagesAhead = 100;
+
   final _lines = <String, _Line>{};
   Timeframe? _timeframe;
   Comparison? _seen;
@@ -168,6 +172,7 @@ final class CompareFeed {
       controller.updateCompared(id, last);
       return;
     }
+    if (line.epoch != line.bars.epoch) line.restart();
     line
       ..epoch = line.bars.epoch
       ..first = first
@@ -184,7 +189,7 @@ final class CompareFeed {
       _epoch = controller.epoch;
       _pages = bars.isEmpty ? 0 : 1;
       for (final line in _lines.values) {
-        line.pages = 0;
+        line.restart();
       }
     } else if (first == _first || bars.isEmpty) {
       return;
@@ -201,11 +206,15 @@ final class CompareFeed {
     final loader = line.loader, bars = line.bars.bars;
     if (loader == null || line.reaching) return;
     line.reaching = true;
-    while (!line.closed &&
-        !bars.isEmpty &&
-        line.pages < _pages * _pagesPerPage &&
-        bars.time(0) > _first) {
-      line.pages++;
+    while (!line.closed && !bars.isEmpty && bars.time(0) > _first) {
+      final chart = controller.bars;
+      if (bars.time(0) > chart.time(chart.length - 1)) {
+        if (line.ahead == _pagesAhead) break;
+        line.ahead++;
+      } else {
+        if (line.pages >= _pages * _pagesPerPage) break;
+        line.pages++;
+      }
       final first = bars.time(0);
       await loader.loadOlder();
       if (line.closed || bars.isEmpty || !(bars.time(0) < first)) break;
@@ -257,7 +266,12 @@ final class _Line {
 
   /// Older pages loaded for the chart's data set.
   int pages = 0;
+
+  /// Those that are newer than all of the chart.
+  int ahead = 0;
   bool reaching = false;
+
+  void restart() => pages = ahead = 0;
 
   void close() {
     closed = true;

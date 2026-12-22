@@ -352,6 +352,51 @@ void main() {
       end();
     });
 
+    /// Two minutes of [settle]: many pages.
+    Future<void> long(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await settle(tester);
+      }
+    }
+
+    testWidgets('a coin over a market that is closed', (tester) async {
+      make(LookupSource(page: 100));
+      source.data = (id, t) => run(id == 'AAA' ? 1000 : 1000 + 60 * 60);
+      add('BBB');
+      main.open(sym('AAA'), m1);
+      await long(tester);
+      expect(first('BBB'), lessThanOrEqualTo(c.bars.time(0)));
+      end();
+    });
+
+    testWidgets('100 pages at most after the last main bar', (tester) async {
+      make(LookupSource(page: 10));
+      source.data = (id, t) => run(id == 'AAA' ? 100 : 100 + 5000);
+      add('BBB');
+      main.open(sym('AAA'), m1);
+      await long(tester);
+      expect(calls('BBB'), hasLength(101));
+      end();
+    });
+
+    testWidgets('a line that opens anew starts from nothing', (tester) async {
+      make(LookupSource(page: 100));
+      var seconds = 6000;
+      source.data =
+          (id, t) => id == 'AAA' ? run(100) : run(seconds ~/ 6, step: 6000);
+      add('BBB');
+      main.open(sym('AAA'), m1);
+      await long(tester);
+      expect(first('BBB'), c.bars.time(0));
+      final asked = calls('BBB').length;
+      seconds += 1200 * 6; // too many pages to fill
+      feed.refresh();
+      await long(tester);
+      expect(calls('BBB').length, greaterThan(asked + 20));
+      expect(first('BBB'), c.bars.time(0));
+      end();
+    });
+
     testWidgets('at most 10 pages for each main page', (tester) async {
       make(LookupSource());
       source.data = (id, t) => id == 'AAA'

@@ -260,7 +260,10 @@ class _SymbolSearchState extends State<SymbolSearch> {
             autofocus: true,
             typing: true,
             onChanged: _typed,
-            onSubmitted: (_) => _submit()),
+            // On phones it only puts the keyboard away: no row is marked there,
+            // and it could take back the one that was just tapped.
+            onSubmitted:
+                phone && widget.onToggle != null ? null : (_) => _submit()),
       ),
       child: SizedBox(
         height: phone ? null : 420,

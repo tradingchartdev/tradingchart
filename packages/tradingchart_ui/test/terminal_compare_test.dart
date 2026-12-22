@@ -179,6 +179,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('phone: Done only puts the keyboard away', (tester) async {
+    await t.open(tester, null, symbol: 'AAA', size: phone);
+    await tester.tap(button('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compare'));
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('BBB');
+    await wait(tester, 300);
+    await toggle(tester, 'BBB');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(shown(tester), 'BBB');
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('phone: a row opens its settings, with all there is to do',
+      (tester) async {
+    t.save('r1', ['AAA'], compare: [comparing('BBB CCC')]);
+    await t.open(tester, null, size: phone);
+    expect(legend('✕'), findsNothing);
+    await tester.tap(legend('CCC', 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(UiColorButton), findsOneWidget);
+    await tester.tap(button('Hide'));
+    await tester.pumpAndSettle();
+    expect([for (final s in t.chart(tester, 0).comparison.series) s.hidden],
+        [false, true]);
+    await tester.tap(button('Show'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(button('Remove')).height, greaterThanOrEqualTo(44));
+    await tester.tap(button('Remove'));
+    await tester.pumpAndSettle();
+    expect(shown(tester), 'BBB');
+    expect(find.byType(UiColorButton), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('after a restart', () {
     testDesktop('the old scale comes back', (tester) async {
       await t.open(tester, null, symbol: 'AAA');
@@ -386,7 +423,7 @@ void main() {
       Future<void> shoot(String what) => expectLater(find.byType(WidgetsApp),
           matchesGoldenFile('goldens/compare_${what}_$name.png'));
       await shoot('chart');
-      await tester.tap(legend('⚙'));
+      await tester.tap(legend(size == wide ? '⚙' : 'BBB'));
       await tester.pumpAndSettle();
       await shoot('settings');
       await close(tester);

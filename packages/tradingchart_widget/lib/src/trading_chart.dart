@@ -62,7 +62,8 @@ class TradingChart extends StatefulWidget {
   final void Function(String id)? onIndicatorSettings;
 
   /// Called when the user taps a compared symbol's settings button. Without
-  /// it the button is hidden.
+  /// it the button is hidden. On screens narrower than 600 its whole row is
+  /// this button, and hide and remove are not there: offer them yourself.
   final void Function(String id)? onComparedSettings;
 
   /// Called when the user taps the retry button of a compared symbol with

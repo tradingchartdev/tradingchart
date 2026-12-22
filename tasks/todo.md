@@ -5,4 +5,4 @@
 - [x] 4 Saving
 - [x] 5 Loading
 - [x] 6 Terminal, ui 0.6.0
-- [ ] 7 Benchmark, docs, review, release
+- [x] 7 Benchmark, docs, review, release

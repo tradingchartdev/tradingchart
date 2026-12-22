@@ -78,8 +78,9 @@ server itself.
 
 The + button next to the symbol lays up to 5 other symbols over the active chart. All lines meet at the
 left edge of the screen, and the price scale changes to percent until the last one is removed. Your
-source needs nothing new: the terminal asks it for one page of bars and one price stream per compared
-symbol, and for older pages when the user scrolls back. One that fails to load says so in the legend,
+source needs nothing new: the terminal asks it for bars and one price stream per compared symbol. It
+loads older pages until the line is as long as the chart: up to 10 for each page of the chart, and up
+to 100 more to get past a weekend when the chart's own market is closed. One that fails to load says so in the legend,
 with a button to try again; the chart itself goes on.
 
 ### Several charts

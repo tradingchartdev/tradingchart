@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'basics.dart';
 import 'color_picker.dart';
 import 'fields.dart';
 import 'panel.dart';
 
-/// Opens the settings of compared symbol [id]. Changes show at once.
+/// Opens the settings of compared symbol [id], with buttons to hide and to
+/// remove it. Changes show at once.
 Future<void> showCompareSettings(BuildContext context,
     {required TradingChartController controller, required String id}) async {
   ComparedSeries? find() =>
@@ -23,6 +25,17 @@ Future<void> showCompareSettings(BuildContext context,
                 .changeCompared(find()!.copyWith(color: color, width: width)));
             return UiPanelBody(
               title: s.name,
+              actions: [
+                UiButton(
+                    label: s.hidden ? 'Show' : 'Hide',
+                    showLabel: true,
+                    onTap: () => set(() => controller
+                        .changeCompared(find()!.copyWith(hidden: !s.hidden)))),
+                UiButton(
+                    label: 'Remove',
+                    showLabel: true,
+                    onTap: () => controller.removeCompared(id)),
+              ],
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 UiField('Colour',
                     child: UiColorButton(

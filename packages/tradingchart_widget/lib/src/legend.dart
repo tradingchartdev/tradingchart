@@ -146,6 +146,7 @@ class IndicatorLegend extends StatelessWidget {
 
 /// One compared symbol's legend row: name, change in percent or a note, and
 /// buttons. It shrinks to the room there is.
+/// On screens narrower than 600 the whole row is the settings button.
 class CompareLegend extends StatelessWidget {
   const CompareLegend({
     super.key,
@@ -175,7 +176,10 @@ class CompareLegend extends StatelessWidget {
     final value = s.note ?? (change == null ? null : changeText(change!));
     Widget button(String glyph, VoidCallback onTap) =>
         LegendButton(glyph, theme: theme, onTap: onTap);
-    return Opacity(
+    // Buttons this small would remove the wrong one under a finger.
+    final narrow = onSettings != null &&
+        (MediaQuery.maybeSizeOf(context)?.width ?? 600) < 600;
+    final row = Opacity(
       opacity: s.hidden ? 0.5 : 1,
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -193,11 +197,20 @@ class CompareLegend extends StatelessWidget {
           const SizedBox(width: 4),
           if (onRetry case final retry? when s.canRetry && !s.hidden)
             button('↻', retry),
-          button(s.hidden ? '○' : '◉', onHide),
-          if (onSettings case final settings?) button('⚙', settings),
-          button('✕', onRemove),
+          if (!narrow) ...[
+            button(s.hidden ? '○' : '◉', onHide),
+            if (onSettings case final settings?) button('⚙', settings),
+            button('✕', onRemove),
+          ],
         ]),
       ),
     );
+    return narrow
+        ? GestureDetector(
+            onTap: onSettings,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7), child: row))
+        : row;
   }
 }
