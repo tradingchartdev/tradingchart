@@ -114,6 +114,15 @@ class OverlayPainter extends CustomPainter {
         ..clipRect(pane.plot);
       if (tool != null && p.anchors.length >= tool.minAnchors) {
         _shapes.paint(canvas, tool.build(p, space), p.style, pane.plot);
+      } else {
+        // Too few anchors for the tool yet: join them.
+        _shapes.paint(
+            canvas,
+            [
+              Polyline([for (final a in p.anchors) space.toPixel(a)])
+            ],
+            p.style,
+            pane.plot);
       }
       for (final a in p.anchors) {
         _handle(canvas, space.toPixel(a), p.style.lineColor);

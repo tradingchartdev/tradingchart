@@ -71,6 +71,7 @@ final class ShapePainter {
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   final _fill = Paint()..style = PaintingStyle.fill;
+  final _border = Paint()..style = PaintingStyle.stroke;
   final _lines = FloatBuffer();
 
   /// Paints [shapes] unless their bounds miss [plot]. Lines are clipped to
@@ -85,33 +86,30 @@ final class ShapePainter {
         box.bottom < area.top) {
       return;
     }
-    _stroke
-      ..color = Color(style.lineColor)
-      ..strokeWidth = style.lineWidth;
+    _stroke.strokeWidth = style.lineWidth;
     _lines.clear();
-    for (final s in shapes) {
+    for (final s in drawable(shapes)) {
+      if (s is! FillShape && s is! TextShape) {
+        _color(canvas, s.color ?? style.lineColor);
+      }
       switch (s) {
         case FillShape(:final points):
           if (points.length < 3) continue;
-          _fill.color = Color(style.fillColor);
-          canvas.drawPath(
-              Path()
-                ..addPolygon([for (final p in points) Offset(p.x, p.y)], true),
-              _fill);
+          _fill.color = Color(s.color ?? style.fillColor);
+          canvas.drawPath(_path(points, true), _fill);
         case Segment(:final a, :final b, :final extendStart, :final extendEnd):
           _segment(a, b, extendStart ? double.negativeInfinity : 0,
-              extendEnd ? double.infinity : 1, plot, style);
+              extendEnd ? double.infinity : 1, plot, s.dash ?? style.dash);
         case Polyline(:final points):
-          for (var i = 1; i < points.length; i++) {
-            _segment(points[i - 1], points[i], 0, 1, plot, style);
-          }
+          _polyline(canvas, points, false, plot, style.dash);
         case Polygon(:final points):
-          if (points.length < 2) continue;
-          for (var i = 0; i < points.length; i++) {
-            _segment(
-                points[i], points[(i + 1) % points.length], 0, 1, plot, style);
-          }
+          _polyline(canvas, points, true, plot, style.dash);
         case Ellipse(:final center, :final rx, :final ry, :final rotation):
+          if (style.dash != LineDash.solid) {
+            _polyline(canvas, ellipsePoints(center, rx, ry, rotation: rotation),
+                false, plot, style.dash);
+            continue;
+          }
           canvas
             ..save()
             ..translate(center.x, center.y)
@@ -122,6 +120,16 @@ final class ShapePainter {
                 _stroke)
             ..restore();
         case Arc(:final center, :final radius, :final start, :final sweep):
+          if (style.dash != LineDash.solid) {
+            _polyline(
+                canvas,
+                ellipsePoints(center, radius, radius,
+                    start: start, sweep: sweep),
+                false,
+                plot,
+                style.dash);
+            continue;
+          }
           canvas.drawArc(
               Rect.fromCircle(
                   center: Offset(center.x, center.y), radius: radius),
@@ -137,28 +145,56 @@ final class ShapePainter {
     _flush(canvas);
   }
 
+  static Path _path(List<Pt> points, bool close) =>
+      Path()..addPolygon([for (final p in points) Offset(p.x, p.y)], close);
+
+  /// Lines collect until the colour changes, then go out in one call.
+  void _color(Canvas canvas, int argb) {
+    final color = Color(argb);
+    if (_stroke.color == color) return;
+    _flush(canvas);
+    _stroke.color = color;
+  }
+
   void _flush(Canvas canvas) {
     if (_lines.isEmpty) return;
     canvas.drawRawPoints(PointMode.lines, _lines.view, _stroke);
     _lines.clear();
   }
 
-  void _segment(
-      Pt a, Pt b, double lo, double hi, Rect plot, DrawingStyle style) {
+  void _polyline(
+      Canvas canvas, List<Pt> points, bool close, Rect plot, LineDash dash) {
+    if (points.length < 2) return;
+    // Overlapping round caps would show as dots in a translucent colour.
+    if (dash == LineDash.solid && _stroke.color.a < 1) {
+      canvas.drawPath(_path(points, close), _stroke);
+      return;
+    }
+    var along = 0.0;
+    final n = close ? points.length : points.length - 1;
+    for (var i = 0; i < n; i++) {
+      final a = points[i], b = points[(i + 1) % points.length];
+      _segment(a, b, 0, 1, plot, dash, along: along);
+      along += Offset(b.x - a.x, b.y - a.y).distance;
+    }
+  }
+
+  /// [along]: how far into the dash pattern [a] is.
+  void _segment(Pt a, Pt b, double lo, double hi, Rect plot, LineDash dash,
+      {double along = 0}) {
     final t = clipSegment(a, b, lo, hi, plot);
     if (t == null) return;
     final dx = b.x - a.x, dy = b.y - a.y;
     final x1 = a.x + dx * t.$1, y1 = a.y + dy * t.$1;
     final x2 = a.x + dx * t.$2, y2 = a.y + dy * t.$2;
-    switch (style.dash) {
-      case LineDash.solid:
-        _lines.line(x1, y1, x2, y2);
-      case LineDash.dashed:
-        dashLine(_lines, x1, y1, x2, y2, on: 6, period: 10);
-      case LineDash.dotted:
-        dashLine(_lines, x1, y1, x2, y2,
-            on: 0.1, period: 2 + style.lineWidth * 2);
-    }
+    if (dash == LineDash.solid) return _lines.line(x1, y1, x2, y2);
+    final (on, period) = dash == LineDash.dashed
+        ? (6.0, 10.0)
+        : (0.1, 2 + _stroke.strokeWidth * 2);
+    // An extended line has no start to measure from: dash from the edge.
+    final skipped = lo.isFinite ? t.$1 * Offset(dx, dy).distance : 0.0;
+    dashLine(_lines, x1, y1, x2, y2,
+        on: on, period: period, phase: (along + skipped) % period);
   }
 
   // ponytail: one TextPainter per text shape per paint; cache by text, size
@@ -167,7 +203,8 @@ final class ShapePainter {
     final tp = TextPainter(
       text: TextSpan(
           text: s.text,
-          style: TextStyle(color: Color(style.textColor), fontSize: s.size)),
+          style: TextStyle(
+              color: Color(s.color ?? style.textColor), fontSize: s.size)),
       textDirection: TextDirection.ltr,
     )..layout();
     final left = switch (s.align) {
@@ -176,11 +213,16 @@ final class ShapePainter {
       ShapeTextAlign.right => s.at.x - tp.width,
     };
     final top = s.at.y - tp.height / 2;
-    final bg = s.background;
-    if (bg != null) {
-      _fill.color = Color(bg);
+    final bg = s.background, border = s.border, pad = s.padding;
+    final box = Rect.fromLTWH(
+        left - pad, top - pad / 2, tp.width + pad * 2, tp.height + pad);
+    if (bg != null) canvas.drawRect(box, _fill..color = Color(bg));
+    if (border != null) {
       canvas.drawRect(
-          Rect.fromLTWH(left - 4, top - 2, tp.width + 8, tp.height + 4), _fill);
+          box,
+          _border
+            ..color = Color(border)
+            ..strokeWidth = 1);
     }
     tp.paint(canvas, Offset(left, top));
     tp.dispose();
