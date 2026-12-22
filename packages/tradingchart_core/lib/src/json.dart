@@ -23,3 +23,7 @@ E readEnum<E extends Enum>(
 /// Reads [key] as an int, or null when absent or null.
 int? readOptInt(Map<String, Object?> json, String key) =>
     json[key] == null ? null : readInt(json, key);
+
+/// Reads [key] as a number, or null when absent or null.
+double? readOptNum(Map<String, Object?> json, String key) =>
+    json[key] == null ? null : readNum(json, key);

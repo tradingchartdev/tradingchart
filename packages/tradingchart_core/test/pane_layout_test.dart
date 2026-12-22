@@ -148,4 +148,28 @@ void main() {
             ]),
         throwsFormatException);
   });
+
+  test('pane scale: set, JSON round trip, optional key, validation', () {
+    final l = const PaneLayout()
+        .withIndicator('rsi')
+        .withScale('pane_1', const PriceScaleSettings(mode: ScaleMode.log));
+    expect(l.panes[1].scale.mode, ScaleMode.log);
+    expect(l.panes[0].scale.mode, ScaleMode.linear);
+    // Other changes keep the scale.
+    expect(l.resized({'pane_1': 2}).panes[1].scale.mode, ScaleMode.log);
+    final back =
+        PaneLayout.fromJson(jsonDecode(jsonEncode(l.toJson())), ['rsi']);
+    expect(back.panes[1].scale.mode, ScaleMode.log);
+    // Plan 1 JSON has no "scale".
+    final old = jsonDecode(jsonEncode(l.toJson())) as List<Object?>;
+    for (final p in old) {
+      (p as Map<String, Object?>).remove('scale');
+    }
+    expect(PaneLayout.fromJson(old, ['rsi']).panes[1].scale.auto, isTrue);
+    expect(() => l.withScale('nope', const PriceScaleSettings()),
+        throwsArgumentError);
+    final bad = PaneLayout(
+        [Pane(id: 'main', scale: const PriceScaleSettings(auto: false))]);
+    expect(bad.check([]), contains('main'));
+  });
 }

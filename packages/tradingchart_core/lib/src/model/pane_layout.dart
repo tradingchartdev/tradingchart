@@ -1,5 +1,6 @@
 import '../indicators/indicator.dart';
 import '../json.dart';
+import '../scale/price_scale.dart';
 
 /// One horizontal pane: a share of the chart height and the indicators drawn
 /// in it, bottom to top.
@@ -9,6 +10,7 @@ final class Pane {
     this.weight = 1,
     this.indicatorIds = const [],
     this.hidden = const {},
+    this.scale = const PriceScaleSettings(),
   });
 
   /// Throws [FormatException] for anything that is not a valid pane.
@@ -26,6 +28,9 @@ final class Pane {
       indicatorIds: _strings(json, 'indicators'),
       hidden:
           json['hidden'] == null ? const {} : _strings(json, 'hidden').toSet(),
+      scale: json['scale'] == null
+          ? const PriceScaleSettings()
+          : PriceScaleSettings.fromJson(json['scale']),
     );
   }
 
@@ -36,13 +41,20 @@ final class Pane {
   final List<String> indicatorIds;
   final Set<String> hidden;
 
+  /// The pane's price axis: mode, direction, auto or manual range.
+  final PriceScaleSettings scale;
+
   Pane copyWith(
-          {double? weight, List<String>? indicatorIds, Set<String>? hidden}) =>
+          {double? weight,
+          List<String>? indicatorIds,
+          Set<String>? hidden,
+          PriceScaleSettings? scale}) =>
       Pane(
         id: id,
         weight: weight ?? this.weight,
         indicatorIds: indicatorIds ?? this.indicatorIds,
         hidden: hidden ?? this.hidden,
+        scale: scale ?? this.scale,
       );
 
   Map<String, Object?> toJson() => {
@@ -50,6 +62,7 @@ final class Pane {
         'weight': weight,
         'indicators': indicatorIds,
         'hidden': hidden.toList(),
+        'scale': scale.toJson(),
       };
 }
 
@@ -115,6 +128,8 @@ final class PaneLayout {
       if (!(p.weight.isFinite && p.weight > 0)) {
         return 'bad weight on pane "${p.id}"';
       }
+      final scale = p.scale.check();
+      if (scale != null) return 'pane "${p.id}": $scale';
       for (final i in p.indicatorIds) {
         if (!ids.contains(i)) return 'unknown indicator "$i" in "${p.id}"';
         if (!placed.add(i)) return 'indicator "$i" is in two panes';
@@ -199,6 +214,13 @@ final class PaneLayout {
             hidden: hidden
                 ? {...x.hidden, indicatorId}
                 : ({...x.hidden}..remove(indicatorId))));
+  }
+
+  /// Sets pane [paneId]'s price axis. Throws [ArgumentError] for an unknown
+  /// pane. Callers check [s] with [PriceScaleSettings.check].
+  PaneLayout withScale(String paneId, PriceScaleSettings s) {
+    _indexOf(paneId);
+    return _map(paneId, (p) => p.copyWith(scale: s));
   }
 
   List<Map<String, Object?>> toJson() => [for (final p in panes) p.toJson()];

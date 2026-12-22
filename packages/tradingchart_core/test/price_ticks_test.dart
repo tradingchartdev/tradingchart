@@ -19,4 +19,38 @@ void main() {
     expect(priceTicks(0, double.infinity, 5), isEmpty);
     expect(priceTicks(0, 1, 0), isEmpty);
   });
+
+  test('scaleTicks: percent ticks are nice percentages', () {
+    const s = PriceScale(
+        top: 0,
+        bottom: 100,
+        min: 80,
+        max: 120,
+        mode: ScaleMode.percent,
+        base: 100);
+    final t = scaleTicks(s, 4);
+    expect(t.length, 5);
+    for (final (k, p) in [80.0, 90.0, 100.0, 110.0, 120.0].indexed) {
+      expect(t[k], closeTo(p, 1e-9));
+    }
+  });
+
+  test('scaleTicks: log ticks spread evenly over wide ranges', () {
+    const s =
+        PriceScale(top: 0, bottom: 100, min: 1, max: 1000, mode: ScaleMode.log);
+    final t = scaleTicks(s, 3);
+    expect(t.length, 4);
+    for (final (k, p) in [1.0, 10.0, 100.0, 1000.0].indexed) {
+      expect(t[k], closeTo(p, 1e-9));
+    }
+    // Narrow log ranges look linear: plain nice prices.
+    const n = PriceScale(
+        top: 0, bottom: 100, min: 100, max: 110, mode: ScaleMode.log);
+    expect(scaleTicks(n, 5), priceTicks(100, 110, 5));
+  });
+
+  test('scaleTicks: linear equals priceTicks', () {
+    const s = PriceScale(top: 0, bottom: 100, min: 0, max: 10);
+    expect(scaleTicks(s, 5), priceTicks(0, 10, 5));
+  });
 }
