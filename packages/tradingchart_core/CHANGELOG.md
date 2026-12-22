@@ -1,3 +1,10 @@
+## 0.3.1
+
+- `Timeframe` (1 second to 12 months, as `30S`, `15`, `1D`, `3M`), `joinBars` builds bigger bars from smaller ones, `firstBar` and `addTick` build them from live prices.
+- `SymbolSource`: where an app plugs in its symbols, bars, live prices and quotes. `ListSymbolSource` for a fixed list; `SymbolInfo`, `Tick`, `Quote`.
+- `Watchlist` with sections, as JSON.
+- The time axis and the crosshair show seconds.
+
 ## 0.3.0
 
 - `Indicator.hiddenCount`: extra arrays for running values. `format` (`ValueFormat`): prices, compact or 5 decimals. `choices` for settings screens.

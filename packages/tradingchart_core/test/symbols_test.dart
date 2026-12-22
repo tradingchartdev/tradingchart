@@ -1,0 +1,80 @@
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+class Fixed extends ListSymbolSource {
+  Fixed(this.symbols);
+
+  @override
+  final List<SymbolInfo> symbols;
+  @override
+  List<Timeframe> get timeframes => [Timeframe.minutes(1)];
+  @override
+  Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) async => [];
+  @override
+  Stream<Tick> ticks(SymbolInfo s) => const Stream.empty();
+  @override
+  Stream<Map<String, Quote>> quotes(Set<String> ids) => const Stream.empty();
+}
+
+void main() {
+  final source = Fixed([
+    SymbolInfo(id: 'XEURX', category: 'Other'),
+    SymbolInfo(
+        id: 'GOLD', description: 'Gold in euros (EUR)', category: 'Metals'),
+    SymbolInfo(id: 'EURUSD', category: 'Forex'),
+    SymbolInfo(id: 'EUR', category: 'Forex'),
+    SymbolInfo(id: 'NONE'),
+  ]);
+  Future<List<String>> ids(String q, [String? category]) async =>
+      [for (final s in await source.search(q, category: category)) s.id];
+
+  test('search puts the best match first', () async {
+    expect(await ids('eur'), ['EUR', 'EURUSD', 'XEURX', 'GOLD']);
+    expect(await ids(' GOLD '), ['GOLD']);
+    expect(await ids('euros'), ['GOLD']);
+    expect(await ids(''), ['XEURX', 'GOLD', 'EURUSD', 'EUR', 'NONE']);
+    expect(await ids('eur', 'Forex'), ['EUR', 'EURUSD']);
+    expect(await ids('', 'Nothing'), isEmpty);
+    expect(await ids('zzz'), isEmpty);
+  });
+
+  test('lookup keeps the order asked for', () async {
+    final found = await source.lookup(['GOLD', 'GONE', 'EUR']);
+    expect([for (final s in found) s.id], ['GOLD', 'EUR']);
+  });
+
+  test('categories in order of first use', () {
+    expect(source.categories, ['Other', 'Metals', 'Forex']);
+  });
+
+  test('symbol JSON', () {
+    final s = SymbolInfo(
+        id: 'A/B', name: 'A', description: 'd', category: 'c', precision: 5);
+    expect(SymbolInfo.fromJson(jsonDecode(jsonEncode(s))), s);
+    expect(SymbolInfo.fromJson({'id': 'X'}), SymbolInfo(id: 'X'));
+    expect(SymbolInfo(id: 'X').name, 'X');
+    for (final bad in [
+      null, 'x', <String, Object?>{}, {'id': ''},
+      {'id': 'X', 'precision': 13}, //
+      {'id': 'X', 'name': 3},
+    ]) {
+      expect(() => SymbolInfo.fromJson(bad), throwsFormatException);
+    }
+    expect(() => SymbolInfo(id: ''), throwsArgumentError);
+    expect(() => SymbolInfo(id: 'X', precision: -1), throwsArgumentError);
+  });
+
+  test('quote changes', () {
+    const q = Quote(price: 110, previousClose: 100);
+    expect((q.change, q.changePercent), (10, 10));
+    expect(const Quote(price: 110).change, isNull);
+    expect(const Quote(price: 110).changePercent, isNull);
+    expect(const Quote(price: 5, previousClose: 0).change, 5);
+    expect(const Quote(price: 5, previousClose: 0).changePercent, isNull);
+    const below = Quote(price: -5, previousClose: -10); // up 5
+    expect(below.changePercent, 50);
+    expect(const Quote(price: 1, bid: 1), const Quote(price: 1, bid: 1));
+  });
+}
