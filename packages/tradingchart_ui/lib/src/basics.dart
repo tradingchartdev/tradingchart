@@ -450,6 +450,7 @@ class UiTextField extends StatefulWidget {
     this.initial = '',
     this.autofocus = false,
     this.selectAll = false,
+    this.typing = false,
     this.lines = 1,
     this.keyboardType,
     this.onChanged,
@@ -465,6 +466,9 @@ class UiTextField extends StatefulWidget {
   final String initial;
   final bool autofocus;
   final bool selectAll;
+
+  /// The user is already typing [initial]: the next letter goes after it.
+  final bool typing;
   final int lines;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
@@ -518,6 +522,14 @@ class _UiTextFieldState extends State<UiTextField>
 
   void _focused() {
     setState(() {});
+    if (_focus.hasFocus && widget.typing) {
+      // Desktop platforms select the whole text on focus.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _text.selection = TextSelection.collapsed(offset: _text.text.length);
+        }
+      });
+    }
     if (!_focus.hasFocus) widget.onDone?.call(_text.text);
   }
 

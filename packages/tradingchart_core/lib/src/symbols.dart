@@ -14,6 +14,9 @@ final class SymbolInfo {
     this.precision = 2,
   }) : name = name ?? id {
     if (id.isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
+    if (this.name.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'must not be empty');
+    }
     if (precision < 0 || precision > 12) {
       throw ArgumentError.value(precision, 'precision', 'must be 0..12');
     }

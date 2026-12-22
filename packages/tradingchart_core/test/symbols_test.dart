@@ -64,6 +64,7 @@ void main() {
       expect(() => SymbolInfo.fromJson(bad), throwsFormatException);
     }
     expect(() => SymbolInfo(id: ''), throwsArgumentError);
+    expect(() => SymbolInfo(id: 'X', name: ''), throwsArgumentError);
     expect(() => SymbolInfo(id: 'X', precision: -1), throwsArgumentError);
   });
 
