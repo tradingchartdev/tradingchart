@@ -63,6 +63,20 @@ controller.movePane('pane_1', 0);                       // reorder
 Drag the gap between panes to resize them. Each pane legend has hide, settings and remove buttons
 (`onIndicatorSettings` receives the indicator id). Panes are saved in the template.
 
+## Chart types and price scales
+
+```dart
+controller.chartType = ChartType.heikinAshi;   // 12 types, from bars to baseline
+controller.setScale('main', const PriceScaleSettings(mode: ScaleMode.log));
+controller.interval = const Duration(minutes: 5); // optional; guessed from the bars
+```
+
+Types: bars, candles, hollow candles, line, line with markers, step line, area, HLC area,
+baseline, columns, High-Low, Heikin Ashi. Scales per pane: linear, log, percent, indexed,
+each optionally inverted. Drag a price axis to stretch it; double tap it to autoscale again.
+A countdown to the bar close shows under the last price. Chart type and scales are saved in
+the template; colours for the line types are in `ChartTheme`.
+
 ## Templates
 
 ```dart

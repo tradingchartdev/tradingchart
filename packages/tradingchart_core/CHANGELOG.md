@@ -4,6 +4,10 @@
 - Indicator `levels`, `fills`, `title`, `ownScale`; `IndicatorPlacement.pane`.
 - `Volume` indicator; `PaneLayout`; template version 2 with panes (version 1 still read).
 - BREAKING: `PlotKind` removed; `ChartTemplate` has no `const` constructor; new `IndicatorPlacement.pane` value (exhaustive switches need a case).
+- `ChartType` (12 types), `HeikinAshi` bar view.
+- Scale modes: `ScaleMode`, `PriceScaleSettings` per `Pane`; `PriceScale` maps log and inverted, labels percent and indexed; `scaleTicks`.
+- `ChartTheme`: line, area, baseline and HLC area colours (optional in JSON; old themes still load).
+- Template: `chartType` (optional in JSON).
 
 ## 0.1.1
 

@@ -114,17 +114,69 @@ class _ChartPageState extends State<ChartPage> {
               ? ChartTheme.light
               : ChartTheme.dark,
         ),
-        TextButton(
-          onPressed: () => _toggle(Ema(20)),
-          child: const Text('EMA 20'),
+        PopupMenuButton<ChartType>(
+          tooltip: 'Chart type',
+          icon: const Icon(Icons.candlestick_chart),
+          onSelected: (t) => _controller.chartType = t,
+          itemBuilder: (_) => [
+            for (final t in ChartType.values)
+              CheckedPopupMenuItem(
+                value: t,
+                checked: _controller.chartType == t,
+                child: Text(t.name),
+              ),
+          ],
         ),
-        TextButton(
-          onPressed: () => _toggle(Sma(50)),
-          child: const Text('SMA 50'),
+        PopupMenuButton<void Function()>(
+          tooltip: 'Indicators',
+          onSelected: (f) => f(),
+          itemBuilder: (_) => [
+            CheckedPopupMenuItem(
+              value: () => _toggle(Ema(20)),
+              checked: _controller.indexOfIndicator('ema_20_close') >= 0,
+              child: const Text('EMA 20'),
+            ),
+            CheckedPopupMenuItem(
+              value: () => _toggle(Sma(50)),
+              checked: _controller.indexOfIndicator('sma_50_close') >= 0,
+              child: const Text('SMA 50'),
+            ),
+            CheckedPopupMenuItem(
+              value: _toggleVolumePane,
+              checked: !_controller.panes.main.indicatorIds.contains('volume'),
+              child: const Text('Volume in its own pane'),
+            ),
+          ],
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: Text('Indicators'),
+          ),
         ),
-        TextButton(
-          onPressed: _toggleVolumePane,
-          child: const Text('Volume pane'),
+        PopupMenuButton<PriceScaleSettings>(
+          tooltip: 'Price scale',
+          icon: const Icon(Icons.straighten),
+          onSelected: (s) => _controller.setScale(PaneLayout.mainId, s),
+          itemBuilder: (_) {
+            final s = _controller.panes.main.scale;
+            return [
+              for (final m in ScaleMode.values)
+                CheckedPopupMenuItem(
+                  value: s.copyWith(mode: m),
+                  checked: s.mode == m,
+                  child: Text(m.name),
+                ),
+              CheckedPopupMenuItem(
+                value: s.copyWith(inverted: !s.inverted),
+                checked: s.inverted,
+                child: const Text('inverted'),
+              ),
+              CheckedPopupMenuItem(
+                value: s.automatic,
+                checked: s.auto,
+                child: const Text('auto'),
+              ),
+            ];
+          },
         ),
         IconButton(
           tooltip: 'Template JSON',

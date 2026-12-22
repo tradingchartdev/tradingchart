@@ -31,4 +31,22 @@ void main() {
       const Bar(time: 120000, open: 4, high: 4, low: 4, close: 4, volume: 1),
     );
   });
+
+  testWidgets('menus switch chart type and price scale', (tester) async {
+    await tester.pumpWidget(ExampleApp(feed: FakeFeed()));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Chart type'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('line'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Price scale'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('log'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Indicators'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('SMA 50'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox()); // cancels the feed
+  });
 }

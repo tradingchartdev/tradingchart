@@ -4,6 +4,10 @@
 - Histogram, level and fill drawing. Volume is the `Volume` indicator (on by default).
 - BREAKING: `volumeRange` removed; `addIndicator` takes `pane` / `newPane`.
 - Indicator legend rows now show under a custom `legendBuilder` too; an indicator whose fill names a missing plot or level is rejected with `ArgumentError`.
+- 12 chart types (`chartType`), Heikin Ashi with live updates; line types autoscale on closes.
+- Price scales per pane (`setScale`): linear, log, percent, indexed, inverted; drag the axis to stretch, double tap to reset.
+- Bar countdown under the last price (`interval`, guessed when not set; `TradingChart.clock`).
+- `priceRange` now follows the chart type (closes for line types, Heikin Ashi highs and lows).
 
 ## 0.1.1
 
