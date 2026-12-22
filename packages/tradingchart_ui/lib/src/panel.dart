@@ -176,6 +176,7 @@ class UiPanelBody extends StatelessWidget {
     required this.title,
     required this.child,
     this.header,
+    this.titleActions = const [],
     this.actions = const [],
     this.scrolls = true,
   });
@@ -186,6 +187,9 @@ class UiPanelBody extends StatelessWidget {
   /// Stays under the title while [child] scrolls.
   final Widget? header;
   final Widget child;
+
+  /// Next to the close button.
+  final List<Widget> titleActions;
   final List<Widget> actions;
 
   /// False when [child] scrolls by itself.
@@ -221,6 +225,7 @@ class UiPanelBody extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.w600)),
               ),
+              ...titleActions,
               if (short && actions.isNotEmpty)
                 ...actions
               else

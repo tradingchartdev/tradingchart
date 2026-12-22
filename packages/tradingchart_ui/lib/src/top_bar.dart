@@ -24,6 +24,8 @@ class ChartTopBar extends StatelessWidget {
     this.timeframes = const [],
     this.timeframe,
     this.onTimeframe,
+    this.timeframeBuilder,
+    this.onTitle,
     this.onInstruments,
     this.indicators,
     this.actions = const [],
@@ -40,7 +42,14 @@ class ChartTopBar extends StatelessWidget {
   final Duration? timeframe;
   final ValueChanged<Duration>? onTimeframe;
 
-  /// Makes [title] a button. Null: just a text.
+  /// The app's own timeframe buttons, in place of [timeframes].
+  final WidgetBuilder? timeframeBuilder;
+
+  /// Makes [title] a button to find a symbol.
+  final VoidCallback? onTitle;
+
+  /// A button for the instrument list: [title] itself, unless [onTitle] uses
+  /// it. Null: none.
   final VoidCallback? onInstruments;
 
   /// Default: [builtInIndicators].
@@ -134,11 +143,23 @@ class ChartTopBar extends StatelessWidget {
             onTap: open,
             child: pad(Row(mainAxisSize: MainAxisSize.min, children: [
               UiIcon(UiIcons.list, size: 18, color: c.text),
-              if (title.isNotEmpty) ...[const SizedBox(width: 8), symbol],
-            ])))
-      else if (title.isNotEmpty)
+              if (title.isNotEmpty && onTitle == null) ...[
+                const SizedBox(width: 8),
+                symbol
+              ],
+            ]))),
+      if (onTitle case final find?)
+        UiButton(
+            label: 'Symbol search',
+            onTap: find,
+            child: pad(title.isEmpty
+                ? UiIcon(UiIcons.search, size: 18, color: c.text)
+                : symbol))
+      else if (title.isNotEmpty && onInstruments == null)
         pad(symbol),
-      if (timeframes.isNotEmpty)
+      if (timeframeBuilder case final build?)
+        Builder(builder: build)
+      else if (timeframes.isNotEmpty)
         _menu(
             'Timeframe',
             (context) => showUiMenu(context, width: 140, items: [

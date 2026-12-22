@@ -29,6 +29,8 @@ class TradingChartScaffold extends StatefulWidget {
     this.timeframes = const [],
     this.timeframe,
     this.onTimeframe,
+    this.timeframeBuilder,
+    this.onTitle,
     this.leftBuilder,
     this.leftWidth = 260,
     this.families = toolFamilies,
@@ -60,6 +62,13 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// Load the bars of this timeframe and rebuild with it as [timeframe].
   final ValueChanged<Duration>? onTimeframe;
+
+  /// Your own timeframe buttons, in place of [timeframes].
+  final WidgetBuilder? timeframeBuilder;
+
+  /// Makes [title] a button to find a symbol. The left panel then gets a
+  /// button of its own.
+  final VoidCallback? onTitle;
 
   /// The app's instrument list. `close` hides it on phones, where it lies
   /// over the chart; on wide screens it does nothing. Null: no left panel.
@@ -215,6 +224,8 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
             timeframes: widget.timeframes,
             timeframe: widget.timeframe,
             onTimeframe: widget.onTimeframe,
+            timeframeBuilder: widget.timeframeBuilder,
+            onTitle: widget.onTitle,
             onInstruments:
                 widget.leftBuilder == null ? null : () => _toggleLeft(context),
             indicators: widget.indicators,
