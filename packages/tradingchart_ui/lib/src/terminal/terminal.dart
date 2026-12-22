@@ -415,16 +415,19 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   // Drawings.
 
-  /// Reads [key], once at a time, and shows what comes in all charts of [id].
+  /// Reads [key], once at a time, and shows what comes in the charts of [id],
+  /// or in chart [only] of them.
   Future<void> _readDrawings(
-          String key, String id, void Function(DrawingSet) add) =>
+          String key, String id, void Function(DrawingSet) add, {int? only}) =>
       _reading[key] ??=
           _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
               .then((all) {
         if (all == null || !mounted) return;
         add(all);
         for (final c in _cells) {
-          if (c.drawn == id) c.controller.setDrawings(_drawingsOf(c.index, id));
+          if (c.drawn == id && (only ?? c.index) == c.index) {
+            c.controller.setDrawings(_drawingsOf(c.index, id));
+          }
         }
       }).whenComplete(() {
         _reading.remove(key); // not returned: it would wait for itself
@@ -441,6 +444,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
       if (!_price.containsKey(id) || _saver.isUnread(key))
         _readDrawings(key, id, (all) {
           final parts = splitDrawings(all);
+          if (_price.containsKey(id)) {
+            _saver.save(key, () => _drawingsOf(0, id).toJson());
+          }
           _price[id] = _joined(parts.price, _price[id]);
           _panes[(0, id)] = _joined(parts.panes, _panes[(0, id)]);
         }),
@@ -448,8 +454,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
           (!_panes.containsKey((c.index, id)) || _saver.isUnread(own)))
         _readDrawings(own, id, (all) {
           final at = (c.index, id);
+          if (_panes.containsKey(at)) {
+            _saver.save(own, () => _panes[at]!.toJson());
+          }
           _panes[at] = _joined(splitDrawings(all).panes, _panes[at]);
-        }),
+        }, only: c.index),
     ]);
   }
 

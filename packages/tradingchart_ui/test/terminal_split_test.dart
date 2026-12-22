@@ -324,6 +324,62 @@ void main() {
     expect(s.values['drawings/AAA'], contains('"x-2"'));
   });
 
+  testDesktop('drawings in panes of one chart leave the others alone',
+      (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    t.storage.values['paneDrawings/1/AAA'] = jsonEncode(const DrawingSet([
+      Drawing(
+          id: 'p',
+          tool: 'horizontalLine',
+          paneId: 'pane9',
+          anchors: [(time: 0, price: 1)])
+    ]));
+    await t.open(tester, null);
+    t.chart(tester, 0).addDrawing(line);
+    await t.press(tester, 1);
+    await tester.tap(find.byKey(const ValueKey('watch AAA')));
+    await wait(tester, 300);
+    expect(t.drawn(tester, 1), ['x', 'p']);
+    expect(t.drawn(tester, 0), ['x']);
+    expect(t.chart(tester, 0).canUndo, isTrue);
+  });
+
+  for (final pane in [false, true]) {
+    testDesktop('drawn on chart 2 before its drawings were read, pane: $pane',
+        (tester) async {
+      t.save('c1,1', ['BBB', 'AAA']);
+      final key = pane ? 'paneDrawings/1/AAA' : 'drawings/AAA';
+      final s = KeyFlaky()..values.addAll(t.storage.values);
+      Drawing at(String id, String paneId) => Drawing(
+          id: id,
+          tool: 'horizontalLine',
+          paneId: paneId,
+          anchors: const [(time: 0, price: 1)]);
+      final paneId = pane ? 'pane9' : PaneLayout.mainId;
+      s.values[key] = jsonEncode(DrawingSet([at('old', paneId)]));
+      s.bad = key;
+      await t.open(tester, null, store: s);
+      await wait(tester, 2500);
+      final c = t.chart(tester, 1);
+      var id = PaneLayout.mainId;
+      if (pane) {
+        c.addIndicator(Rsi(14));
+        id = c.panes.panes.last.id;
+      }
+      c.addDrawing(at('new', id));
+      await wait(tester, 700);
+      await t.press(tester, 1);
+      await tester.tap(find.byKey(const ValueKey('watch CCC')));
+      await wait(tester, 700);
+      await tester.tap(find.byKey(const ValueKey('watch AAA')));
+      await wait(tester, 1000);
+      s.bad = null;
+      await wait(tester, 1800);
+      expect(t.drawn(tester, 1), ['old', 'new']);
+      expect(s.values[key], allOf(contains('"old"'), contains('"new"')));
+    });
+  }
+
   testDesktop('everything is back after a restart', (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null);
