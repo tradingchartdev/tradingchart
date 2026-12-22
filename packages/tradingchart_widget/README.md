@@ -6,6 +6,7 @@ Fast, customisable financial charts for Flutter, with indicator panes and drawin
 - 68 drawing tools with undo, magnet and per-symbol saving
 - Indicator panes the user can stack, reorder, resize and hide
 - Linear, log, percent and indexed price scales, per pane
+- Up to 5 other symbols as lines, compared in percent
 - Volume, SMA and EMA, crosshair with axis labels, legend, last price with a countdown
 - Pan, fling, pinch, mouse wheel and trackpad zoom anchored at the pointer
 - Live updates and on-demand history loading
@@ -84,6 +85,26 @@ baseline, columns, High-Low, Heikin Ashi. Scales per pane: linear, log, percent,
 each optionally inverted. Drag a price axis to stretch it; double tap it to autoscale again.
 A countdown to the bar close shows under the last price. Chart type and scales are saved in
 the template; colours for the line types are in `ChartTheme`.
+
+## Comparing symbols
+
+Up to 5 other symbols show as lines over the chart, with their change in percent since the first bar on
+the screen. Load their bars in the chart's interval; they are matched by time.
+
+```dart
+controller
+  ..addCompared(const ComparedSeries(id: 'GOLD', color: 0xFFE8710A))
+  ..setComparedBars('GOLD', goldBars);           // again after loading older ones
+goldSocket.listen((bar) => controller.updateCompared('GOLD', bar));
+
+final saved = jsonEncode(controller.comparison.toJson());
+controller.setComparison(Comparison.fromJson(jsonDecode(saved))); // after the template, then set the bars
+```
+
+The first one makes the price scale percent; removing the last one brings the old scale back. Each has a
+row in the legend to hide or remove it. `TradingChart.onComparedSettings` and `onComparedRetry` add buttons
+for your own settings and for a failed load (`series.noted('Could not load', canRetry: true)` with
+`controller.changeCompared`).
 
 ## Drawings
 

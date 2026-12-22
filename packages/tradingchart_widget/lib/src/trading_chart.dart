@@ -30,6 +30,8 @@ class TradingChart extends StatefulWidget {
     this.priceFormatter,
     this.timeFormatter,
     this.onIndicatorSettings,
+    this.onComparedSettings,
+    this.onComparedRetry,
     this.clock = DateTime.now,
     this.onDrawingsChanged,
     this.onSelectionChanged,
@@ -58,6 +60,14 @@ class TradingChart extends StatefulWidget {
   /// Called when the user taps an indicator's settings button. Without it the
   /// button is hidden.
   final void Function(String id)? onIndicatorSettings;
+
+  /// Called when the user taps a compared symbol's settings button. Without
+  /// it the button is hidden.
+  final void Function(String id)? onComparedSettings;
+
+  /// Called when the user taps the retry button of a compared symbol with
+  /// [ComparedSeries.canRetry]. Without it the button is hidden.
+  final void Function(String id)? onComparedRetry;
 
   /// Now, for the bar countdown under the last price. Override in tests.
   final DateTime Function() clock;
@@ -106,6 +116,9 @@ class TradingChartState extends State<TradingChart>
   (TradingChartController, int)? _exhausted;
   Timer? _historyPause;
   final _legendIndex = ValueNotifier<int?>(null);
+
+  /// The bar where compared symbols start: their changes are from there.
+  final _baseIndex = ValueNotifier<int?>(null);
   late Listenable _legendInputs;
   int? _resizing;
   late DrawingInput _input;
@@ -205,6 +218,9 @@ class TradingChartState extends State<TradingChart>
         : pos == null
             ? _c.bars.length - 1
             : barIndexAt(_c, pos.dx, _size);
+    _baseIndex.value = _c.bars.isEmpty || _c.comparison.series.isEmpty
+        ? null
+        : _vp.xToIndex(0, _plotWidth).ceil();
   }
 
   @override
@@ -275,6 +291,7 @@ class TradingChartState extends State<TradingChart>
     PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
     _abandonDrag(_c);
     _legendIndex.dispose();
+    _baseIndex.dispose();
     _clock?.cancel();
     _clockTick.dispose();
     _focus.dispose();
@@ -658,6 +675,8 @@ class TradingChartState extends State<TradingChart>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (isMain) _mainLegend(i),
+                        if (isMain && _c.comparison.series.isNotEmpty)
+                          _comparedLegends(i),
                         for (final id in pane.indicatorIds)
                           if (_c.indexOfIndicator(id) >= 0)
                             _indicatorLegend(id, pane, i),
@@ -694,6 +713,42 @@ class TradingChartState extends State<TradingChart>
           : DefaultLegend(bar: bar, theme: _c.theme, formatPrice: _formatPrice),
     );
   }
+
+  Widget _comparedLegends(int? i) => ValueListenableBuilder(
+        valueListenable: _baseIndex,
+        builder: (context, _, __) {
+          final lines = {for (final l in _scene.lines) l.series.id: l};
+          double? change(String id) {
+            final line = lines[id];
+            if (i == null || line == null) return null;
+            final v = line.change(_c.comparedCloses(id, i)(i));
+            return v.isFinite ? v : null;
+          }
+
+          final settings = widget.onComparedSettings;
+          final retry = widget.onComparedRetry;
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.max(0, _plotWidth - 8)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final s in _c.comparison.series)
+                  CompareLegend(
+                    series: s,
+                    change: change(s.id),
+                    theme: _c.theme,
+                    onHide: () =>
+                        _c.changeCompared(s.copyWith(hidden: !s.hidden)),
+                    onRemove: () => _c.removeCompared(s.id),
+                    onSettings: settings == null ? null : () => settings(s.id),
+                    onRetry: retry == null ? null : () => retry(s.id),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
 
   Widget _indicatorLegend(String id, Pane pane, int? i) {
     final k = _c.indexOfIndicator(id);

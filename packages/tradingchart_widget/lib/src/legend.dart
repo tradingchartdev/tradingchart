@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import 'compare.dart';
+
 typedef PriceFormatter = String Function(double price);
 
 /// Formats a UTC millisecond time for the crosshair label.
@@ -138,6 +140,64 @@ class IndicatorLegend extends StatelessWidget {
         if (settings != null) LegendButton('⚙', theme: theme, onTap: settings),
         LegendButton('✕', theme: theme, onTap: onRemove),
       ]),
+    );
+  }
+}
+
+/// One compared symbol's legend row: name, change in percent or a note, and
+/// buttons. It shrinks to the room there is.
+class CompareLegend extends StatelessWidget {
+  const CompareLegend({
+    super.key,
+    required this.series,
+    required this.change,
+    required this.theme,
+    required this.onHide,
+    required this.onRemove,
+    this.onSettings,
+    this.onRetry,
+  });
+
+  final ComparedSeries series;
+
+  /// In percent; null: there is none.
+  final double? change;
+  final ChartTheme theme;
+  final VoidCallback onHide;
+  final VoidCallback onRemove;
+  final VoidCallback? onSettings;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = series;
+    final style = TextStyle(color: Color(s.color), fontSize: theme.textSize);
+    final value = s.note ?? (change == null ? null : changeText(change!));
+    Widget button(String glyph, VoidCallback onTap) =>
+        LegendButton(glyph, theme: theme, onTap: onTap);
+    return Opacity(
+      opacity: s.hidden ? 0.5 : 1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(s.name,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          ),
+          if (value != null && !s.hidden)
+            Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Text(value, style: style)),
+          const SizedBox(width: 4),
+          if (onRetry case final retry? when s.canRetry && !s.hidden)
+            button('↻', retry),
+          button(s.hidden ? '○' : '◉', onHide),
+          if (onSettings case final settings?) button('⚙', settings),
+          button('✕', onRemove),
+        ]),
+      ),
     );
   }
 }

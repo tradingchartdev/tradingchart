@@ -1,3 +1,9 @@
+## 0.3.2
+
+- Compare: up to 5 more symbols as lines over the main pane, all starting together at the first visible bar. `addCompared`, `setComparedBars`, `updateCompared`, `changeCompared`, `removeCompared`, `comparison` and `setComparison` on the controller.
+- The first one makes a linear or logarithmic scale percent; removing the last one brings the scale back, unless another one was chosen.
+- Each has a legend row with its change in percent and a tag on the price axis. `TradingChart.onComparedSettings` and `onComparedRetry`.
+
 ## 0.3.1
 
 - Times on the controller: `visibleTimes`, `showUntil`, `showTimes`, `timeAt`, `indexAt`, `barBefore`, so charts of different intervals can show the same time.
