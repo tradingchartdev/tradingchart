@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_widget/src/render/scene.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 /// Deterministic random-walk 1-minute bars starting 2026-12-01 UTC.
@@ -120,4 +121,41 @@ final class BadFill extends Indicator {
 
   @override
   Map<String, Object?> toJson() => {'type': 'bad'};
+}
+
+/// An ellipse, an arc and boxed text around its one anchor, for painter
+/// tests.
+final class Gizmo extends DrawingTool {
+  const Gizmo();
+
+  @override
+  String get type => 'gizmo';
+  @override
+  int get anchorCount => 1;
+
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) {
+    final p = space.toPixel(d.anchors[0]);
+    return [
+      Ellipse(p, 40, 20, rotation: 0.3),
+      Arc(p, 30, 0, 3),
+      TextShape((x: p.x, y: p.y - 40), 'Note',
+          size: 12, align: ShapeTextAlign.center, background: 0xFF333333),
+    ];
+  }
+}
+
+/// Where anchor [a] is drawn in pane [pane] of a chart of [size].
+Offset pixelOf(TradingChartController c, Anchor a,
+    {Size size = const Size(800, 400), int pane = 0}) {
+  final scene = ChartScene.compute(c, size);
+  final p = scene.space(c, scene.panes[pane]).toPixel(a);
+  return Offset(p.x, p.y);
+}
+
+/// The anchor under [p] in pane [pane] of a chart of [size].
+Anchor anchorAt(TradingChartController c, Offset p,
+    {Size size = const Size(800, 400), int pane = 0}) {
+  final scene = ChartScene.compute(c, size);
+  return scene.space(c, scene.panes[pane]).toAnchor((x: p.dx, y: p.dy));
 }

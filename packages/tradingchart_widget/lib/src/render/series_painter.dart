@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
+import 'drawing_painter.dart';
 import 'geometry.dart';
 import 'scene.dart';
 
@@ -12,10 +13,13 @@ import 'scene.dart';
 /// other indicators' fills, plots and levels. A few batched draw calls each.
 class SeriesPainter extends CustomPainter {
   SeriesPainter(this.controller)
-      : super(repaint: Listenable.merge([controller, controller.viewport]));
+      : super(
+            repaint: Listenable.merge(
+                [controller, controller.viewport, controller.drawings]));
 
   final TradingChartController controller;
   final _geometry = SeriesGeometry();
+  final _shapes = ShapePainter();
   final _buffer = FloatBuffer();
   final _buffer2 = FloatBuffer();
   final _area = Paint()..style = PaintingStyle.fill;
@@ -40,6 +44,10 @@ class SeriesPainter extends CustomPainter {
       if (pane.isMain) _series(canvas, scene, pane, t);
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
+      }
+      final space = scene.space(controller, pane);
+      for (final (d, tool) in drawingsIn(controller, scene, pane)) {
+        _shapes.paint(canvas, tool.build(d, space), d.style, pane.plot);
       }
       canvas.restore();
     }
