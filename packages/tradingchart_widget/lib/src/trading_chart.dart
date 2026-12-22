@@ -169,7 +169,9 @@ class TradingChartState extends State<TradingChart>
     c.drawingEdits.addListener(_drawingsEdited);
     c.selection.addListener(_selectionChanged);
     _legendInputs = Listenable.merge([c, _legendIndex]);
-    c.spaceOf = _spaceOf;
+    c
+      ..spaceOf = _spaceOf
+      ..takeFocus = _takeFocus;
     _updateLegendIndex();
   }
 
@@ -180,7 +182,15 @@ class TradingChartState extends State<TradingChart>
     c.drawingEdits.removeListener(_drawingsEdited);
     c.selection.removeListener(_selectionChanged);
     if (c.spaceOf == _spaceOf) c.spaceOf = null;
+    // Unless another chart shows it by now.
+    if (c.takeFocus == _takeFocus) {
+      c
+        ..takeFocus = null
+        ..shownWidth = null;
+    }
   }
+
+  void _takeFocus() => _focus.requestFocus();
 
   PaneSpace? _spaceOf(Drawing d) => _input.spaceOf(d, _scene);
 
@@ -279,6 +289,7 @@ class TradingChartState extends State<TradingChart>
         constraints.hasBoundedWidth ? constraints.maxWidth : 400,
         constraints.hasBoundedHeight ? constraints.maxHeight : 300,
       );
+      _c.shownWidth = _plotWidth;
       return Focus(
         focusNode: _focus,
         autofocus: widget.autofocus,
@@ -620,51 +631,59 @@ class TradingChartState extends State<TradingChart>
     }
   }
 
-  Widget _legends() => ListenableBuilder(
-        listenable: _legendInputs,
-        builder: (context, _) {
-          final layout = _c.panes.panes;
-          final frame = _frame;
-          final i = _legendIndex.value;
-          final t = _c.theme;
-          final children = <Widget>[];
-          for (var j = 0; j < layout.length; j++) {
-            final pane = layout[j];
-            final rect = frame.panes[j];
-            if (rect.height < 16) continue;
-            final isMain = pane.id == PaneLayout.mainId;
-            children.add(Positioned(
-              left: 8,
-              top: rect.top + 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isMain) _mainLegend(i),
-                  for (final id in pane.indicatorIds)
-                    if (_c.indexOfIndicator(id) >= 0)
-                      _indicatorLegend(id, pane, i),
-                ],
-              ),
-            ));
-            if (layout.length > 1) {
-              children.add(Positioned(
-                right: ChartFrame.priceAxisWidth + 4,
-                top: rect.top + 4,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (j > 0)
-                    LegendButton('↑',
-                        theme: t, onTap: () => _c.movePane(pane.id, j - 1)),
-                  if (j < layout.length - 1)
-                    LegendButton('↓',
-                        theme: t, onTap: () => _c.movePane(pane.id, j + 1)),
-                ]),
-              ));
-            }
-          }
-          return Stack(children: children);
-        },
-      );
+  /// Smaller charts have no room for legends.
+  static const _legendSize = Size(160, 100);
+
+  Widget _legends() =>
+      _size.width < _legendSize.width || _size.height < _legendSize.height
+          ? const SizedBox()
+          : ListenableBuilder(
+              listenable: _legendInputs,
+              builder: (context, _) {
+                final layout = _c.panes.panes;
+                final frame = _frame;
+                final i = _legendIndex.value;
+                final t = _c.theme;
+                final children = <Widget>[];
+                for (var j = 0; j < layout.length; j++) {
+                  final pane = layout[j];
+                  final rect = frame.panes[j];
+                  if (rect.height < 16) continue;
+                  final isMain = pane.id == PaneLayout.mainId;
+                  children.add(Positioned(
+                    left: 8,
+                    top: rect.top + 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isMain) _mainLegend(i),
+                        for (final id in pane.indicatorIds)
+                          if (_c.indexOfIndicator(id) >= 0)
+                            _indicatorLegend(id, pane, i),
+                      ],
+                    ),
+                  ));
+                  if (layout.length > 1) {
+                    children.add(Positioned(
+                      right: ChartFrame.priceAxisWidth + 4,
+                      top: rect.top + 4,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (j > 0)
+                          LegendButton('↑',
+                              theme: t,
+                              onTap: () => _c.movePane(pane.id, j - 1)),
+                        if (j < layout.length - 1)
+                          LegendButton('↓',
+                              theme: t,
+                              onTap: () => _c.movePane(pane.id, j + 1)),
+                      ]),
+                    ));
+                  }
+                }
+                return Stack(children: children);
+              },
+            );
 
   Widget _mainLegend(int? i) {
     final bar = i == null ? null : _c.seriesBars[i];

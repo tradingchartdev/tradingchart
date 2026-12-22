@@ -36,6 +36,26 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Pointer position in the chart box (local pixels); null when hidden.
   final ValueNotifier<Offset?> crosshair = ValueNotifier(null);
 
+  /// Marks the bar that starts at this time (UTC ms) with a line and its time
+  /// label, while there is no [crosshair]: the moment another chart shows.
+  final ValueNotifier<int?> markedTime = ValueNotifier(null);
+
+  /// Width of the bars' area, without the price axis. Null while no chart
+  /// shows this controller.
+  double? get plotWidth => _plotWidth;
+  double? _plotWidth;
+
+  /// For the chart that shows this controller.
+  @internal
+  set shownWidth(double? value) => _plotWidth = value;
+
+  /// Set by the chart that shows this controller.
+  @internal
+  VoidCallback? takeFocus;
+
+  /// The chart that shows this controller gets the keyboard.
+  void focus() => takeFocus?.call();
+
   /// Low/high of every bar, and close of every bar.
   final _priceRange = RangeMinMax();
   final _closeRange = RangeMinMax();
@@ -263,6 +283,88 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     notifyListeners();
   }
 
+  /// Index of the last bar that starts at or before [time]; -1: none.
+  int barBefore(num time) {
+    var lo = 0, hi = _bars.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      _bars.time(mid) <= time ? lo = mid + 1 : hi = mid;
+    }
+    return lo - 1;
+  }
+
+  /// Index of the bar under the [crosshair]; null when it is hidden or not
+  /// over the bars.
+  int? get crosshairBar {
+    final x = crosshair.value?.dx, width = _plotWidth;
+    if (x == null || width == null || x < 0 || x >= width || _bars.isEmpty) {
+      return null;
+    }
+    return viewport.value.xToIndex(x, width).round().clamp(0, _bars.length - 1);
+  }
+
+  int get _step => (interval ?? const Duration(minutes: 1)).inMilliseconds;
+
+  /// The time (UTC ms) at a place on the X axis: `i` is where bar `i` starts.
+  /// Between two bars in proportion, outside them in steps of [interval].
+  /// Throws [StateError] without bars.
+  double timeAt(double index) {
+    if (_bars.isEmpty) throw StateError('no bars');
+    final last = _bars.length - 1;
+    if (index <= 0) return _bars.time(0) + index * _step;
+    if (index >= last) return _bars.time(last) + (index - last) * _step;
+    final i = index.floor(), from = _bars.time(i);
+    return from + (index - i) * (_bars.time(i + 1) - from);
+  }
+
+  /// The inverse of [timeAt].
+  double indexAt(double time) {
+    if (_bars.isEmpty) throw StateError('no bars');
+    final i = barBefore(time), last = _bars.length - 1;
+    if (i < 0) return (time - _bars.time(0)) / _step;
+    final from = _bars.time(i);
+    if (i == last) return i + (time - from) / _step;
+    return i + (time - from) / (_bars.time(i + 1) - from);
+  }
+
+  /// The times (UTC ms) at the edges of the plot. Null without bars and while
+  /// no chart shows them.
+  ({double from, double to})? get visibleTimes {
+    final width = _plotWidth, v = viewport.value;
+    if (_bars.isEmpty || width == null || width <= 0) return null;
+    // A bar's index is its centre: its own time is at its left border.
+    return (
+      from: timeAt(v.rightIndex + 1 - width / v.barSpacing),
+      to: timeAt(v.rightIndex + 1)
+    );
+  }
+
+  /// Scrolls so that [to] (UTC ms) is at the right edge, as far as there are
+  /// bars. [width] stands in for [plotWidth] while no chart shows this.
+  void showUntil(double to, {double? width}) =>
+      _show(viewport.value.barSpacing, to, width);
+
+  /// Shows [from] to [to] (UTC ms) from edge to edge. When that needs bars
+  /// thinner or wider than possible, the right edge is right.
+  void showTimes(double from, double to, {double? width}) {
+    final w = _plotWidth ?? width;
+    if (_bars.isEmpty || w == null || w <= 0 || !(from < to)) return;
+    final spacing = w / (indexAt(to) - indexAt(from));
+    _show(
+        spacing
+            .clamp(ChartViewport.minBarSpacing, ChartViewport.maxBarSpacing)
+            .toDouble(),
+        to,
+        w);
+  }
+
+  void _show(double spacing, double to, double? width) {
+    if (_bars.isEmpty) return;
+    final v = ChartViewport(barSpacing: spacing, rightIndex: indexAt(to) - 1);
+    final w = _plotWidth ?? width;
+    viewport.value = w == null ? v : v.clamp(_bars.length, w);
+  }
+
   void scrollToLast() =>
       viewport.value = viewport.value.followLast(_bars.length);
 
@@ -361,6 +463,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void dispose() {
     viewport.dispose();
     crosshair.dispose();
+    markedTime.dispose();
     super.dispose();
   }
 }

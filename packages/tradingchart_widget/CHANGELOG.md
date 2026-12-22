@@ -1,3 +1,9 @@
+## 0.3.1
+
+- Times on the controller: `visibleTimes`, `showUntil`, `showTimes`, `timeAt`, `indexAt`, `barBefore`, so charts of different intervals can show the same time.
+- `markedTime` marks a bar without a crosshair, `crosshairBar` tells the bar under it, `plotWidth`, and `focus()` gives the chart the keyboard.
+- Charts narrower than 160 px or lower than 100 px show no legend.
+
 ## 0.3.0
 
 - Draws shifted plots (also past the last bar), dots, and fills with a second colour where the lines cross.

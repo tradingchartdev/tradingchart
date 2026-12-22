@@ -27,6 +27,7 @@ class OverlayPainter extends CustomPainter {
           controller,
           controller.viewport,
           controller.crosshair,
+          controller.markedTime,
           tick,
           controller.drawings,
           controller.selection,
@@ -100,7 +101,26 @@ class OverlayPainter extends CustomPainter {
       _timeLabel(canvas, scene.frame.timeAxis, x,
           formatTime(c.bars.time(i).toInt()), t.labelBackground);
     }
+    if (pos == null) _mark(canvas, scene);
     labels.endFrame();
+  }
+
+  /// The bar at [TradingChartController.markedTime].
+  void _mark(Canvas canvas, ChartScene scene) {
+    final c = controller, time = c.markedTime.value;
+    if (time == null) return;
+    final i = c.barBefore(time);
+    if (i < 0 || c.bars.time(i) != time) return;
+    final x = scene.xOf(i);
+    if (x < 0 || x > scene.frame.plotWidth) return;
+    _dashes.clear();
+    for (final p in scene.panes) {
+      dashLine(_dashes, x, p.plot.top, x, p.plot.bottom);
+    }
+    _line.color = Color(c.theme.crosshairColor);
+    canvas.drawRawPoints(PointMode.lines, _dashes.view, _line);
+    _timeLabel(canvas, scene.frame.timeAxis, x, formatTime(time),
+        c.theme.labelBackground);
   }
 
   /// The drawing being placed, then the selected drawing's handles.

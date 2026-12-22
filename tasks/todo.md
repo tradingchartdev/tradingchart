@@ -1,11 +1,10 @@
-# tradingchart v0.4 - symbols, search, watchlists, timeframes
-- [x] 1 Timeframes and bar building (core)
-- [x] 2 Symbols and watchlists, core 0.3.1
-- [x] 3 Loader
-- [x] 4 State and storage
-- [x] 5 Timeframe panel
-- [x] 6 Symbol search
-- [x] 7 Watchlists
-- [x] 8 TradingTerminal, ui 0.4.0
-- [x] 9 Example, benchmark, docs, review, release
-Next: 0.5 split layouts.
+# tradingchart v0.5 - split layouts (1 to 5 charts)
+- [x] 1 Times on the controller, widget 0.3.1
+- [ ] 2 Layout model
+- [ ] 3 State with several charts
+- [ ] 4 Drawings of several charts
+- [ ] 5 Chart area, split view, layout menu
+- [ ] 6 Several charts in the terminal
+- [ ] 7 Sync of crosshair, time and date range, ui 0.5.0
+- [ ] 8 Example, benchmark, docs, review, release
+Next: 0.6 compare.
