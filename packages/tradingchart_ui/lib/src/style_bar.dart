@@ -3,6 +3,7 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
 import 'color_picker.dart';
+import 'context_menu.dart';
 import 'drawing_settings.dart';
 import 'drawing_toolbar.dart';
 import 'icons.dart';
@@ -153,15 +154,13 @@ class DrawingStyleBar extends StatelessWidget {
         builder: (_) => LiveDrawing(
           controller: controller,
           id: id,
-          builder: (_, __) => UiMenu(items: [
-            UiMenuItem('Bring to front',
-                icon: UiIcons.front, onTap: () => controller.bringToFront(id)),
-            UiMenuItem('Send to back',
-                icon: UiIcons.back, onTap: () => controller.sendToBack(id)),
-            UiMenuItem('Hide', icon: UiIcons.eyeOff, onTap: () {
-              _update((d) => d.copyWith(hidden: true));
-              controller.select(null);
-            }),
+          // The bar itself has lock and delete.
+          builder: (_, d) => UiMenu(items: [
+            for (final i in drawingMenuItems(controller, d))
+              if (i.icon != UiIcons.trash &&
+                  i.icon != UiIcons.lock &&
+                  i.icon != UiIcons.unlock)
+                i
           ]),
         ),
       );

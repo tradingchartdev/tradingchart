@@ -1,0 +1,152 @@
+import 'package:flutter/widgets.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+import 'basics.dart';
+import 'color_picker.dart';
+import 'fields.dart';
+import 'panel.dart';
+import 'ui_theme.dart';
+
+/// Opens the settings of indicator [id]: one field per value of its JSON.
+/// Changes show at once. [registry] rebuilds it; give yours for the app's own
+/// indicators.
+Future<void> showIndicatorSettings(BuildContext context,
+    {required TradingChartController controller,
+    required String id,
+    IndicatorRegistry? registry}) async {
+  if (controller.indexOfIndicator(id) < 0) return;
+  await showUiPanel<void>(context,
+      width: 320,
+      builder: (_) => _IndicatorSettings(
+          controller: controller,
+          id: id,
+          registry: registry ?? IndicatorRegistry()));
+}
+
+class _IndicatorSettings extends StatefulWidget {
+  const _IndicatorSettings(
+      {required this.controller, required this.id, required this.registry});
+
+  final TradingChartController controller;
+  final String id;
+  final IndicatorRegistry registry;
+
+  @override
+  State<_IndicatorSettings> createState() => _IndicatorSettingsState();
+}
+
+class _IndicatorSettingsState extends State<_IndicatorSettings> {
+  TradingChartController get _c => widget.controller;
+
+  /// Settings can change the id.
+  late String _id = widget.id;
+  late Indicator _indicator = _c.indicatorAt(_c.indexOfIndicator(_id));
+  String? _refused;
+
+  bool _gone() => _c.indexOfIndicator(_id) < 0;
+
+  bool _set(String key, Object value) {
+    final before = _id;
+    String? refused;
+    try {
+      final next =
+          widget.registry.fromJson({..._indicator.toJson(), key: value});
+      _id = next.id; // first: replacing fires the listeners
+      _c.replaceIndicator(before, next);
+      _indicator = next;
+    } on FormatException catch (e) {
+      refused = e.message;
+    } on ArgumentError catch (e) {
+      refused = '${e.message}';
+    }
+    if (refused != null) _id = before;
+    setState(() => _refused = refused);
+    return refused == null;
+  }
+
+  /// Volume leaves its colours out while they are the theme's.
+  Map<String, Object?> _values() => {
+        if (_indicator is Volume) ...{
+          'up': _c.theme.volumeUpColor,
+          'down': _c.theme.volumeDownColor,
+        },
+        ..._indicator.toJson(),
+      }..remove('type');
+
+  bool _isColor(String key) =>
+      key.toLowerCase().endsWith('color') || _indicator is Volume;
+
+  /// `bandColor` as "Band color".
+  static String _name(String key) {
+    if (key == 'color') return 'Colour';
+    final words =
+        key.replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}');
+    return words.isEmpty ? key : words[0].toUpperCase() + words.substring(1);
+  }
+
+  Widget _field(String key, Object? value) {
+    final name = _name(key);
+    return switch (value) {
+      final int v when _isColor(key) => UiField(name,
+          child: UiColorButton(
+              label: name,
+              color: v,
+              wrap: (panel) =>
+                  CloseWhen(listenable: _c, gone: _gone, child: panel),
+              onChanged: (v) => _set(key, v))),
+      final num v => UiField(name,
+          child: SizedBox(
+            width: 110,
+            child: UiValueField(
+                label: name,
+                text: numberText(v.toDouble()),
+                keyboardType: numberKeyboard,
+                apply: (s) {
+                  final next =
+                      v is int ? int.tryParse(s.trim()) : parseNumber(s);
+                  return next != null && _set(key, next);
+                }),
+          )),
+      final bool v =>
+        UiToggle(label: name, value: v, onChanged: (v) => _set(key, v)),
+      final String v when PriceSource.values.any((s) => s.name == v) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(context, name)),
+          Wrap(children: [
+            for (final s in PriceSource.values)
+              UiButton(
+                  label: s.name,
+                  showLabel: true,
+                  selected: s.name == v,
+                  onTap: () => _set(key, s.name)),
+          ]),
+        ]),
+      _ => const SizedBox.shrink(), // lists and maps: no field for them
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => CloseWhen(
+        listenable: _c,
+        gone: _gone,
+        child: UiPanelBody(
+          title: _indicator.title,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final MapEntry(:key, :value) in _values().entries)
+                  Padding(
+                      key: ValueKey(key),
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: _field(key, value)),
+                if (_refused case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(message,
+                        style: TextStyle(color: Color(_c.theme.downColor))),
+                  ),
+              ]),
+        ),
+      );
+}

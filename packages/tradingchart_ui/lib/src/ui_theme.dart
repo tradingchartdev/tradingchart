@@ -9,7 +9,8 @@ class UiTheme extends StatelessWidget {
 
   final ChartTheme chart;
 
-  /// Turns this package's English labels into the app's language.
+  /// Turns this package's English labels into the app's language. Numbers
+  /// come as `{n}`, such as "Hide level {n}".
   final String Function(String english)? translate;
   final Widget child;
 
@@ -51,9 +52,16 @@ class _UiScope extends InheritedWidget {
       old.chart != chart || old.translate != translate;
 }
 
-/// [english] in the app's language.
-String tr(BuildContext context, String english) =>
-    UiTheme._scope(context).translate?.call(english) ?? english;
+/// [english] in the app's language. A number in it reaches the translation
+/// as `{n}`: "Hide level 3" as "Hide level {n}".
+String tr(BuildContext context, String english) {
+  final translate = UiTheme._scope(context).translate;
+  if (translate == null) return english;
+  final n = RegExp(r'\d+').firstMatch(english)?[0];
+  return n == null
+      ? translate(english)
+      : translate(english.replaceFirst(n, '{n}')).replaceFirst('{n}', n);
+}
 
 /// Whether the screen is narrower than 600 px.
 bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;

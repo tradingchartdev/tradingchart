@@ -81,6 +81,54 @@ Future<T?> showUiPanel<T>(
   );
 }
 
+/// Closes the panel [context] is in, also when another one is on top of it.
+void closeUiPanel(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route != null && route.isActive) Navigator.of(context).removeRoute(route);
+}
+
+/// Closes the panel it is in once [gone] is true after [listenable] fires:
+/// what the panel is about does not exist any more.
+class CloseWhen extends StatefulWidget {
+  const CloseWhen(
+      {super.key,
+      required this.listenable,
+      required this.gone,
+      required this.child});
+
+  final Listenable listenable;
+  final bool Function() gone;
+  final Widget child;
+
+  @override
+  State<CloseWhen> createState() => _CloseWhenState();
+}
+
+class _CloseWhenState extends State<CloseWhen> {
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (_closed || !widget.gone()) return;
+    _closed = true;
+    closeUiPanel(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// The inside of a panel: a title with a close button, a scrolling [child]
 /// and a row of [actions].
 class UiPanelBody extends StatelessWidget {

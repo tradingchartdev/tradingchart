@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'panel.dart';
+
 /// The inside of a panel about drawing [id]: rebuilds as it changes, and
 /// closes the panel when it is gone or another symbol's drawings are loaded.
 class LiveDrawing extends StatefulWidget {
@@ -49,11 +51,7 @@ class _LiveDrawingState extends State<LiveDrawing> {
       return;
     }
     _closed = true;
-    // Not pop: another panel may be on top of this one.
-    final route = ModalRoute.of(context);
-    if (route != null && route.isActive) {
-      Navigator.of(context).removeRoute(route);
-    }
+    closeUiPanel(context);
   }
 
   @override

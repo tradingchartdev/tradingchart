@@ -5,8 +5,8 @@
 - [x] 4 Tool icons and drawing toolbar
 - [x] 5 Style bar
 - [x] 6 Drawing settings
-- [ ] 7 Indicator picker and settings
-- [ ] 8 Object tree and right click
+- [x] 7 Indicator picker and settings
+- [x] 8 Object tree and right click
 - [ ] 9 Top bar and scaffold
 - [ ] 10 Example, docs, final check
 Plans 1-4 done and merged.
