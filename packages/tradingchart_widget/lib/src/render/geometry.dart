@@ -68,14 +68,19 @@ final class FloatBuffer {
   }
 }
 
-/// Candle and wick geometry for one frame in the main pane, split by colour.
+/// Candle-family geometry for one frame in the main pane, split by colour:
+/// candles (also Heikin Ashi, given its bars), hollow candles and OHLC bars.
 final class SeriesGeometry {
   final upBodies = FloatBuffer();
   final downBodies = FloatBuffer();
   final upWicks = FloatBuffer();
   final downWicks = FloatBuffer();
 
-  void build(BarData bars, ChartScene scene) {
+  /// [ChartType.bars]: a high-low line, open tick left, close tick right,
+  /// coloured by close vs open. [ChartType.hollowCandles]: coloured by close
+  /// vs previous close, hollow when close > open. Anything else: candles.
+  void build(BarData bars, ChartScene scene,
+      {ChartType type = ChartType.candles}) {
     upBodies.clear();
     downBodies.clear();
     upWicks.clear();
@@ -91,13 +96,36 @@ final class SeriesGeometry {
     for (var i = range.first; i <= range.last; i++) {
       final x = scene.xOf(i);
       final o = bars.open(i), c = bars.close(i);
-      final up = c >= o;
       final yo = s.priceToY(o), yc = s.priceToY(c);
+      final yh = s.priceToY(bars.high(i)), yl = s.priceToY(bars.low(i));
       final top = math.min(yo, yc);
       final bottom = math.max(math.max(yo, yc), top + 1);
-      (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
-      (up ? upWicks : downWicks)
-          .line(x, s.priceToY(bars.high(i)), x, s.priceToY(bars.low(i)));
+      switch (type) {
+        case ChartType.bars:
+          (c >= o ? upWicks : downWicks)
+            ..line(x, yh, x, yl)
+            ..line(x - half, yo, x, yo)
+            ..line(x, yc, x + half, yc);
+        case ChartType.hollowCandles:
+          final up = c >= (i > 0 ? bars.close(i - 1) : o);
+          final w = up ? upWicks : downWicks;
+          w
+            ..line(x, math.min(yh, yl), x, top)
+            ..line(x, bottom, x, math.max(yh, yl));
+          if (c > o) {
+            w
+              ..line(x - half, top, x + half, top)
+              ..line(x + half, top, x + half, bottom)
+              ..line(x + half, bottom, x - half, bottom)
+              ..line(x - half, bottom, x - half, top);
+          } else {
+            (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
+          }
+        default:
+          final up = c >= o;
+          (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
+          (up ? upWicks : downWicks).line(x, yh, x, yl);
+      }
     }
   }
 
@@ -136,6 +164,39 @@ final class SeriesGeometry {
 /// Half the width of a candle body or histogram bar.
 double barHalfWidth(ChartScene scene) =>
     math.max(0.5, (scene.viewport.barSpacing * 0.8).floorToDouble() / 2);
+
+/// Columns from [bottom] (y) to each close, coloured by close vs previous
+/// close (the first bar compares with its open).
+void buildColumns(FloatBuffer up, FloatBuffer down, BarData bars,
+    ChartScene scene, PriceScale s, double bottom) {
+  up.clear();
+  down.clear();
+  final range = scene.range;
+  if (range == null) return;
+  final half = barHalfWidth(scene);
+  for (var i = range.first; i <= range.last; i++) {
+    final c = bars.close(i);
+    final rising = c >= (i > 0 ? bars.close(i - 1) : bars.open(i));
+    final x = scene.xOf(i), y = s.priceToY(c);
+    (rising ? up : down)
+        .rect(x - half, math.min(y, bottom), x + half, math.max(y, bottom));
+  }
+}
+
+/// One body from high to low per bar (at least 1 px tall).
+void buildHighLow(
+    FloatBuffer out, BarData bars, ChartScene scene, PriceScale s) {
+  out.clear();
+  final range = scene.range;
+  if (range == null) return;
+  final half = barHalfWidth(scene);
+  for (var i = range.first; i <= range.last; i++) {
+    final x = scene.xOf(i);
+    final a = s.priceToY(bars.high(i)), b = s.priceToY(bars.low(i));
+    final top = math.min(a, b);
+    out.rect(x - half, top, x + half, math.max(math.max(a, b), top + 1));
+  }
+}
 
 /// Segments between neighbouring finite values of one plot.
 void buildLine(

@@ -475,7 +475,7 @@ class TradingChartState extends State<TradingChart>
       );
 
   Widget _mainLegend(int? i) {
-    final bar = i == null ? null : _c.bars[i];
+    final bar = i == null ? null : _c.seriesBars[i];
     final builder = widget.legendBuilder;
     return IgnorePointer(
       child: builder != null

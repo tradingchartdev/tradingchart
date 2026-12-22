@@ -134,4 +134,59 @@ void main() {
     dashLine(out, 0, 0, 16, 0);
     expect(out.view.toList(), [0, 0, 4, 0, 8, 0, 12, 0]);
   });
+
+  void near(Iterable<double> actual, List<double> expected) {
+    expect(actual.length, expected.length);
+    for (final (k, v) in actual.indexed) {
+      expect(v, closeTo(expected[k], 1e-3));
+    }
+  }
+
+  test('OHLC bars: a high-low line and two ticks per bar', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final g = SeriesGeometry()..build(c.bars, scene, type: ChartType.bars);
+    expect(g.upBodies.isEmpty && g.downBodies.isEmpty, isTrue);
+    expect(g.upWicks.length, 24); // up bar + doji, 3 lines each
+    expect(g.downWicks.length, 12);
+    final s = scene.main.price, w = g.upWicks.view;
+    // bar 0 at x 176, half 3: open tick left, close tick right.
+    near(w.sublist(4, 8), [173, s.priceToY(1), 176, s.priceToY(1)]);
+    near(w.sublist(8, 12), [176, s.priceToY(2), 179, s.priceToY(2)]);
+  });
+
+  test('hollow candles: colour from previous close, hollow when rising', () {
+    final c = three();
+    final g = SeriesGeometry()
+      ..build(c.bars, ChartScene.compute(c, size),
+          type: ChartType.hollowCandles);
+    // bar 0 hollow up: 2 wick lines + 4 outline lines; doji filled up.
+    expect(g.upWicks.length, 24 + 8);
+    expect(g.upBodies.length, 12);
+    // bar 1 down: filled, 2 wick lines.
+    expect(g.downBodies.length, 12);
+    expect(g.downWicks.length, 8);
+  });
+
+  test('columns from the bottom, coloured by previous close', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final up = FloatBuffer(), down = FloatBuffer();
+    buildColumns(up, down, c.bars, scene, scene.main.price, 176);
+    expect(up.length, 24); // bar 0 (vs open) and the doji (1.5 >= 1)
+    expect(down.length, 12);
+    final y = scene.main.price.priceToY(2);
+    near(up.view.sublist(0, 6), [173, y, 179, y, 179, 176]);
+  });
+
+  test('high-low: one body per bar', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final out = FloatBuffer();
+    buildHighLow(out, c.bars, scene, scene.main.price);
+    expect(out.length, 36);
+    final s = scene.main.price;
+    near(out.view.sublist(0, 2), [173, s.priceToY(2.5)]);
+    expect(out.view[5], closeTo(s.priceToY(0.5), 1e-3));
+  });
 }

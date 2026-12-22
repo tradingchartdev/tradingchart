@@ -35,17 +35,35 @@ class SeriesPainter extends CustomPainter {
       for (final k in pane.indicators) {
         if (pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
-      if (pane.isMain) {
-        final g = _geometry..build(controller.bars, scene);
-        _segments(canvas, g.upWicks, t.upWickColor, 1);
-        _segments(canvas, g.downWicks, t.downWickColor, 1);
-        _vertices(canvas, g.upBodies, t.upColor);
-        _vertices(canvas, g.downBodies, t.downColor);
-      }
+      if (pane.isMain) _series(canvas, scene, pane, t);
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
       canvas.restore();
+    }
+  }
+
+  /// The bars in the main pane, drawn as [TradingChartController.chartType].
+  void _series(Canvas canvas, ChartScene scene, PaneScene pane, ChartTheme t) {
+    final bars = controller.seriesBars;
+    final s = pane.price;
+    final g = _geometry;
+    switch (controller.chartType) {
+      case ChartType.columns:
+        buildColumns(
+            g.upBodies, g.downBodies, bars, scene, s, pane.plot.bottom);
+        _vertices(canvas, g.upBodies, t.upColor);
+        _vertices(canvas, g.downBodies, t.downColor);
+      case ChartType.highLow:
+        buildHighLow(_buffer, bars, scene, s);
+        _vertices(canvas, _buffer, t.lineColor);
+      case final type:
+        g.build(bars, scene, type: type);
+        final ohlc = type == ChartType.bars;
+        _segments(canvas, g.upWicks, ohlc ? t.upColor : t.upWickColor, 1);
+        _segments(canvas, g.downWicks, ohlc ? t.downColor : t.downWickColor, 1);
+        _vertices(canvas, g.upBodies, t.upColor);
+        _vertices(canvas, g.downBodies, t.downColor);
     }
   }
 

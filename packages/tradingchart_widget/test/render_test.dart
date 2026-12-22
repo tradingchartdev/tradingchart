@@ -140,4 +140,29 @@ void main() {
           matchesGoldenFile('goldens/scale_$name.png'));
     });
   }
+
+  for (final type in [
+    ChartType.bars,
+    ChartType.hollowCandles,
+    ChartType.heikinAshi,
+    ChartType.columns,
+    ChartType.highLow,
+  ]) {
+    testWidgets('chart type ${type.name}', (tester) async {
+      final c = await pump(tester);
+      c.chartType = type;
+      await tester.pump();
+      await expectLater(find.byType(TradingChart),
+          matchesGoldenFile('goldens/type_${type.name}.png'));
+    });
+  }
+
+  testWidgets('heikinAshi legend shows Heikin Ashi values', (tester) async {
+    final c = await pump(tester);
+    c.chartType = ChartType.heikinAshi;
+    await tester.pump();
+    final n = c.bars.length - 1;
+    expect(find.textContaining('C ${c.seriesBars.close(n).toStringAsFixed(2)}'),
+        findsOneWidget);
+  });
 }
