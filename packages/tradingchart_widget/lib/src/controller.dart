@@ -4,12 +4,14 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import 'drawing_controls.dart';
+
 /// One chart's data, indicators, theme and view.
 ///
 /// Listeners of the controller hear data, theme and indicator changes.
 /// [viewport] and [crosshair] are separate notifiers, so panning and moving
 /// the crosshair never rebuild widgets.
-class TradingChartController extends ChangeNotifier {
+class TradingChartController extends ChangeNotifier with DrawingControls {
   /// [volume]: start with the [Volume] indicator on the main pane.
   TradingChartController(
       {this.pricePrecision = 2,

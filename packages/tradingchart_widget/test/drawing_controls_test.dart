@@ -1,0 +1,186 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+Drawing line(String id, {int z = 0}) => Drawing(
+    id: id,
+    tool: 'trendLine',
+    z: z,
+    anchors: const [(time: 0.0, price: 1.0), (time: 60000.0, price: 2.0)]);
+
+void main() {
+  late TradingChartController c;
+  setUp(() => c = TradingChartController());
+  tearDown(() => c.dispose());
+
+  test('add, update and remove are one undo step each', () {
+    c.addDrawing(line('a'));
+    c.updateDrawing(line('a').copyWith(locked: true));
+    c.removeDrawing('a');
+    expect(c.drawings.value.drawings, isEmpty);
+    c.undo();
+    expect(c.drawings.value.byId('a')!.locked, isTrue);
+    c.undo();
+    expect(c.drawings.value.byId('a')!.locked, isFalse);
+    c.undo();
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.canUndo, isFalse);
+    c.redo();
+    expect(c.drawings.value.byId('a'), isNotNull);
+    expect(c.canRedo, isTrue);
+    c.addDrawing(line('b'));
+    expect(c.canRedo, isFalse);
+  });
+
+  test('bad ids throw ArgumentError and change nothing', () {
+    c.addDrawing(line('a'));
+    expect(() => c.addDrawing(line('a')), throwsArgumentError);
+    expect(() => c.updateDrawing(line('x')), throwsArgumentError);
+    expect(() => c.select('x'), throwsArgumentError);
+    expect(() => c.bringToFront('x'), throwsArgumentError);
+    expect(() => c.startDrawing('nope'), throwsArgumentError);
+    c.removeDrawing('x'); // no-op
+    expect(c.drawings.value.drawings.length, 1);
+  });
+
+  test('a drag is one undo step and fires one edit', () {
+    var edits = 0;
+    c.drawingEdits.addListener(() => edits++);
+    c.addDrawing(line('a'));
+    expect(edits, 1);
+    c.beginDrag();
+    for (var k = 1; k <= 3; k++) {
+      c.dragDrawing(line('a').copyWith(
+          anchors: [(time: 0, price: 1.0 + k), (time: 60000, price: 2)]));
+    }
+    expect(edits, 1);
+    c.endDrag();
+    expect(edits, 2);
+    expect(c.drawings.value.byId('a')!.anchors.first.price, 4);
+    c.undo();
+    expect(c.drawings.value.byId('a')!.anchors.first.price, 1);
+  });
+
+  test('a drag that changed nothing records nothing', () {
+    c.setDrawings(DrawingSet([line('a')]));
+    c.beginDrag();
+    c.endDrag();
+    expect(c.canUndo, isFalse);
+    c.dragDrawing(line('gone')); // unknown id: ignored
+    expect(c.drawings.value.byId('gone'), isNull);
+  });
+
+  test('setDrawings loads without history, selection or edits', () {
+    var edits = 0;
+    c.addDrawing(line('a'));
+    c.select('a');
+    c.drawingEdits.addListener(() => edits++);
+    c.setDrawings(DrawingSet([line('b')]));
+    expect(c.canUndo, isFalse);
+    expect(c.selectedDrawing, isNull);
+    expect(edits, 0);
+    expect(c.drawings.value.byId('b'), isNotNull);
+  });
+
+  test('placing a trend line: anchor, pending anchor, anchor', () {
+    c.startDrawing('trendLine');
+    expect(c.activeTool, 'trendLine');
+    c.movePendingAnchor((time: 0, price: 9)); // ignored before the first
+    expect(c.placing.value, isNull);
+    c.placeAnchor((time: 0, price: 1), 'main');
+    c.movePendingAnchor((time: 60000, price: 3));
+    expect(c.placing.value!.anchors,
+        [(time: 0.0, price: 1.0), (time: 60000.0, price: 3.0)]);
+    expect(c.placedAnchors, 1);
+    c.placeAnchor((time: 120000, price: 2), 'main');
+    final d = c.drawings.value.drawings.single;
+    expect(d.anchors, [(time: 0.0, price: 1.0), (time: 120000.0, price: 2.0)]);
+    expect(d.style.toJson(), const DrawingStyle().toJson());
+    expect(c.selectedDrawing, d.id);
+    expect(c.activeTool, isNull);
+    expect(c.placing.value, isNull);
+  });
+
+  test('stay in drawing mode keeps the tool; one anchor for a horizontal line',
+      () {
+    c.stayInDrawingMode = true;
+    c.startDrawing('horizontalLine');
+    c.placeAnchor((time: 0, price: 1), 'main');
+    c.placeAnchor((time: 0, price: 2), 'main');
+    expect(c.drawings.value.drawings.length, 2);
+    expect(c.activeTool, 'horizontalLine');
+    c.cancelDrawing();
+    expect(c.activeTool, isNull);
+  });
+
+  test('a polyline ends on finishDrawing; too few anchors drop it', () {
+    c.startDrawing('polyline');
+    for (var k = 0; k < 3; k++) {
+      c.placeAnchor((time: k * 60000.0, price: 1.0 + k), 'main');
+    }
+    c.movePendingAnchor((time: 999999, price: 9));
+    c.finishDrawing();
+    expect(c.drawings.value.drawings.single.anchors.length, 3);
+    c.startDrawing('polyline');
+    c.placeAnchor((time: 0, price: 1), 'main');
+    c.finishDrawing();
+    expect(c.drawings.value.drawings.length, 1);
+    expect(c.placing.value, isNull);
+  });
+
+  test('restack, and remove all keeps unknown records', () {
+    c.setDrawings(DrawingSet([
+      line('a'),
+      line('b')
+    ], const [
+      {'id': 'u', 'tool': 'gizmo'}
+    ]));
+    c.bringToFront('a');
+    c.sendToBack('b');
+    expect(c.drawings.value.byId('a')!.z, 1);
+    expect(c.drawings.value.byId('b')!.z, -1);
+    c.removeAllDrawings();
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.drawings.value.unknown.length, 1);
+    c.undo();
+    expect(c.drawings.value.drawings.length, 2);
+  });
+
+  test('new ids skip ids in use, unknown records included', () {
+    c.setDrawings(const DrawingSet([], [
+      {'id': 'd1', 'tool': 'gizmo'}
+    ]));
+    c.startDrawing('horizontalLine');
+    c.placeAnchor((time: 0, price: 1), 'main');
+    expect(c.drawings.value.drawings.single.id, 'd2');
+  });
+
+  test('a new drawing goes on top', () {
+    c.setDrawings(DrawingSet([line('a', z: 4)]));
+    c.startDrawing('horizontalLine');
+    c.placeAnchor((time: 0, price: 1), 'main');
+    expect(c.drawings.value.drawings.last.z, 5);
+  });
+
+  test('removing or undoing away the selected drawing clears the selection',
+      () {
+    final heard = <String?>[];
+    c.selection.addListener(() => heard.add(c.selectedDrawing));
+    c.addDrawing(line('a'));
+    c.select('a');
+    c.removeDrawing('a');
+    expect(c.selectedDrawing, isNull);
+    c.undo();
+    c.select('a');
+    c.undo(); // undoes the add
+    expect(c.selectedDrawing, isNull);
+    expect(heard, ['a', null, 'a', null]);
+  });
+
+  test('hideAll and lockAll notify', () {
+    var n = 0;
+    c.addListener(() => n++);
+    c.hideAll = true;
+    c.lockAll = true;
+    expect(n, 2);
+  });
+}
