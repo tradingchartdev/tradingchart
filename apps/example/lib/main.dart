@@ -24,6 +24,7 @@ class ExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'tradingchart example',
+    debugShowCheckedModeBanner: false, // it covers the menu button
     theme: ThemeData.dark(),
     home: ChartPage(feeds: [feed, ...more]),
   );
@@ -211,8 +212,8 @@ class _ChartPageState extends State<ChartPage> {
     actions: [
       UiButton(
         label: 'Template JSON',
-        icon: UiIcons.list,
         onTap: () => _showTemplate(context),
+        child: const Text('{ }'),
       ),
     ],
   );
