@@ -8,7 +8,7 @@ void main() {
   Finder button(String label) =>
       find.byWidgetPredicate((w) => w is UiButton && w.label == label);
   TradingChartController chart(WidgetTester tester) =>
-      tester.widget<TradingChart>(find.byType(TradingChart)).controller;
+      tester.widget<TradingChart>(find.byType(TradingChart).first).controller;
   String title(WidgetTester tester) => tester
       .widget<TradingChartScaffold>(find.byType(TradingChartScaffold))
       .title;
@@ -32,6 +32,12 @@ void main() {
     final before = c.bars.close(c.bars.length - 1);
     await tester.pump(const Duration(seconds: 1));
     expect(c.bars.close(c.bars.length - 1), isNot(before));
+    final other = tester
+        .widget<TradingChart>(find.byType(TradingChart).last)
+        .controller
+        .bars;
+    expect(other, isNot(same(c.bars)));
+    expect(other.close(other.length - 1), c.bars.close(c.bars.length - 1));
     expect(find.textContaining('%'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox()); // cancels the streams

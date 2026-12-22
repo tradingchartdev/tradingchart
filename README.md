@@ -4,7 +4,7 @@ Flutter financial charting packages, built from scratch for speed and customisat
 
 | Package | What |
 |---|---|
-| [tradingchart_ui](packages/tradingchart_ui) | A complete trading screen: chart, symbol search, watchlists, drawing tools (start here) |
+| [tradingchart_ui](packages/tradingchart_ui) | A complete trading screen: up to 5 charts, symbol search, watchlists, drawing tools (start here) |
 | [tradingchart_widget](packages/tradingchart_widget) | The chart widget alone, for your own screen |
 | [tradingchart_indicators](packages/tradingchart_indicators) | 33 indicators: RSI, MACD, Bollinger, Ichimoku and more. Part of tradingchart_ui |
 | [tradingchart_core](packages/tradingchart_core) | Pure Dart core |

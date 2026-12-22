@@ -4,6 +4,8 @@ A ready-made trading screen around [tradingchart_widget](https://pub.dev/package
 symbol search, watchlists, timeframes, drawing toolbar, indicator picker, settings and object tree.
 Bring your prices; it does the rest.
 
+- Up to 5 charts side by side in 29 layouts (3 on phones and tablets), sharing symbol, interval,
+  crosshair, time or date range
 - Watchlists with live prices, sections, sorting and drag to move
 - Symbol search, and timeframes from 1 second to 12 months with favourites
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
@@ -70,6 +72,24 @@ which then fills in the missing bars.
 
 It needs a `Navigator` above it, which any app widget with routes has. The package never contacts a
 server itself.
+
+### Several charts
+
+The layout button offers 1 to 5 charts in rows or columns; the lines between them can be dragged. The
+buttons and the tools are about the active chart, the one that was pressed last. Under 600 px one chart
+is on the screen, with a button for each. On Android and iOS, in browsers too, 3 charts are the most:
+for more, a message sends the user to a browser on a computer.
+
+```dart
+TradingTerminal(
+  source: source,
+  initialLayout: ChartLayout.parse('c1,2'), // one on the left, two on the right
+);
+```
+
+`r2,3` means rows with 2 and 3 charts, `c1,2` columns with 1 and 2. A chart asks for its bars when it is
+first shown, so your source gets up to 5 requests at once. A `controller` of your own is the first
+chart's.
 
 ### Keeping the user's lists, settings and drawings
 

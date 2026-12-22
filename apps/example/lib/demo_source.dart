@@ -37,7 +37,7 @@ class DemoSource extends ListSymbolSource {
     [
       for (final list in _names.values) ...list,
     ].firstWhere((e) => e.$1 == id).$3,
-    clock().millisecondsSinceEpoch,
+    clock,
   );
 
   @override
@@ -54,10 +54,7 @@ class DemoSource extends ListSymbolSource {
   }
 
   @override
-  Stream<PriceTick> ticks(SymbolInfo s) => Stream.periodic(
-    const Duration(milliseconds: 250),
-    (_) => _market(s.id).tick(clock().millisecondsSinceEpoch),
-  );
+  Stream<PriceTick> ticks(SymbolInfo s) => _market(s.id).live.stream;
 
   @override
   Stream<Map<String, SymbolQuote>> quotes(Set<String> ids) async* {
@@ -65,7 +62,7 @@ class DemoSource extends ListSymbolSource {
     final rng = Random(), list = ids.toList();
     yield* Stream.periodic(const Duration(milliseconds: 400), (_) {
       final id = list[rng.nextInt(list.length)];
-      _market(id).tick(clock().millisecondsSinceEpoch);
+      _market(id).tick();
       return {id: _market(id).quote};
     });
   }
@@ -73,7 +70,8 @@ class DemoSource extends ListSymbolSource {
 
 /// One symbol's prices.
 class _Market {
-  _Market(int seed, double price, int now) : _rng = Random(seed) {
+  _Market(int seed, double price, this.clock) : _rng = Random(seed) {
+    final now = clock().millisecondsSinceEpoch;
     final minute = now - now % _minute;
     minutes = _walk(7 * 1440, minute, _minute, price, price * 0.0003);
     final from = _whole.first;
@@ -81,7 +79,18 @@ class _Market {
   }
 
   static const _minute = 60000, _day = 1440 * _minute;
+  final DateTime Function() clock;
   final Random _rng;
+
+  /// The same prices for all charts of the symbol.
+  late final StreamController<PriceTick> live = StreamController.broadcast(
+    onListen: () => _timer = Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => tick(),
+    ),
+    onCancel: () => _timer?.cancel(),
+  );
+  Timer? _timer;
   late final List<Bar> minutes;
 
   /// Days before those that are made of [minutes].
@@ -109,10 +118,10 @@ class _Market {
     }).reversed.toList();
   }
 
-  PriceTick tick(int now) {
+  void tick() {
     final last = minutes.last;
     final tick = (
-      time: now,
+      time: clock().millisecondsSinceEpoch,
       price: last.close * (1 + (_rng.nextDouble() - 0.5) * 0.0002),
       volume: _rng.nextDouble() * 5,
     );
@@ -121,7 +130,7 @@ class _Market {
       if (next.time == last.time) minutes.removeLast();
       minutes.add(next);
     }
-    return tick;
+    live.add(tick);
   }
 
   SymbolQuote get quote {

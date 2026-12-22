@@ -19,6 +19,10 @@ With a watchlist of 500 symbols and 50 quotes a second beside the chart, `WATCHL
 50,000 bars, 706 frames): p50 1.76 / 1.79, p90 2.52 / 2.18, p99 3.16 / 2.59. The same screen without it: p90 1.36 / 2.07.
 Not measured on a phone yet.
 
+With 5 live charts in one terminal, `CHARTS=5 BARS=5000`: 5 prices a second in each, crosshair and date range shared
+(Apple M1, macOS, 2026-12-22, 730 frames): p50 1.10 / 2.53, p90 1.76 / 3.03, p99 2.37 / 3.33. One chart with 50,000 bars
+on the same day: p90 1.91 / 2.41.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

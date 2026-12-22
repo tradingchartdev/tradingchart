@@ -18,6 +18,10 @@ const withUi = bool.fromEnvironment('UI');
 /// Symbols in a watchlist beside the chart, with 50 quotes a second.
 const watchCount = int.fromEnvironment('WATCHLIST');
 
+/// More than 1: a whole terminal with that many live charts that share the
+/// crosshair and the date range.
+const chartCount = int.fromEnvironment('CHARTS');
+
 final List<Indicator> catalogMix = [
   Bollinger(20),
   Ichimoku(),
@@ -74,6 +78,51 @@ class WatchSource extends ListSymbolSource {
   }
 }
 
+/// Every symbol has [barCount] bars and 5 prices a second.
+class LiveSource extends ListSymbolSource {
+  @override
+  final symbols = [
+    for (var i = 0; i < chartCount; i++) SymbolInfo(id: 'SYM$i', precision: 5),
+  ];
+  @override
+  List<Timeframe> get timeframes => [Timeframe.minutes(1)];
+  @override
+  Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) async =>
+      before == null ? randomWalk(barCount, seed: s.id.hashCode) : [];
+  @override
+  Stream<PriceTick> ticks(SymbolInfo s) {
+    final last = randomWalk(barCount, seed: s.id.hashCode).last;
+    return Stream.periodic(
+      const Duration(milliseconds: 200),
+      (i) => (
+        time: last.time + i * 200,
+        price: last.close + sin(i / 5) * 0.0005,
+        volume: 1.0,
+      ),
+    );
+  }
+
+  @override
+  Stream<Map<String, SymbolQuote>> quotes(Set<String> ids) =>
+      const Stream.empty();
+
+  /// A state as if a user had chosen all this.
+  MemoryStorage storage() => MemoryStorage()
+    ..values['terminal'] = jsonEncode(
+      TerminalState(
+        watchlists: [
+          Watchlist('Bench', [for (final s in symbols) WatchSymbol(s.id)]),
+        ],
+        layout: ChartLayout.menu[chartCount]!.last,
+        sync: const SyncSwitches(range: true),
+        charts: [
+          for (final s in symbols)
+            ChartSetup(symbol: s.id, timeframe: Timeframe.minutes(1)),
+        ],
+      ),
+    );
+}
+
 class BenchPage extends StatefulWidget {
   const BenchPage({super.key});
 
@@ -90,6 +139,8 @@ class _BenchPageState extends State<BenchPage>
   late final Timer _ticks;
   String _result = 'running ($barCount bars)';
 
+  final _live = LiveSource();
+  late final _storage = _live.storage();
   final _watched = WatchSource();
   late final _state = TerminalState(
     watchlists: [
@@ -100,9 +151,8 @@ class _BenchPageState extends State<BenchPage>
   @override
   void initState() {
     super.initState();
-    _controller
-      ..setBars(randomWalk(barCount))
-      ..addIndicator(Ema(20));
+    if (chartCount < 2) _controller.setBars(randomWalk(barCount));
+    _controller.addIndicator(Ema(20));
     catalogMix.take(indicatorCount).forEach(_controller.addIndicator);
     if (drawingCount > 0) {
       _controller
@@ -114,6 +164,7 @@ class _BenchPageState extends State<BenchPage>
     }
     SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
     _ticks = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (chartCount > 1) return; // it has its own prices
       final last = _controller.bars[_controller.bars.length - 1];
       _controller.updateLast(
         Bar(
@@ -166,7 +217,14 @@ class _BenchPageState extends State<BenchPage>
 
   void _frame(Duration elapsed) {
     final s = elapsed.inMilliseconds / 1000;
-    final width = MediaQuery.sizeOf(context).width - 64;
+    final width =
+        _controller.plotWidth ?? MediaQuery.sizeOf(context).width - 64;
+    if (chartCount > 1) {
+      _controller.crosshair.value = Offset(
+        width * (0.5 + 0.4 * sin(s * 3)),
+        80 + 40 * sin(s * 5),
+      );
+    }
     final v = _controller.viewport.value;
     if (s < 5) {
       _controller.viewport.value = v.pan(3);
@@ -203,6 +261,7 @@ class _BenchPageState extends State<BenchPage>
       'drawings': drawingCount,
       'ui': withUi || watchCount > 0,
       'watchlist': watchCount,
+      'charts': max(1, chartCount),
       'frames': _timings.length,
       for (final p in [50, 90, 99]) ...{
         'build_p$p': pct(build, p),
@@ -230,7 +289,14 @@ class _BenchPageState extends State<BenchPage>
     body: Column(
       children: [
         Expanded(
-          child: withUi || watchCount > 0
+          child: chartCount > 1
+              ? TradingTerminal(
+                  source: _live,
+                  storage: _storage,
+                  controller: _controller,
+                  onError: Error.throwWithStackTrace,
+                )
+              : withUi || watchCount > 0
               ? TradingChartScaffold(
                   controller: _controller,
                   title: 'BENCH',

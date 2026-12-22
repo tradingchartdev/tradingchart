@@ -27,3 +27,5 @@ With 3 panes and 200 drawings of all 68 tools (the v0.2 target is p90 under 8 ms
 Add `--dart-define=UI=true` to run it inside the whole trading screen of tradingchart_ui.
 
 Add `--dart-define=INDICATORS=8` for Bollinger, Ichimoku, Supertrend, VWAP, RSI, MACD, Stochastic and ADX.
+
+Add `--dart-define=CHARTS=5` for a whole terminal with 5 live charts that share crosshair and date range.

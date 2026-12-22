@@ -49,6 +49,7 @@ class ExampleApp extends StatelessWidget {
       initialSymbol: symbol,
       initialTimeframe: Timeframe.minutes(1),
       initialWatchlists: watchlists,
+      initialLayout: ChartLayout.parse('c1,1'),
     ),
   );
 }

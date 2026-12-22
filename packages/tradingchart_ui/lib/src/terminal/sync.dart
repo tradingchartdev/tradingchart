@@ -96,8 +96,12 @@ final class ChartSync {
     final other = f.length != bars.length;
     f.length = bars.length;
     if (c == _pointed) _mark();
+    if (_following) return;
+    if (f.loading && other && _ready(c) && !(c == _leader && _owns)) {
+      return _show(c); // older bars came: closer to what it should show
+    }
     // Older bars and new prices move a chart too: that is not the user.
-    if (_following || c != _leader || !_on || (other && !_owns)) {
+    if (c != _leader || !_on || (other && !_owns)) {
       return;
     }
     _take();
@@ -181,7 +185,6 @@ final class ChartSync {
           !(_first(c) < first)) {
         break;
       }
-      if (c != _leader || !_owns) _show(c);
     }
     f.loading = false;
   }

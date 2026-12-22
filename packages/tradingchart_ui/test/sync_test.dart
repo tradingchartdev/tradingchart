@@ -286,6 +286,33 @@ void main() {
     });
   });
 
+  testDesktop('built bars that come page by page', (tester) async {
+    source =
+        TestSource(ids: five, timeframesText: ['1'], data: bars, page: 3000);
+    t
+      ..source = source
+      ..save('c1,1', ['AAA', 'BBB'],
+          timeframes: ['60', '60'], sync: const SyncSwitches(time: true));
+    await t.open(tester, null);
+    await drag(tester, 0, 400);
+    final to = times(tester, 0).to;
+    expect(to, lessThan(end - 40 * hour));
+    await t.press(tester, 1);
+    source.data = null;
+    await tester.tap(find.byKey(const ValueKey('watch CCC')));
+    await settle(tester);
+    final all = bars('CCC', Timeframe.minutes(1));
+    for (var left = 9000; left > 7200; left -= 600) {
+      source.calls.last.answer.complete(all.sublist(left - 600, left));
+      await settle(tester);
+      expect(chart(tester, 1).viewport.value.rightIndex, 2,
+          reason: 'at its oldest bar until those of that time come');
+    }
+    source.calls.last.answer.complete(all.sublist(0, 7200));
+    await settle(tester);
+    same(times(tester, 1).to, to);
+  });
+
   testDesktop('no loops', (tester) async {
     t.save('c1,1,1', ['AAA', 'BBB', 'CCC'],
         timeframes: ['60', '60', '1D'], sync: const SyncSwitches(range: true));
