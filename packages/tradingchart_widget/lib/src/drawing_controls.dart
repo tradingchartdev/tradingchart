@@ -36,8 +36,13 @@ mixin DrawingControls on ChangeNotifier {
   DrawingSet? _dragBase;
   bool _lockAll = false;
   bool _hideAll = false;
+  int _epoch = 0;
 
   ValueListenable<DrawingSet> get drawings => _drawings;
+
+  /// Increments on every [setDrawings]: another symbol's drawings, which may
+  /// use the same ids.
+  int get drawingsEpoch => _epoch;
 
   /// Fires after every committed change: add, update, remove, restack,
   /// remove all, undo, redo, end of a drag. Not on [setDrawings].
@@ -102,6 +107,7 @@ mixin DrawingControls on ChangeNotifier {
     cancelDrawing();
     _dragBase = null;
     _history.clear();
+    _epoch++;
     _selection.value = null;
     _drawings.value = s;
     notifyListeners();

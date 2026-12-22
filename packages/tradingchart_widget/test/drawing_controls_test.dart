@@ -71,6 +71,15 @@ void main() {
     expect(c.drawings.value.byId('gone'), isNull);
   });
 
+  test('drawingsEpoch counts loads only', () {
+    c.addDrawing(line('a'));
+    expect(c.drawingsEpoch, 0);
+    final seen = <int>[];
+    c.drawings.addListener(() => seen.add(c.drawingsEpoch));
+    c.setDrawings(DrawingSet([line('a')]));
+    expect(seen, [1]);
+  });
+
   test('setDrawings loads without history, selection or edits', () {
     var edits = 0;
     c.addDrawing(line('a'));

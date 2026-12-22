@@ -1,3 +1,7 @@
+## 0.2.1
+
+- `drawingsEpoch`: tells a newly loaded set of drawings from an edit.
+
 ## 0.2.0
 
 - Drawings: place, select, move, reshape, delete, undo and redo, saved per symbol as `DrawingSet` JSON. 68 tools, freehand strokes, text fixed to the pane. Magnet, Shift angle lock, lock all, hide all, keyboard shortcuts. `onDrawingsChanged`, `onSelectionChanged`, `onContextMenu`. `reorderDrawings`, `cancelDrag`; `DrawingToolIcon` draws a tool's icon.

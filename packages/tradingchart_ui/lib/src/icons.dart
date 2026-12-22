@@ -61,6 +61,12 @@ abstract final class UiIcons {
       UiIconData('M12 3Q19 11 19 15Q19 21 12 21Q5 21 5 15Q5 11 12 3Z');
   static const text = UiIconData('M5 7L5 4L19 4L19 7M12 4L12 20M9 20L15 20');
 
+  static const anchoredText = UiIconData(
+      'M3 8L3 3L8 3M16 3L21 3L21 8M21 16L21 21L16 21M8 21L3 21L3 16M8 9L8 7.5L16 7.5L16 9M12 7.5L12 16.5M10 16.5L14 16.5');
+  static const flag = UiIconData('M6 21L6 4L18 4L15 8L18 12L6 12');
+  static const smile =
+      UiIconData('O12 12 8.5O9 10 0.6O15 10 0.6M8 14Q12 18.5 16 14');
+
   // Chart types.
   static const bars = UiIconData(
       'M8 4L8 18M5 8L8 8M8 15L11 15M16 6L16 20M13 17L16 17M16 9L19 9');
@@ -82,7 +88,8 @@ abstract final class UiIcons {
   static const all = [
     undo, redo, pointer, magnet, pencil, lock, unlock, eye, eyeOff, trash, //
     gear, plus, close, check, left, right, down, search, star, starred, more,
-    tree, sun, indicators, list, drag, front, back, scale, fill, text, bars,
+    tree, sun, indicators, list, drag, front, back, scale, fill, text,
+    anchoredText, flag, smile, bars,
     candles, line, markers, steps, area, baseline, columns, highLow,
   ];
 }
