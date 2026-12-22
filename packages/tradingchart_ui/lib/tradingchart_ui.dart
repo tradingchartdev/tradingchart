@@ -4,7 +4,9 @@ library;
 export 'package:tradingchart_widget/tradingchart_widget.dart';
 
 export 'src/basics.dart';
+export 'src/color_picker.dart';
 export 'src/icons.dart';
+export 'src/panel.dart';
 export 'src/prefs.dart';
 export 'src/ui_select.dart';
 export 'src/ui_theme.dart';

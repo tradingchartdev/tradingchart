@@ -1,0 +1,273 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import 'basics.dart';
+import 'icons.dart';
+import 'ui_theme.dart';
+
+/// Opens [builder] over the screen. Wide screens: under [anchor] (next to it
+/// with [beside]), or centred without one. Phones: a sheet at the bottom,
+/// above the keyboard, or the whole screen with [fullOnPhone]. The barrier,
+/// Esc and the back button close it with null.
+Future<T?> showUiPanel<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  Rect? anchor,
+  bool beside = false,
+  double width = 280,
+  bool fullOnPhone = false,
+}) {
+  final themed = UiTheme.carrier(context);
+  final closeLabel = tr(context, 'Close');
+  final dim = isPhone(context) || anchor == null;
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: closeLabel,
+    barrierColor: dim ? const Color(0x66000000) : const Color(0x00000000),
+    transitionDuration: const Duration(milliseconds: 120),
+    transitionBuilder: (_, animation, __, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (_, __, ___) => themed(Builder(builder: (context) {
+      final c = UiColors.of(context);
+      final phone = isPhone(context);
+      final full = phone && fullOnPhone;
+      final media = MediaQuery.of(context);
+      final insets = EdgeInsets.fromLTRB(
+          media.padding.left,
+          media.padding.top,
+          media.padding.right,
+          math.max(media.padding.bottom, media.viewInsets.bottom));
+      final body = Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+            color: c.panel,
+            border: full ? null : Border.all(color: c.border),
+            borderRadius: full
+                ? null
+                : phone
+                    ? const BorderRadius.vertical(top: Radius.circular(12))
+                    : BorderRadius.circular(8)),
+        child: Builder(builder: builder),
+      );
+      if (phone) {
+        final room = media.size.height - insets.vertical;
+        return Padding(
+          padding:
+              EdgeInsets.only(top: insets.top, bottom: media.viewInsets.bottom),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: full ? double.infinity : 0,
+                  maxHeight: full ? double.infinity : room * 0.9),
+              child: body,
+            ),
+          ),
+        );
+      }
+      final box = SizedBox(width: width, child: body);
+      if (anchor == null) {
+        return Padding(
+            padding: insets + const EdgeInsets.all(16),
+            child: Center(child: box));
+      }
+      return CustomSingleChildLayout(
+          delegate: AnchoredLayout(anchor, beside: beside, insets: insets),
+          child: box);
+    })),
+  );
+}
+
+/// The inside of a panel: a title with a close button, a scrolling [child]
+/// and a row of [actions].
+class UiPanelBody extends StatelessWidget {
+  const UiPanelBody({
+    super.key,
+    required this.title,
+    required this.child,
+    this.header,
+    this.actions = const [],
+    this.scrolls = true,
+  });
+
+  /// English, or a name that is not translated.
+  final String title;
+
+  /// Stays under the title while [child] scrolls.
+  final Widget? header;
+  final Widget child;
+  final List<Widget> actions;
+
+  /// False when [child] scrolls by itself.
+  final bool scrolls;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom =
+        isPhone(context) && MediaQuery.viewInsetsOf(context).bottom == 0
+            ? MediaQuery.paddingOf(context).bottom
+            : 0.0;
+    const side = EdgeInsets.symmetric(horizontal: 12);
+    return Padding(
+      padding: EdgeInsets.only(top: 6, bottom: 8 + bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 12, right: 6),
+          child: Row(children: [
+            Expanded(
+              child: Text(tr(context, title),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+            UiButton(
+                label: 'Close',
+                icon: UiIcons.close,
+                onTap: () => Navigator.pop(context)),
+          ]),
+        ),
+        if (header case final h?) Padding(padding: side, child: h),
+        Flexible(
+          child: scrolls
+              ? SingleChildScrollView(
+                  padding: side + const EdgeInsets.symmetric(vertical: 8),
+                  child: child)
+              : child,
+        ),
+        if (actions.isNotEmpty)
+          Padding(
+            padding: side + const EdgeInsets.only(top: 6),
+            child: Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(spacing: 8, children: actions)),
+          ),
+      ]),
+    );
+  }
+}
+
+/// One row of a menu.
+final class UiMenuItem {
+  const UiMenuItem(this.label,
+      {this.icon, this.leading, this.checked, required this.onTap});
+
+  final String label;
+  final UiIconData? icon;
+
+  /// Shown in place of [icon].
+  final Widget? leading;
+
+  /// Shows a tick when true.
+  final bool? checked;
+
+  /// Null: disabled.
+  final VoidCallback? onTap;
+}
+
+/// Opens a menu under [context]'s widget, or at [anchor].
+Future<void> showUiMenu(BuildContext context,
+        {required List<UiMenuItem> items,
+        Rect? anchor,
+        bool beside = false,
+        double width = 220}) =>
+    showUiPanel<void>(context,
+        anchor: anchor ?? globalRect(context),
+        beside: beside,
+        width: width,
+        builder: (_) => UiMenu(items: items));
+
+class UiMenu extends StatelessWidget {
+  const UiMenu({super.key, required this.items});
+
+  final List<UiMenuItem> items;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        padding: EdgeInsets.only(
+            top: 4,
+            bottom: 4 +
+                (isPhone(context) ? MediaQuery.paddingOf(context).bottom : 0)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final i in items)
+            UiRow(
+              label: i.label,
+              leading: i.leading ??
+                  (i.icon == null
+                      ? null
+                      : UiIcon(i.icon!, color: UiColors.of(context).text)),
+              checked: i.checked,
+              onTap: i.onTap == null
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      i.onTap!();
+                    },
+            ),
+        ]),
+      );
+}
+
+/// A full-width row to press: menu rows, list rows.
+class UiRow extends StatelessWidget {
+  const UiRow({
+    super.key,
+    required this.label,
+    this.translated = false,
+    this.leading,
+    this.trailing = const [],
+    this.checked,
+    required this.onTap,
+  });
+
+  final String label;
+
+  /// [label] is a name of the user's or the app's: do not translate it.
+  final bool translated;
+  final Widget? leading;
+  final List<Widget> trailing;
+  final bool? checked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    final text = translated ? label : tr(context, label);
+    return Row(children: [
+      Expanded(
+        child: Semantics(
+          button: true,
+          enabled: onTap != null,
+          checked: checked,
+          label: text,
+          onTap: onTap,
+          excludeSemantics: true,
+          child: Opacity(
+            opacity: onTap == null ? 0.4 : 1,
+            child: UiPressable(
+              onTap: onTap,
+              builder: (_, active) => Container(
+                color: active ? c.hover : null,
+                constraints:
+                    BoxConstraints(minHeight: isPhone(context) ? 46 : 34),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Row(children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                  Expanded(
+                      child: Text(text,
+                          maxLines: 2, overflow: TextOverflow.ellipsis)),
+                  if (checked ?? false) UiIcon(UiIcons.check, color: c.accent),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ...trailing,
+    ]);
+  }
+}

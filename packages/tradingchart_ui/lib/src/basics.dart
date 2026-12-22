@@ -540,8 +540,7 @@ class _UiTextFieldState extends State<UiTextField>
   Widget _menu(BuildContext _, EditableTextState state) {
     final at = state.contextMenuAnchors.primaryAnchor;
     final c = UiColors.of(context);
-    return UiTheme.carry(
-      context,
+    return UiTheme.carrier(context)(
       CustomSingleChildLayout(
         delegate: AnchoredLayout(at & Size.zero),
         child: Container(

@@ -17,10 +17,11 @@ class UiTheme extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_UiScope>() ??
       (throw FlutterError('No UiTheme above this widget'));
 
-  /// [child] with the theme of [context], for overlays and routes.
-  static Widget carry(BuildContext context, Widget child) {
+  /// Wraps a widget in the theme of [context], for overlays and routes.
+  static Widget Function(Widget child) carrier(BuildContext context) {
     final s = _scope(context);
-    return UiTheme(chart: s.chart, translate: s.translate, child: child);
+    return (child) =>
+        UiTheme(chart: s.chart, translate: s.translate, child: child);
   }
 
   @override
