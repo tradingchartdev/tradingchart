@@ -310,6 +310,24 @@ void main() {
       expect(t.errors, isEmpty);
     });
 
+    for (final sync in const [
+      SyncSwitches(time: true),
+      SyncSwitches(range: true)
+    ]) {
+      testDesktop('another interval leaves the others, ${sync.toJson()}',
+          (tester) async {
+        t.save('c1,1', ['AAA', 'BBB'], timeframes: ['60', '60'], sync: sync);
+        await t.open(tester, null);
+        await start(tester, now ~/ hour * hour - 20 * hour);
+        final to = chart(tester, 1).visibleTimes!.to;
+        await tester.tap(button('1D'));
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(chart(tester).interval, const Duration(days: 1));
+        expect(chart(tester, 1).visibleTimes!.to, to);
+      });
+    }
+
     testDesktop('the app goes to the background', (tester) async {
       await t.open(tester, null, symbol: 'AAA');
       await play(tester);

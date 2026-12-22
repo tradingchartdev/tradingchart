@@ -102,8 +102,10 @@ final class Replay extends ChangeNotifier {
   bool _isBefore(ChartCell c) =>
       _time != null && _isReady(c) && c.controller.bars.isEmpty;
 
-  /// It loads older bars, to get to the moment.
-  bool isReaching(ChartCell c) => _charts[c]?.reaching ?? false;
+  /// It loads older bars, to get to the moment. A page that nobody waits for
+  /// any more may still be on its way.
+  bool isReaching(ChartCell c) =>
+      (_charts[c]?.reaching ?? false) && _isBefore(c);
 
   /// It has no bars at the moment.
   bool isOut(ChartCell c) => !isReaching(c) && _isBefore(c);
@@ -147,10 +149,12 @@ final class Replay extends ChangeNotifier {
     _time = null;
     _picking = true;
     for (final c in cells()) {
+      final empty = c.controller.bars.isEmpty;
       c.controller
         ..cancelDrawing()
         ..select(null)
         ..setReplayTime(null, keepView: true);
+      if (empty) c.controller.scrollToLast(); // it had no view to keep
     }
     notifyListeners();
   }

@@ -478,6 +478,15 @@ class _TradingTerminalState extends State<TradingTerminal> {
     if (same) return;
     c.look = b;
     if (_state == null) return;
+    // The app set the other look by itself, not the user and not another
+    // chart: its background tells which one is on.
+    final dark = isDarkLook(b.theme);
+    if (!_choosing &&
+        a.theme != b.theme &&
+        dark == !(_state!.dark ?? dark) &&
+        !_cells.any((o) => o != c && o.look.theme == b.theme)) {
+      _set(_state!.copyWith(otherLook: a.theme, dark: dark));
+    }
     for (final other in _cells) {
       other.controller.theme = b.theme;
     }
@@ -488,6 +497,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   /// The app's own colours, before a saved look is applied.
   late final ChartTheme _own;
+
+  /// The user changes the look here.
+  bool _choosing = false;
 
   bool get _isDark => _state!.dark ?? isDarkLook(_active.controller.theme);
 
@@ -502,7 +514,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final dark = !_isDark, c = _active.controller;
     final next = _state!.otherLook ?? _defaultLook(dark);
     _set(_state!.copyWith(otherLook: c.theme, dark: dark));
+    _choosing = true;
     c.theme = next; // the others follow
+    _choosing = false;
   }
 
   /// For labels and dates everywhere.
@@ -513,11 +527,13 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final dark = _isDark;
     // From now on the background does not tell any more.
     if (_state!.dark == null) _set(_state!.copyWith(dark: dark));
+    _choosing = true;
     showChartSettings(_inside.currentContext!,
-        controller: _active.controller,
-        defaults: _defaultLook(dark),
-        timeZone: _state!.timeZone,
-        onTimeZone: (zone) => _set(_state!.copyWith(timeZone: zone)));
+            controller: _active.controller,
+            defaults: _defaultLook(dark),
+            timeZone: _state!.timeZone,
+            onTimeZone: (zone) => _set(_state!.copyWith(timeZone: zone)))
+        .whenComplete(() => _choosing = false);
   }
 
   // Drawings.

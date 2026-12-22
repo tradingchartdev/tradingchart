@@ -125,7 +125,8 @@ controller.setReplayTime(controller.previousReplayTime); // one bar back
 controller.setReplayTime(null);                          // live again
 ```
 
-Stepping past the last bar gives null, which goes live: check `nextReplayTime` first. Keep giving the
+Stepping past the last bar, or back from the first one, gives null, which goes live: check
+`nextReplayTime` and `previousReplayTime` first. Keep giving the
 chart live and older bars during a replay; they show when their time comes. For bars of unequal length,
 such as months, set `controller.barEnd`.
 

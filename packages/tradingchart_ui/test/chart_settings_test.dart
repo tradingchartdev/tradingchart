@@ -357,6 +357,51 @@ void main() {
       expect(look(tester), ChartTheme.dark);
     });
 
+    testDesktop('an app that sets light and dark itself', (tester) async {
+      final controller = TradingChartController();
+      addTearDown(controller.dispose);
+      await t.open(tester, 'c1,1', symbol: 'AAA', controller: controller);
+      await menu(tester, 'Settings');
+      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('OK'));
+      controller.theme = ChartTheme.light;
+      await tester.pumpAndSettle();
+      expect(look(tester, 1), ChartTheme.light);
+      await menu(tester, 'Dark');
+      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 5));
+      await menu(tester, 'Light');
+      expect(look(tester), ChartTheme.light);
+      controller.theme = ChartTheme.dark;
+      await save(tester);
+      await t.restart(tester);
+      await menu(tester, 'Light');
+      expect(look(tester), ChartTheme.light);
+      await menu(tester, 'Dark');
+      expect(look(tester), ChartTheme.dark);
+    });
+
+    testDesktop('a light background in the dark look, back and forth',
+        (tester) async {
+      await t.open(tester, 'c1,1', symbol: 'AAA');
+      await menu(tester, 'Settings');
+      await tap(tester, button('Canvas'));
+      await tap(tester, button('Background'));
+      await tester.enterText(find.byType(EditableText).last, 'FFFFFF');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tap(tester, button('Close'));
+      await tap(tester, button('OK'));
+      final white = look(tester);
+      await menu(tester, 'Light');
+      expect(look(tester), ChartTheme.light);
+      await menu(tester, 'Dark');
+      expect(look(tester, 1), white);
+      await t.layout(tester, 'c1,1,1');
+      expect(look(tester, 2), white);
+      await menu(tester, 'Light');
+      expect(look(tester, 2), ChartTheme.light);
+    });
+
     testDesktop('an app with colours of its own', (tester) async {
       final own = ChartTheme.light.copyWith(upColor: 0xFF0000FF);
       final controller = TradingChartController(theme: own);

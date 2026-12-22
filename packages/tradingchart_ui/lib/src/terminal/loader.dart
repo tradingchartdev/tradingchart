@@ -107,10 +107,11 @@ class ChartLoader extends ChangeNotifier {
     _rest = [];
     _held = [];
     _fills = 0;
+    // The old bars first: a replay would cut them by the new length.
     controller
+      ..setBars(const [])
       ..barEnd = ((start) => barEnd(start, t))
-      ..interval = t.duration
-      ..setBars(const []);
+      ..interval = t.duration;
     _set(LoadStatus.loading);
     _live = RetryStream(() => source.ticks(s),
         onData: _tick, onReopened: refresh, onError: onError);

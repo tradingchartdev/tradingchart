@@ -376,6 +376,48 @@ void main() {
       r.end();
     });
 
+    testWidgets('no more, though an older page is still on its way',
+        (tester) async {
+      r = Rig();
+      await r.add(tester, 'AAA', h1);
+      await r.add(tester, 'AAA', m1);
+      r.source.barsError = StateError('down');
+      r.replay.pick();
+      r.replay.picked(r.cells[0], last(r.c().bars) - 24 * hour);
+      await settle(tester);
+      expect(r.replay.isReaching(r.cells[1]), isTrue);
+      // A bar that both have.
+      r.active = 1;
+      r.replay.pick();
+      expect(r.replay.isReaching(r.cells[1]), isFalse);
+      r.replay.picked(r.cells[1], last(r.c(1).bars) - 100 * minute);
+      expect(r.replay.isReaching(r.cells[1]), isFalse);
+      final n = r.c(1).bars.length;
+      r.replay.stepForward();
+      expect(r.c(1).bars.length, n + 1);
+      r.replay.stop();
+      expect(r.replay.isReaching(r.cells[1]), isFalse);
+      r.end();
+      await tester.pump(const Duration(minutes: 5));
+    });
+
+    testWidgets('picking after no bars shows the last ones', (tester) async {
+      r = Rig(
+          source: TestSource(
+              timeframesText: ['60'],
+              data: (id, t) => id == 'BBB'
+                  ? run(48, start: now0 ~/ hour * hour - 47 * hour, step: hour)
+                  : history(id, t),
+              page: 300));
+      await r.add(tester, 'AAA', h1);
+      await r.add(tester, 'BBB', h1);
+      await r.replay.goTo(now0 - 50 * hour);
+      expect(r.c(1).bars.isEmpty, isTrue);
+      r.replay.pick();
+      expect(r.c(1).viewport.value.rightIndex, greaterThanOrEqualTo(47));
+      r.end();
+    });
+
     testWidgets('100 pages at most', (tester) async {
       r = Rig();
       r.source.page = 10;
