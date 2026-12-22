@@ -61,3 +61,16 @@ Pt shiftThrough(Pt a, Pt b, Pt p) {
   if (dx.abs() < 1e-6) return (x: p.x - a.x, y: 0);
   return (x: 0, y: p.y - (a.y + (b.y - a.y) * (p.x - a.x) / dx));
 }
+
+/// The two sides of an arrowhead at [tip], coming from [from]: 12 px at 30
+/// degrees. Nothing when they are the same point.
+List<Shape> arrowHead(Pt from, Pt tip) {
+  final length = distance(from, tip);
+  if (!(length > 1e-6)) return const [];
+  final back = math.atan2(from.y - tip.y, from.x - tip.x);
+  Pt side(double turn) =>
+      offset(tip, 12 * math.cos(back + turn), 12 * math.sin(back + turn));
+  return [
+    Polyline([side(math.pi / 6), tip, side(-math.pi / 6)])
+  ];
+}

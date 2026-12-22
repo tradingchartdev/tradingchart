@@ -6,9 +6,11 @@ import 'tools/channels.dart';
 import 'tools/fibonacci.dart';
 import 'tools/gann.dart';
 import 'tools/lines.dart';
+import 'tools/measure.dart';
 import 'tools/patterns.dart';
 import 'tools/pitchforks.dart';
 import 'tools/shapes.dart';
+import 'tools/text.dart';
 
 /// How a tool's anchors are placed: one per click or tap, or many along one
 /// press and drag.
@@ -119,6 +121,9 @@ final class DrawingToolRegistry {
         ...gannTools,
         ...patternTools,
         ...shapeTools,
+        ...textTools,
+        ...measureTools,
+        iconTool,
       ]);
 
   final _tools = <String, DrawingTool>{};
