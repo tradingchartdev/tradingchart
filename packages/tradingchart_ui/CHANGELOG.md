@@ -1,3 +1,12 @@
+## 0.5.0
+
+- `TradingTerminal` shows up to 5 charts side by side, in 29 layouts, with lines to drag between them. Each chart has its own symbol, interval, type, indicators and undo. A button makes the active one fill the screen.
+- Phones and tablets take up to 3 charts. For more, a message sends the user to a browser on a computer. Phones show one chart at a time, with a button for each.
+- The charts can share symbol, interval, crosshair, time and date range.
+- `initialLayout: ChartLayout.parse('c1,1')` starts with two charts.
+- `TradingChartScaffold`: `bodyBuilder` takes your own widgets in place of the chart. New `ChartArea`: one chart with its menus and text boxes.
+- BREAKING: `TerminalState` has `charts` (a list of `ChartSetup`) in place of `symbol`, `timeframe` and `template`. What 0.4 saved is still read.
+
 ## 0.4.0
 
 - New `TradingTerminal`: a complete screen for a `SymbolSource` of yours. It loads bars, follows live prices, builds bigger timeframes from smaller ones, comes back after broken connections, and keeps what the user sets up in a `TerminalStorage`.

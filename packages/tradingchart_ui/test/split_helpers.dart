@@ -16,6 +16,11 @@ TestSource live([List<String> ids = five]) => TestSource(
         price: 100.0 * (five.indexOf(id) + 2),
         step: t.duration.inMilliseconds));
 
+/// On a computer: phones and tablets take 3 charts at most.
+void testDesktop(String name, WidgetTesterCallback body) =>
+    testWidgets(name, body,
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
 /// Fails the next [fails] reads.
 class FlakyStorage extends MemoryStorage {
   int fails = 0;

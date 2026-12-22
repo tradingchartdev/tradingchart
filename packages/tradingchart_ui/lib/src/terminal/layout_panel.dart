@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../basics.dart';
@@ -5,6 +6,13 @@ import '../panel.dart';
 import '../ui_theme.dart';
 import 'layout.dart';
 import 'state.dart';
+
+/// How many charts can be read on this device: phones and tablets take fewer,
+/// in their browsers too.
+int get maxChartsHere => switch (defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => 3,
+      _ => ChartLayout.maxCharts,
+    };
 
 /// Shows the current layout and opens the [LayoutPanel].
 class LayoutButton extends StatelessWidget {
@@ -49,11 +57,28 @@ class _LayoutPanelState extends State<LayoutPanel> {
     widget.button.onSync(s);
   }
 
+  void _tooMany(BuildContext context) => showUiPanel<void>(context,
+      builder: (context) => UiPanelBody(
+            title: 'Up to 3 charts here',
+            actions: [
+              UiButton(
+                  label: 'OK',
+                  showLabel: true,
+                  primary: true,
+                  onTap: () => Navigator.pop(context)),
+            ],
+            child: Text(uiTr(
+                context,
+                'More charts are too small to read on phones and tablets. '
+                'For 4 or 5 charts, open this in a browser on a computer.')),
+          ));
+
   Widget _option(BuildContext context, ChartLayout l) {
     final c = UiColors.of(context);
     final on = l.text == widget.button.layout.text;
     final side = uiIsPhone(context) ? 44.0 : 34.0;
     void pick() {
+      if (l.count > maxChartsHere) return _tooMany(context);
       Navigator.pop(context);
       widget.button.onLayout(l);
     }

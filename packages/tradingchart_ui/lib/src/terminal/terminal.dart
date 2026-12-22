@@ -21,6 +21,7 @@ import 'split_view.dart';
 import 'state.dart';
 import 'storage.dart';
 import 'symbol_search.dart';
+import 'sync.dart';
 import 'timeframes.dart';
 import 'watchlist.dart';
 
@@ -70,7 +71,8 @@ class TradingTerminal extends StatefulWidget {
   /// counts once.
   final List<Watchlist>? initialWatchlists;
 
-  /// Default: one chart. More of them start as copies of the first.
+  /// Default: one chart. More of them start as copies of the first. Phones and
+  /// tablets show 3 at most.
   final ChartLayout? initialLayout;
 
   // As in TradingChartScaffold.
@@ -171,13 +173,16 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _infos.clear();
     _finding = false;
     for (final c in _cells) {
+      _sync.detach(c);
       c.loader.dispose();
       c
         ..run += 1
         ..loader = _newLoader(c.controller)
         ..drawn = null
         ..started = false;
+      _sync.attach(c);
     }
+    if (_state != null) _sync.lead(_active);
     _afterBuild(() {
       for (final c in _cells) {
         c.controller
@@ -227,14 +232,17 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final cell = ChartCell(i, controller, _newLoader(controller));
     controller.addListener(_listeners[cell] = () => _lookChanged(cell));
     _cells.add(cell);
+    _sync.attach(cell);
     return ok;
   }
 
   final _listeners = <ChartCell, VoidCallback>{};
+  final _sync = ChartSync();
 
   /// Nothing answers into [c] any more.
   void _stop(ChartCell c) {
     c.run++;
+    _sync.detach(c);
     c.loader.dispose();
     c.controller.removeListener(_listeners.remove(c)!);
   }
@@ -275,6 +283,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     }
     if (!ok) _saver.backUp('terminal');
     _set(state);
+    _sync.lead(_active);
     _startShown();
   }
 
@@ -291,6 +300,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       ..stayInDrawingMode = from.stayInDrawingMode;
     if (tool != null) to.startDrawing(tool);
     _set(_state!.copyWith(active: i));
+    _sync.lead(_active);
     _startShown();
     if (focus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => to.focus());
@@ -300,6 +310,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void _setSync(SyncSwitches next) {
     final old = _state!.sync;
     _set(_state!.copyWith(sync: next));
+    _sync.switchTo(next, _active);
     if (next.symbol && !old.symbol) {
       if (_infos[_state!.symbol] case final s?) _pick(s);
     }
@@ -325,7 +336,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final saved = await _load('terminal', TerminalState.fromJson);
     if (!mounted) return;
     final lists = widget.initialWatchlists ?? const [];
-    final state = saved ??
+    var state = saved ??
         TerminalState(
             watchlists: lists.isEmpty
                 ? const [Watchlist('Watchlist')]
@@ -336,6 +347,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
                   symbol: widget.initialSymbol,
                   timeframe: widget.initialTimeframe)
             ]);
+    if (state.layout.count > maxChartsHere) {
+      // Such as from a computer. The other charts stay in the state.
+      state = state.withLayout(ChartLayout.menu[maxChartsHere]!.first);
+    }
     var ok = true;
     for (var i = 0; i < state.layout.count; i++) {
       ok = _addCell(state) && ok;
@@ -348,6 +363,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       if (!mounted) return;
     }
     setState(() => _state = state);
+    _sync.switchTo(state.sync, _active);
     _startShown();
   }
 
@@ -629,6 +645,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   Widget _body(BuildContext context) {
     final state = _state!, many = _cells.length > 1;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sync.laidOut();
+    });
     return Column(key: _inside, children: [
       if (_phone && many)
         _ChartTabs(names: [
@@ -691,7 +710,13 @@ class _TradingTerminalState extends State<TradingTerminal> {
           bottom: 0,
           child: Listener(
               behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => _activate(c.index)),
+              onPointerDown: (_) {
+                _sync.lead(c);
+                _activate(c.index);
+              },
+              // The wheel and the trackpad move a chart without a press.
+              onPointerSignal: (_) => _sync.lead(c),
+              onPointerPanZoomStart: (_) => _sync.lead(c)),
         ),
         if (header)
           Positioned(

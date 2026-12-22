@@ -7,6 +7,7 @@ import 'package:tradingchart_ui/src/terminal/split_view.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'helpers.dart';
+import 'split_helpers.dart';
 
 class Box extends StatefulWidget {
   const Box(this.index, {super.key});
@@ -145,7 +146,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('all layouts; picking closes', (tester) async {
+    testDesktop('all layouts; picking closes', (tester) async {
       await open(tester);
       for (final l in [for (final m in ChartLayout.menu.values) ...m]) {
         expect(picture(l.text), findsOneWidget);
@@ -156,7 +157,7 @@ void main() {
       expect(find.byType(LayoutPanel), findsNothing);
     });
 
-    testWidgets('the current one is marked, also with other sizes',
+    testDesktop('the current one is marked, also with other sizes',
         (tester) async {
       final handle = tester.ensureSemantics();
       final l = ChartLayout.parse('c1,2');
@@ -176,7 +177,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the switches', (tester) async {
+    testDesktop('the switches', (tester) async {
       await open(tester);
       Finder toggle(String label) =>
           find.byWidgetPredicate((w) => w is UiToggle && w.label == label);
@@ -208,7 +209,7 @@ void main() {
           (true, true, false, false, true));
     });
 
-    testWidgets('keys', (tester) async {
+    testDesktop('keys', (tester) async {
       await open(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab); // close button
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -218,7 +219,7 @@ void main() {
       expect(layout.count, 2);
     });
 
-    testWidgets('small screens and big letters', (tester) async {
+    testDesktop('small screens and big letters', (tester) async {
       for (final (size, scale) in const [
         (phone, 1.0),
         (phone, 2.0),
@@ -237,7 +238,7 @@ void main() {
       }
     });
 
-    testWidgets('goldens', (tester) async {
+    testDesktop('goldens', (tester) async {
       for (final (name, size) in [('wide', wide), ('phone', phone)]) {
         layout = ChartLayout.parse('r1,2');
         await open(tester, size: size);
@@ -248,7 +249,7 @@ void main() {
     });
   });
 
-  testWidgets('scaffold with a body of its own', (tester) async {
+  testDesktop('scaffold with a body of its own', (tester) async {
     final a = TradingChartController()..setBars(sampleBars(100));
     final b = TradingChartController()..setBars(sampleBars(100));
     var active = a;

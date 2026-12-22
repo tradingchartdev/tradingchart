@@ -17,7 +17,7 @@ void main() {
   const line = Drawing(
       id: 'x', tool: 'horizontalLine', anchors: [(time: 0, price: 100)]);
 
-  testWidgets('initialLayout: copies of the first chart', (tester) async {
+  testDesktop('initialLayout: copies of the first chart', (tester) async {
     await t.open(tester, 'r1,2', symbol: 'BBB');
     expect(t.titles(tester), ['BBB', 'BBB', 'BBB']);
     expect(find.byType(TradingChart), findsNWidgets(3));
@@ -26,7 +26,7 @@ void main() {
     expect(t.errors, isEmpty);
   });
 
-  testWidgets('each chart shows its own bars, whatever answers first',
+  testDesktop('each chart shows its own bars, whatever answers first',
       (tester) async {
     t
       ..source = TestSource(ids: five)
@@ -43,7 +43,7 @@ void main() {
     expect(t.titles(tester), five);
   });
 
-  testWidgets('fewer charts, or the end, while things are loading',
+  testDesktop('fewer charts, or the end, while things are loading',
       (tester) async {
     t
       ..source = TestSource(ids: five)
@@ -70,7 +70,7 @@ void main() {
     expect(t.errors, isEmpty);
   });
 
-  testWidgets('one symbol fails, the others work', (tester) async {
+  testDesktop('one symbol fails, the others work', (tester) async {
     t
       ..source = TestSource(ids: five)
       ..save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
@@ -93,13 +93,13 @@ void main() {
     expect(t.titles(tester), ['AAA', 'BBB', 'CCC', 'DDD']);
   });
 
-  testWidgets('a symbol the source no longer has', (tester) async {
+  testDesktop('a symbol the source no longer has', (tester) async {
     t.save('c1,1', ['GONE', 'BBB']);
     await t.open(tester, null);
     expect(t.titles(tester), ['AAA', 'BBB'], reason: 'the first of the list');
   });
 
-  testWidgets('the buttons are about the active chart', (tester) async {
+  testDesktop('the buttons are about the active chart', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     expect(t.scaffold(tester).title, 'AAA');
@@ -127,7 +127,7 @@ void main() {
     expect(t.chart(tester, 1).theme, ChartTheme.dark);
   });
 
-  testWidgets('a press on another chart also does its work', (tester) async {
+  testDesktop('a press on another chart also does its work', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     t.chart(tester, 0).magnet = MagnetMode.strong;
@@ -140,7 +140,7 @@ void main() {
     expect(t.chart(tester, 1).magnet, MagnetMode.strong);
   });
 
-  testWidgets('a right click opens the menu of that chart', (tester) async {
+  testDesktop('a right click opens the menu of that chart', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     await tester.tapAt(t.middle(tester, 1),
@@ -150,7 +150,7 @@ void main() {
     expect(t.scaffold(tester).title, 'BBB');
   });
 
-  testWidgets('a chosen tool goes along', (tester) async {
+  testDesktop('a chosen tool goes along', (tester) async {
     t.save('r1,2', ['AAA', 'BBB', 'BBB']);
     await t.open(tester, null);
     t.chart(tester, 0).startDrawing('trendLine');
@@ -170,7 +170,7 @@ void main() {
     expect(find.byType(UiPanelBody), findsOneWidget);
   });
 
-  testWidgets('tools of the app work in all charts', (tester) async {
+  testDesktop('tools of the app work in all charts', (tester) async {
     final c = TradingChartController();
     c.drawingTools = DrawingToolRegistry([const _Mine()]);
     t.save('c1,1', ['AAA', 'BBB']);
@@ -179,7 +179,7 @@ void main() {
     t.chart(tester, 1).startDrawing('mine');
   });
 
-  testWidgets('undo belongs to a chart', (tester) async {
+  testDesktop('undo belongs to a chart', (tester) async {
     t.save('c1,1', ['AAA', 'AAA']);
     await t.open(tester, null);
     final a = t.chart(tester, 0), b = t.chart(tester, 1);
@@ -204,7 +204,7 @@ void main() {
     expect(t.drawn(tester, 0), ['x']);
   });
 
-  testWidgets('drawings of 2 charts with one id come back', (tester) async {
+  testDesktop('drawings of 2 charts with one id come back', (tester) async {
     t.save('c1,1', ['AAA', 'AAA']);
     await t.open(tester, null);
     for (final (i, price) in [(0, 30.0), (1, 70.0)]) {
@@ -241,7 +241,7 @@ void main() {
         containsAll(['drawings/AAA', 'paneDrawings/1/AAA']));
   });
 
-  testWidgets('failed reads with several charts lose nothing', (tester) async {
+  testDesktop('failed reads with several charts lose nothing', (tester) async {
     t.save('c1,1,1', ['AAA', 'BBB', 'AAA']);
     final flaky = FlakyStorage()..values.addAll(t.storage.values);
     String set(String id) => jsonEncode(DrawingSet([
@@ -268,7 +268,7 @@ void main() {
     }
   });
 
-  testWidgets('everything is back after a restart', (tester) async {
+  testDesktop('everything is back after a restart', (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null);
     await tester.drag(
@@ -300,7 +300,7 @@ void main() {
     expect(t.errors, isEmpty);
   });
 
-  testWidgets('fewer charts and more again', (tester) async {
+  testDesktop('fewer charts and more again', (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null);
     t.chart(tester, 3).addIndicator(Rsi(14));
@@ -316,7 +316,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a look that cannot be used costs one chart', (tester) async {
+  testDesktop('a look that cannot be used costs one chart', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     t.chart(tester, 0).addIndicator(Rsi(14));
@@ -335,7 +335,7 @@ void main() {
   });
 
   group('sync of symbol and interval', () {
-    testWidgets('picking goes to all', (tester) async {
+    testDesktop('picking goes to all', (tester) async {
       t.save('c1,1', ['AAA', 'BBB']);
       await t.open(tester, null);
       await t.press(tester, 1);
@@ -356,7 +356,7 @@ void main() {
       expect(t.state().recent.take(3), ['CCC', 'BBB', 'AAA']);
     });
 
-    testWidgets('charts that come back, and hidden ones', (tester) async {
+    testDesktop('charts that come back, and hidden ones', (tester) async {
       t.save('c1,1,1', ['AAA', 'BBB', 'CCC']);
       await t.open(tester, null, size: phone);
       expect(t.source.live, hasLength(1));
@@ -376,7 +376,7 @@ void main() {
     });
   });
 
-  testWidgets('phone: one chart, and a button for each', (tester) async {
+  testDesktop('phone: one chart, and a button for each', (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null, size: phone);
     expect(find.byType(TradingChart), findsOneWidget);
@@ -398,7 +398,47 @@ void main() {
     expect(t.source.calls, hasLength(asked));
   });
 
-  testWidgets('wide, phone and wide again', (tester) async {
+  testWidgets('phones and tablets: 3 charts at most', (tester) async {
+    for (final size in [wide, phone]) {
+      t = SplitTester()..save('c1,1', five);
+      await t.open(tester, null, size: size);
+      await t.layout(tester, 'c1,1,1');
+      expect(t.scaffold(tester).title, 'AAA');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(t.state().layout.text, 'c1,1,1');
+      for (final text in ['r2,2', 'r2,3']) {
+        await t.layout(tester, text);
+        expect(find.textContaining('browser on a computer'), findsOneWidget);
+        await tester.tap(button('OK'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('browser on a computer'), findsNothing);
+        await tester.tap(button('Close').last);
+        await tester.pumpAndSettle();
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(t.state().layout.text, 'c1,1,1');
+    }
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
+
+  testWidgets('5 charts saved on a computer, opened on a tablet',
+      (tester) async {
+    t.save('r2,3', five, active: 1);
+    await t.open(tester, null);
+    expect(t.titles(tester), ['AAA', 'BBB', 'CCC']);
+    expect(t.scaffold(tester).title, 'BBB');
+    expect(t.source.live, hasLength(3));
+    t.chart(tester, 0).addIndicator(Rsi(14));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect([for (final c in t.state().charts) c.symbol], five,
+        reason: 'the others are kept');
+    t.storage = MemoryStorage();
+    await t.open(tester, 'r2,3', symbol: 'BBB');
+    expect(find.byType(TradingChart), findsNWidgets(3));
+  });
+
+  testDesktop('wide, phone and wide again', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     final a = t.chart(tester, 0), b = t.chart(tester, 1);
@@ -415,7 +455,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('keys go to the active chart', (tester) async {
+  testDesktop('keys go to the active chart', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     for (final i in [0, 1]) {
@@ -438,7 +478,7 @@ void main() {
     expect(t.titles(tester), ['AAA', 'CCC']);
   });
 
-  testWidgets('small windows and big letters', (tester) async {
+  testDesktop('small windows and big letters', (tester) async {
     for (final (text, size, scale) in const [
       ('r1,1,1,1,1', Size(400, 300), 2.0),
       ('r1,1,1,1,1', Size(700, 200), 2.0),
@@ -457,7 +497,7 @@ void main() {
     }
   });
 
-  testWidgets('another source', (tester) async {
+  testDesktop('another source', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     t.chart(tester, 1).addIndicator(Rsi(14));
@@ -470,7 +510,7 @@ void main() {
     expect(t.errors, isEmpty);
   });
 
-  testWidgets('back from the background: all charts fill up', (tester) async {
+  testDesktop('back from the background: all charts fill up', (tester) async {
     t.save('c1,1', ['AAA', 'BBB']);
     await t.open(tester, null);
     final asked = t.source.calls.length;
@@ -486,7 +526,7 @@ void main() {
     expect(t.source.calls, hasLength(asked + 2));
   });
 
-  testWidgets('goldens', (tester) async {
+  testDesktop('goldens', (tester) async {
     for (final (name, size) in [('wide', wide), ('phone', phone)]) {
       t = SplitTester()..save('r1,2', ['AAA', 'BBB', 'CCC'], active: 1);
       await t.open(tester, null, size: size);
