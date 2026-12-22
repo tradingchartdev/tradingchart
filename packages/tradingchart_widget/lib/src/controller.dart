@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import 'compare.dart';
 import 'drawing_controls.dart';
 
 /// One chart's data, indicators, theme and view.
@@ -280,8 +281,136 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final error = s.check();
     if (error != null) throw ArgumentError(error);
     _panes = _panes.withScale(paneId, s);
+    _keepChoice();
     notifyListeners();
   }
+
+  Comparison _comparison = const Comparison();
+  final _compared = <String, BarSeries>{};
+
+  /// The symbols compared with this one. Every change makes another object,
+  /// new bars do not.
+  Comparison get comparison => _comparison;
+
+  /// Compares with [s]: a line over the main pane, without bars yet. The
+  /// first one makes a linear or logarithmic scale percent, until the last
+  /// one is removed or another scale is chosen. Throws [ArgumentError] for an
+  /// id that is there and for more than [Comparison.maxSeries].
+  void addCompared(ComparedSeries s) {
+    final list = [..._comparison.series, s];
+    _checkCompared(list);
+    var before = _comparison.scaleBefore;
+    final scale = _panes.main.scale;
+    if (list.length == 1 &&
+        (scale.mode == ScaleMode.linear || scale.mode == ScaleMode.log)) {
+      before = scale.mode;
+      _setMainMode(ScaleMode.percent);
+    }
+    _compared[s.id] = BarSeries();
+    _setCompared(list, before);
+  }
+
+  /// Puts [s] in place of the one with its id. The bars stay. Throws
+  /// [ArgumentError] for an unknown id.
+  void changeCompared(ComparedSeries s) {
+    comparedBars(s.id);
+    final list = [
+      for (final old in _comparison.series) old.id == s.id ? s : old
+    ];
+    _checkCompared(list);
+    _setCompared(list, _comparison.scaleBefore);
+  }
+
+  void removeCompared(String id) {
+    if (_compared.remove(id) == null) return;
+    final list = [
+      for (final s in _comparison.series)
+        if (s.id != id) s
+    ];
+    var before = _comparison.scaleBefore;
+    if (list.isEmpty && before != null) {
+      _setMainMode(before);
+      before = null;
+    }
+    _setCompared(list, before);
+  }
+
+  /// Restores a saved comparison, after its template. The scale stays as it
+  /// is, and so do the bars of ids that are in both.
+  void setComparison(Comparison c) {
+    _checkCompared(c.series);
+    final ids = {for (final s in c.series) s.id};
+    _compared.removeWhere((id, _) => !ids.contains(id));
+    for (final id in ids) {
+      _compared.putIfAbsent(id, BarSeries.new);
+    }
+    _setCompared(
+        c.series,
+        c.series.isEmpty || _panes.main.scale.mode != ScaleMode.percent
+            ? null
+            : c.scaleBefore);
+  }
+
+  void _setCompared(List<ComparedSeries> list, ScaleMode? before) {
+    _comparison =
+        Comparison(series: List.unmodifiable(list), scaleBefore: before);
+    notifyListeners();
+  }
+
+  static void _checkCompared(List<ComparedSeries> list) {
+    if (list.length > Comparison.maxSeries) {
+      throw ArgumentError('at most ${Comparison.maxSeries} can be compared');
+    }
+    final ids = <String>{};
+    for (final s in list) {
+      if (s.id.isEmpty) throw ArgumentError('compared series without id');
+      if (!ids.add(s.id)) throw ArgumentError('"${s.id}" is already compared');
+      if (!(s.width >= 1 && s.width <= 4)) {
+        throw ArgumentError.value(s.width, 'width', 'must be 1 to 4');
+      }
+    }
+  }
+
+  /// [mode] for the main pane, fitted automatically.
+  void _setMainMode(ScaleMode mode) => _panes = _panes.withScale(
+      PaneLayout.mainId,
+      PriceScaleSettings(mode: mode, inverted: _panes.main.scale.inverted));
+
+  /// Another scale than the percent of comparing was chosen: it stays.
+  void _keepChoice() {
+    if (_comparison.scaleBefore != null &&
+        _panes.main.scale.mode != ScaleMode.percent) {
+      _comparison = Comparison(series: _comparison.series);
+    }
+  }
+
+  /// The bars of compared series [id]. Throws [ArgumentError] for an unknown
+  /// one, as all methods below.
+  BarData comparedBars(String id) => _barsOf(id);
+
+  BarSeries _barsOf(String id) =>
+      _compared[id] ?? (throw ArgumentError('"$id" is not compared'));
+
+  /// Replaces the bars of compared series [id].
+  void setComparedBars(String id, List<Bar> bars) {
+    _barsOf(id).setAll(bars);
+    notifyListeners();
+  }
+
+  /// Live update of compared series [id], as [updateLast].
+  void updateCompared(String id, Bar bar) {
+    final own = _barsOf(id), n = own.length;
+    n > 0 && bar.time == own.time(n - 1)
+        ? own.updateLast(bar)
+        : own.append(bar);
+    notifyListeners();
+  }
+
+  /// The closes of compared series [id] at this chart's bars, for the
+  /// painters; see [closesAt].
+  @internal
+  double Function(int i) comparedCloses(String id, int first) =>
+      closesAt(_bars, _barsOf(id), _step.toDouble(), first);
 
   /// Index of the last bar that starts at or before [time]; -1: none.
   int barBefore(num time) {
@@ -388,6 +517,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       ..addAll(t.indicators.map(_Active.new));
     _active.forEach(_recompute);
     _replacePanes(t.panes);
+    _keepChoice();
     _theme = t.theme;
     _chartType = t.chartType;
     _syncHeikinAshi();

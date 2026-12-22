@@ -1,10 +1,8 @@
-# tradingchart v0.5 - split layouts (1 to 5 charts)
-- [x] 1 Times on the controller, widget 0.3.1
-- [x] 2 Layout model
-- [x] 3 State with several charts
-- [x] 4 Drawings of several charts
-- [x] 5 Chart area, split view, layout menu
-- [x] 6 Several charts in the terminal
-- [x] 7 Sync of crosshair, time and date range, ui 0.5.0
-- [x] 8 Example, benchmark, docs, review, release
-Next: 0.6 compare.
+# tradingchart v0.6 - compare
+- [x] 1 Compared series on the controller
+- [ ] 2 Lines and price tags
+- [ ] 3 Legend rows, widget 0.3.2
+- [ ] 4 Saving
+- [ ] 5 Loading
+- [ ] 6 Terminal, ui 0.6.0
+- [ ] 7 Benchmark, docs, review, release
