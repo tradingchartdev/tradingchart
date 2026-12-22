@@ -277,10 +277,7 @@ class TradingChartState extends State<TradingChart>
   void _resize(double y) {
     final f = _frame, d = _resizing!;
     final panes = _c.panes.panes;
-    if (d + 1 >= panes.length) {
-      _resizing = null;
-      return;
-    }
+    if (d + 1 >= panes.length) return;
     final ha = f.panes[d].height, hb = f.panes[d + 1].height;
     final total = ha + hb;
     if (total <= 0) return;
@@ -299,10 +296,7 @@ class TradingChartState extends State<TradingChart>
   void _stretch(double y) {
     final panes = _c.panes.panes;
     final j = panes.indexWhere((p) => p.id == _stretchPane);
-    if (j < 0) {
-      _stretchPane = null;
-      return;
-    }
+    if (j < 0) return;
     if ((y - _downPos.dy).abs() > kTouchSlop) _moved = true;
     if (!_moved) return;
     final r = _stretchFrom!.stretched(math.exp((y - _downPos.dy) / 200));

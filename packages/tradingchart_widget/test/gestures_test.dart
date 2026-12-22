@@ -312,13 +312,17 @@ void main() {
     final c = await pump(tester);
     c.moveIndicator('volume', newPane: true);
     await tester.pump();
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
     final a = await tester.startGesture(const Offset(770, 330));
     c.removeIndicator('volume');
     await tester.pump();
     await a.moveBy(const Offset(0, 40));
+    await a.moveBy(const Offset(-60, 40));
     await a.up();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(c.panes.main.scale.auto, isTrue);
+    expect(c.viewport.value.rightIndex, 100); // the orphaned drag never pans
   });
 
   test('axisAt finds the pane whose price axis holds a point', () {
@@ -328,5 +332,22 @@ void main() {
     expect(f.axisAt(const Offset(770, 330)), 1);
     expect(f.axisAt(const Offset(300, 10)), isNull);
     expect(f.axisAt(const Offset(770, 390)), isNull); // time axis
+  });
+
+  testWidgets('panes closing during a divider drag do not pan the chart',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
+    await tester.pump();
+    const y = 370 / 1.35 + 3;
+    final a = await tester.startGesture(const Offset(300, y));
+    c.removeIndicator('volume');
+    await tester.pump();
+    await a.moveBy(const Offset(0, -20));
+    await a.moveBy(const Offset(-60, 0));
+    await a.up();
+    await tester.pumpAndSettle();
+    expect(c.viewport.value.rightIndex, 100);
   });
 }

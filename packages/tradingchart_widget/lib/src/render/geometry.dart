@@ -324,6 +324,17 @@ void buildBand(FloatBuffer out, double Function(int i) a,
     final x0 = scene.xOf(i), x1 = scene.xOf(i + 1);
     final ya0 = s.priceToY(a0), ya1 = s.priceToY(a1);
     final yb0 = s.priceToY(b0), yb1 = s.priceToY(b1);
+    final d0 = ya0 - yb0, d1 = ya1 - yb1;
+    if (d0 * d1 < 0) {
+      // The lines cross: one triangle each side, meeting at the crossing,
+      // so neither side's fill spills over into the other.
+      final t = d0 / (d0 - d1);
+      final xc = x0 + (x1 - x0) * t, yc = ya0 + (ya1 - ya0) * t;
+      out
+        ..triangle(x0, ya0, xc, yc, x0, yb0)
+        ..triangle(xc, yc, x1, ya1, x1, yb1);
+      continue;
+    }
     out
       ..triangle(x0, ya0, x1, ya1, x1, yb1)
       ..triangle(x0, ya0, x1, yb1, x0, yb0);

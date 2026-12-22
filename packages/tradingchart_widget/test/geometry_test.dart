@@ -216,4 +216,22 @@ void main() {
     buildBand(out, c.bars.close, (_) => 1, scene, s);
     expect(out.length, 24); // 2 segments x 2 triangles
   });
+
+  test('band splits a segment where the lines cross', () {
+    final c = three(); // closes 2, 1, 1.5
+    final scene = ChartScene.compute(c, size);
+    final s = scene.main.price, out = FloatBuffer();
+    buildBand(out, c.bars.close, (_) => 1.75, scene, s);
+    // Segment 0 crosses 1.75 a quarter of the way: 2 triangles there,
+    // and segment 1 (1 -> 1.5) stays below: 2 triangles.
+    expect(out.length, 24);
+    final xc = scene.xOf(0) + (scene.xOf(1) - scene.xOf(0)) * 0.25;
+    final v = out.view;
+    // First triangle (above the base) never reaches past the crossing.
+    for (var k = 0; k < 6; k += 2) {
+      expect(v[k], lessThanOrEqualTo(xc + 1e-3));
+    }
+    // Second triangle starts at the crossing.
+    expect(v[6], closeTo(xc, 1e-3));
+  });
 }
