@@ -9,6 +9,7 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 const barCount = int.fromEnvironment('BARS', defaultValue: 50000);
 const exitWhenDone = bool.fromEnvironment('EXIT');
+const drawingCount = int.fromEnvironment('DRAWINGS');
 
 void main() => runApp(const MaterialApp(home: BenchPage()));
 
@@ -52,6 +53,27 @@ class _BenchPageState extends State<BenchPage>
     _controller
       ..setBars(randomWalk(barCount))
       ..addIndicator(Ema(20));
+    if (drawingCount > 0) {
+      final b = _controller.bars;
+      Anchor at(int i) {
+        final k = i.clamp(0, b.length - 1);
+        return (time: b.time(k), price: b.close(k));
+      }
+
+      _controller
+        ..moveIndicator('volume', newPane: true)
+        ..addIndicator(Sma(50), newPane: true)
+        ..setDrawings(
+          DrawingSet([
+            for (var k = 0; k < drawingCount; k++)
+              Drawing(
+                id: 'b$k',
+                tool: 'trendLine',
+                anchors: [at(b.length - 1 - k * 7), at(b.length - 31 - k * 7)],
+              ),
+          ]),
+        );
+    }
     SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
     _ticks = Timer.periodic(const Duration(milliseconds: 100), (_) {
       final last = _controller.bars[_controller.bars.length - 1];
@@ -103,6 +125,8 @@ class _BenchPageState extends State<BenchPage>
     ];
     final report = {
       'bars': barCount,
+      'panes': _controller.panes.panes.length,
+      'drawings': drawingCount,
       'frames': _timings.length,
       for (final p in [50, 90, 99]) ...{
         'build_p$p': pct(build, p),

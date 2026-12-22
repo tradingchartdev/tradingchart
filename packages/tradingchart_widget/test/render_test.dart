@@ -220,4 +220,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('drawings', (tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const Gizmo());
+    c.moveIndicator('volume', newPane: true);
+    Anchor at(int i, [double dp = 0]) =>
+        (time: c.bars.time(i), price: c.bars.close(i) + dp);
+    c.setDrawings(DrawingSet([
+      Drawing(
+          id: 'trend',
+          tool: 'trendLine',
+          anchors: [at(65), at(85)],
+          style: const DrawingStyle(extendEnd: true)),
+      Drawing(
+          id: 'h',
+          tool: 'horizontalLine',
+          anchors: [at(100)],
+          style:
+              const DrawingStyle(lineColor: 0xFFF2A93B, dash: LineDash.dashed)),
+      Drawing(id: 'rect', tool: 'rectangle', anchors: [at(70, 1), at(80, -1)]),
+      Drawing(
+          id: 'poly',
+          tool: 'polyline',
+          anchors: [at(88), at(95, 1), at(105)],
+          style:
+              const DrawingStyle(lineColor: 0xFF1DB98A, dash: LineDash.dotted)),
+      Drawing(id: 'gizmo', tool: 'gizmo', anchors: [at(112)]),
+      Drawing(
+          id: 'vol',
+          tool: 'horizontalLine',
+          paneId: c.panes.panes[1].id,
+          anchors: [(time: c.bars.time(90), price: 500)]),
+      Drawing(
+          id: 'orphan',
+          tool: 'trendLine',
+          paneId: 'gone',
+          anchors: [at(100, -2), at(115, -2)]),
+      Drawing(
+          id: 'hidden',
+          tool: 'trendLine',
+          hidden: true,
+          anchors: [at(60, 3), at(119, 3)]),
+    ]));
+    await tester.pump();
+    await expectLater(
+        find.byType(TradingChart), matchesGoldenFile('goldens/drawings.png'));
+  });
+
+  testWidgets('drawing being placed and selection handles', (tester) async {
+    final c = await pump(tester);
+    Anchor at(int i, [double dp = 0]) =>
+        (time: c.bars.time(i), price: c.bars.close(i) + dp);
+    c.addDrawing(Drawing(
+        id: 'rect', tool: 'rectangle', anchors: [at(70, 1), at(80, -1)]));
+    c.startDrawing('trendLine');
+    c.placeAnchor(at(90), 'main');
+    c.movePendingAnchor(at(110, 2));
+    c.select('rect');
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/drawing_overlay.png'));
+  });
 }

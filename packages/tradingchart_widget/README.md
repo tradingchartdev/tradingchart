@@ -77,6 +77,37 @@ each optionally inverted. Drag a price axis to stretch it; double tap it to auto
 A countdown to the bar close shows under the last price. Chart type and scales are saved in
 the template; colours for the line types are in `ChartTheme`.
 
+## Drawings
+
+Pick a tool and the user places it: a click or tap per anchor (on touch,
+drag to move the next anchor with the finger off to the side); open-ended
+tools such as `polyline` finish on a double tap or Enter.
+
+```dart
+controller.startDrawing('trendLine');
+
+TradingChart(
+  controller: controller,
+  onDrawingsChanged: (set) => save(symbol, jsonEncode(set.toJson())),
+);
+
+// Loading another symbol: its own drawings, a fresh undo history.
+controller.setDrawings(
+    DrawingSet.fromJson(jsonDecode(saved), controller.drawingTools));
+```
+
+- Tap a drawing to select it, drag it or one of its handles, Delete removes
+  it, Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes, Esc cancels.
+- `magnet` (weak or strong) snaps to the bars' open, high, low and close;
+  Shift keeps lines at 45 degree steps.
+- `lockAll`, `hideAll`, `stayInDrawingMode`, `removeAllDrawings`,
+  `bringToFront`, `sendToBack`.
+- Add your own tool: extend `DrawingTool` (anchors in, basic shapes out) and
+  `controller.drawingTools.register(MyTool())`. Drawings whose tool an app
+  does not know are kept and saved back unchanged.
+- Tools in this release: `trendLine`, `horizontalLine`, `rectangle`,
+  `polyline`.
+
 ## Templates
 
 ```dart

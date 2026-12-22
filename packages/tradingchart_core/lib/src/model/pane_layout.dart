@@ -144,12 +144,17 @@ final class PaneLayout {
   }
 
   /// Puts [indicatorId] on top of pane [pane], or in a new pane at the bottom
-  /// when [pane] is null. Throws [ArgumentError] for an unknown pane.
-  PaneLayout withIndicator(String indicatorId, {String? pane}) {
+  /// when [pane] is null, whose id is not one of [usedIds]. Throws
+  /// [ArgumentError] for an unknown pane.
+  PaneLayout withIndicator(String indicatorId,
+      {String? pane, Set<String> usedIds = const {}}) {
     if (pane == null) {
       return PaneLayout([
         ...panes,
-        Pane(id: _freeId(), weight: newPaneWeight, indicatorIds: [indicatorId]),
+        Pane(
+            id: _freeId(usedIds),
+            weight: newPaneWeight,
+            indicatorIds: [indicatorId]),
       ]);
     }
     _indexOf(pane);
@@ -170,14 +175,16 @@ final class PaneLayout {
       ]);
 
   /// Moves [indicatorId] to [toPane], or to a new pane at the bottom when
-  /// [toPane] is null. Keeps its hidden state. Throws [ArgumentError] for an
-  /// unknown indicator or pane.
-  PaneLayout moved(String indicatorId, {String? toPane}) {
+  /// [toPane] is null, whose id is not one of [usedIds]. Keeps its hidden
+  /// state. Throws [ArgumentError] for an unknown indicator or pane.
+  PaneLayout moved(String indicatorId,
+      {String? toPane, Set<String> usedIds = const {}}) {
     final from = paneOf(indicatorId) ??
         (throw ArgumentError('unknown indicator "$indicatorId"'));
     if (toPane == from.id) return this;
     if (toPane != null) _indexOf(toPane);
-    final next = without(indicatorId).withIndicator(indicatorId, pane: toPane);
+    final next = without(indicatorId)
+        .withIndicator(indicatorId, pane: toPane, usedIds: usedIds);
     return from.hidden.contains(indicatorId)
         ? next.withHidden(indicatorId, true)
         : next;
@@ -234,9 +241,9 @@ final class PaneLayout {
   PaneLayout _map(String paneId, Pane Function(Pane) f) =>
       PaneLayout([for (final p in panes) p.id == paneId ? f(p) : p]);
 
-  String _freeId() {
+  String _freeId(Set<String> usedIds) {
     var n = 1;
-    while (panes.any((p) => p.id == 'pane_$n')) {
+    while (usedIds.contains('pane_$n') || panes.any((p) => p.id == 'pane_$n')) {
       n++;
     }
     return 'pane_$n';

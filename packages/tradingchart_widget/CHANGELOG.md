@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Drawings: place, select, move, reshape, delete, undo and redo, saved per symbol as `DrawingSet` JSON. Tools: trend line, horizontal line, rectangle, polyline. Magnet, Shift angle lock, lock all, hide all, keyboard shortcuts. `onDrawingsChanged`, `onSelectionChanged`.
 - Indicator panes: add, stack, move, hide, remove, resize by dragging, reorder; pane legends.
 - Histogram, level and fill drawing. Volume is the `Volume` indicator (on by default).
 - BREAKING: `volumeRange` removed; `addIndicator` takes `pane` / `newPane`.

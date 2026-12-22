@@ -1,0 +1,317 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+/// How placing and dragging snap to the drawn bars' open, high, low and
+/// close (main pane only).
+enum MagnetMode { off, weak, strong }
+
+/// The controller's drawings: the set, selection, the tool being placed,
+/// undo and redo.
+///
+/// [drawings], [selection] and [placing] are separate notifiers, so dragging
+/// a drawing repaints without rebuilding widgets. The controller itself
+/// notifies on committed changes (for [canUndo]) and on the toggles.
+mixin DrawingControls on ChangeNotifier {
+  /// Tools by type. [DrawingToolRegistry.register] adds your own.
+  DrawingToolRegistry drawingTools = DrawingToolRegistry.standard();
+
+  MagnetMode magnet = MagnetMode.off;
+
+  /// Keep the tool active after a drawing is placed.
+  bool stayInDrawingMode = false;
+
+  final _drawings = ValueNotifier(const DrawingSet());
+  final _history = DrawingHistory();
+  final _edits = ValueNotifier(0);
+  final _selection = ValueNotifier<String?>(null);
+  final _placing = ValueNotifier<Drawing?>(null);
+  String? _activeTool;
+  int _placed = 0;
+  DrawingSet? _dragBase;
+  bool _lockAll = false;
+  bool _hideAll = false;
+
+  ValueListenable<DrawingSet> get drawings => _drawings;
+
+  /// Fires after every committed change: add, update, remove, restack,
+  /// remove all, undo, redo, end of a drag. Not on [setDrawings].
+  Listenable get drawingEdits => _edits;
+
+  ValueListenable<String?> get selection => _selection;
+  String? get selectedDrawing => _selection.value;
+
+  /// The drawing being placed: the anchors placed so far, then the pending
+  /// one (following the pointer) if any. Null when none.
+  ValueListenable<Drawing?> get placing => _placing;
+
+  /// How many anchors of [placing] are placed.
+  int get placedAnchors => _placed;
+
+  String? get activeTool => _activeTool;
+
+  bool get canUndo => _history.canUndo;
+  bool get canRedo => _history.canRedo;
+
+  /// No drawing moves or is deleted by gestures or keys.
+  bool get lockAll => _lockAll;
+  set lockAll(bool value) {
+    if (value == _lockAll) return;
+    _lockAll = value;
+    notifyListeners();
+  }
+
+  /// No drawing is drawn or hit.
+  bool get hideAll => _hideAll;
+  set hideAll(bool value) {
+    if (value == _hideAll) return;
+    _hideAll = value;
+    notifyListeners();
+  }
+
+  /// Loads another symbol's drawings: clears undo history and selection and
+  /// cancels placing and dragging. Does not fire [drawingEdits]. Throws
+  /// [ArgumentError] (changing nothing) for a duplicate id or a drawing that
+  /// could not be saved.
+  void setDrawings(DrawingSet s) {
+    final ids = <Object?>{for (final r in s.unknown) r['id']};
+    for (final d in s.drawings) {
+      _check(d);
+      if (!ids.add(d.id)) throw ArgumentError('duplicate drawing "${d.id}"');
+    }
+    cancelDrawing();
+    _dragBase = null;
+    _history.clear();
+    _selection.value = null;
+    _drawings.value = s;
+    notifyListeners();
+  }
+
+  /// Throws [ArgumentError] if [d]'s id is in use or [d] could not be saved
+  /// (an anchor that is not finite, a bad style, props that are not JSON).
+  void addDrawing(Drawing d) {
+    _check(d);
+    if (_drawings.value.hasId(d.id)) {
+      throw ArgumentError('drawing "${d.id}" already exists');
+    }
+    _commit(_drawings.value.withDrawing(d));
+  }
+
+  /// Throws [ArgumentError] for an unknown id or if [d] could not be saved.
+  void updateDrawing(Drawing d) {
+    _find(d.id);
+    _check(d);
+    _commit(_drawings.value.withDrawing(d));
+  }
+
+  void removeDrawing(String id) {
+    if (_drawings.value.byId(id) == null) return;
+    _commit(_drawings.value.without(id));
+    if (_selection.value == id) _selection.value = null;
+  }
+
+  /// Removes every drawing (unknown records stay). Undoable.
+  void removeAllDrawings() {
+    final s = _drawings.value;
+    if (s.drawings.isEmpty) return;
+    _commit(DrawingSet(const [], s.unknown));
+    _selection.value = null;
+  }
+
+  void bringToFront(String id) => _restack(id, front: true);
+  void sendToBack(String id) => _restack(id, front: false);
+
+  void undo() {
+    endDrag();
+    final s = _history.undo(_drawings.value);
+    if (s != null) _restore(s);
+  }
+
+  void redo() {
+    endDrag();
+    final s = _history.redo(_drawings.value);
+    if (s != null) _restore(s);
+  }
+
+  /// Throws [ArgumentError] for an unknown id.
+  void select(String? id) {
+    if (id != null) _find(id);
+    _selection.value = id;
+  }
+
+  /// Makes [type] the active tool: taps now place its anchors. Throws
+  /// [ArgumentError] for an unknown tool.
+  void startDrawing(String type) {
+    if (drawingTools[type] == null) {
+      throw ArgumentError('unknown drawing tool "$type"');
+    }
+    _activeTool = type;
+    _placing.value = null;
+    _placed = 0;
+    _selection.value = null;
+    notifyListeners();
+  }
+
+  void cancelDrawing() {
+    if (_activeTool == null && _placing.value == null) return;
+    _activeTool = null;
+    _placing.value = null;
+    _placed = 0;
+    notifyListeners();
+  }
+
+  /// Places the next anchor of the active tool. The first anchor picks the
+  /// pane ([paneId]). Adds the drawing once the tool has all its anchors.
+  /// Ignores an anchor equal to the last one, or not finite.
+  void placeAnchor(Anchor a, String paneId) {
+    final type = _activeTool;
+    final tool = type == null ? null : drawingTools[type];
+    if (type == null || tool == null || !_finite(a)) return;
+    final p = _placing.value;
+    if (p != null && _placed > 0 && p.anchors[_placed - 1] == a) return;
+    final anchors = [...?p?.anchors.take(_placed), a];
+    _placed = anchors.length;
+    _placing.value = p == null
+        ? Drawing(
+            id: _freeId(),
+            tool: type,
+            paneId: paneId,
+            anchors: anchors,
+            style: tool.defaultStyle,
+            props: tool.defaultProps,
+            z: _topZ())
+        : p.copyWith(anchors: anchors);
+    if (tool.anchorCount > 0 && _placed >= tool.anchorCount) _complete();
+  }
+
+  /// Moves the anchor that is not placed yet (pointer hover, touch drag).
+  /// Ignored before the first anchor.
+  void movePendingAnchor(Anchor a) {
+    final p = _placing.value;
+    if (p == null || !_finite(a)) return;
+    _placing.value = p.copyWith(anchors: [...p.anchors.take(_placed), a]);
+  }
+
+  /// Ends an open-ended drawing (double tap, Enter). With fewer anchors than
+  /// the tool needs, drops it instead.
+  void finishDrawing() {
+    final p = _placing.value;
+    if (p == null) return;
+    final tool = drawingTools[p.tool];
+    if (tool == null || _placed < tool.minAnchors) {
+      _placing.value = null;
+      _placed = 0;
+      notifyListeners();
+      return;
+    }
+    _complete();
+  }
+
+  /// For gestures: [dragDrawing] then changes drawings live, without undo
+  /// history, until [endDrag] records one step. Any other change to the
+  /// drawings ends the drag first.
+  void beginDrag() => _dragBase ??= _drawings.value;
+
+  /// Replaces the drawing with [d]'s id; ignored when it is gone, an anchor
+  /// is not finite or the drag has ended.
+  void dragDrawing(Drawing d) {
+    if (_dragBase == null ||
+        _drawings.value.byId(d.id) == null ||
+        !d.anchors.every(_finite)) {
+      return;
+    }
+    _drawings.value = _drawings.value.withDrawing(d);
+  }
+
+  void endDrag() {
+    final base = _dragBase;
+    _dragBase = null;
+    if (base == null || identical(base, _drawings.value)) return;
+    _history.push(base);
+    _edits.value++;
+    notifyListeners();
+  }
+
+  void _complete() {
+    final p = _placing.value!;
+    // The id is chosen now: a redo while placing may have taken p.id.
+    final d = Drawing(
+        id: _freeId(),
+        tool: p.tool,
+        paneId: p.paneId,
+        anchors: p.anchors.take(_placed).toList(),
+        style: p.style,
+        props: p.props,
+        z: p.z);
+    _placing.value = null;
+    _placed = 0;
+    if (!stayInDrawingMode) _activeTool = null;
+    addDrawing(d);
+    _selection.value = d.id;
+  }
+
+  void _commit(DrawingSet next) {
+    endDrag();
+    _history.push(_drawings.value);
+    _drawings.value = next;
+    _edits.value++;
+    notifyListeners();
+  }
+
+  void _restore(DrawingSet s) {
+    _drawings.value = s;
+    _edits.value++;
+    final id = _selection.value;
+    if (id != null && s.byId(id) == null) _selection.value = null;
+    notifyListeners();
+  }
+
+  void _restack(String id, {required bool front}) {
+    final d = _find(id);
+    final zs = [for (final x in _drawings.value.drawings) x.z];
+    _commit(_drawings.value.withDrawing(d.copyWith(
+        z: front ? zs.reduce(math.max) + 1 : zs.reduce(math.min) - 1)));
+  }
+
+  static bool _finite(Anchor a) => a.time.isFinite && a.price.isFinite;
+
+  /// Throws [ArgumentError] for a drawing that would not survive saving.
+  static void _check(Drawing d) {
+    try {
+      Drawing.fromJson(jsonDecode(jsonEncode(d.toJson())));
+    } on FormatException catch (e) {
+      throw ArgumentError('drawing "${d.id}": ${e.message}');
+    } on JsonUnsupportedObjectError catch (e) {
+      throw ArgumentError('drawing "${d.id}" is not JSON: $e');
+    }
+  }
+
+  Drawing _find(String id) =>
+      _drawings.value.byId(id) ??
+      (throw ArgumentError('unknown drawing "$id"'));
+
+  int _topZ() {
+    final all = _drawings.value.drawings;
+    return all.isEmpty ? 0 : all.map((d) => d.z).reduce(math.max) + 1;
+  }
+
+  String _freeId() {
+    var n = 1;
+    while (_drawings.value.hasId('d$n')) {
+      n++;
+    }
+    return 'd$n';
+  }
+
+  @override
+  void dispose() {
+    _dragBase = null; // a chart may still end its drag
+    _drawings.dispose();
+    _edits.dispose();
+    _selection.dispose();
+    _placing.dispose();
+    super.dispose();
+  }
+}

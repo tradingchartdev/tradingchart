@@ -47,6 +47,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('SMA 50'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tapAt(const Offset(10, 10)); // closes the Indicators menu
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Draw'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('polyline'), findsOneWidget);
+    await tester.tap(find.text('trendLine'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox()); // cancels the feed
   });
 }

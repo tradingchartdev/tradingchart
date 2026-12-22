@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'controller.dart';
+import 'drawing_input.dart';
 import 'legend.dart';
 import 'render/background_painter.dart';
 import 'render/frame.dart';
@@ -30,6 +31,8 @@ class TradingChart extends StatefulWidget {
     this.timeFormatter,
     this.onIndicatorSettings,
     this.clock = DateTime.now,
+    this.onDrawingsChanged,
+    this.onSelectionChanged,
   });
 
   final TradingChartController controller;
@@ -56,6 +59,14 @@ class TradingChart extends StatefulWidget {
 
   /// Now, for the bar countdown under the last price. Override in tests.
   final DateTime Function() clock;
+
+  /// Called after every committed drawing change (add, update, remove,
+  /// restack, remove all, undo, redo, end of a drag), not while dragging and
+  /// not on [TradingChartController.setDrawings]. Save the set here.
+  final void Function(DrawingSet drawings)? onDrawingsChanged;
+
+  /// Called when the selected drawing changes (null: none).
+  final void Function(String? id)? onSelectionChanged;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -87,6 +98,9 @@ class TradingChartState extends State<TradingChart>
   final _legendIndex = ValueNotifier<int?>(null);
   late Listenable _legendInputs;
   int? _resizing;
+  late DrawingInput _input;
+  int? _drawPointer;
+  final _focus = FocusNode(debugLabel: 'TradingChart');
   int? _resizePointer;
 
   /// Pane id whose price axis is being dragged, the pointer doing it and the
@@ -106,11 +120,13 @@ class TradingChartState extends State<TradingChart>
   bool _countdownShown = false;
 
   TradingChartController get _c => widget.controller;
+  ChartScene get _scene => ChartScene.compute(_c, _size);
 
   @override
   void initState() {
     super.initState();
     _makePainters();
+    _input = DrawingInput(_c);
     _listen(_c);
     _startClock();
   }
@@ -139,6 +155,8 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.addListener(_updateLegendIndex);
     }
+    c.drawingEdits.addListener(_drawingsEdited);
+    c.selection.addListener(_selectionChanged);
     _legendInputs = Listenable.merge([c, _legendIndex]);
     _updateLegendIndex();
   }
@@ -147,7 +165,13 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.removeListener(_updateLegendIndex);
     }
+    c.drawingEdits.removeListener(_drawingsEdited);
+    c.selection.removeListener(_selectionChanged);
   }
+
+  void _drawingsEdited() => widget.onDrawingsChanged?.call(_c.drawings.value);
+  void _selectionChanged() =>
+      widget.onSelectionChanged?.call(_c.selectedDrawing);
 
   void _updateLegendIndex() {
     final pos = _c.crosshair.value;
@@ -164,6 +188,8 @@ class TradingChartState extends State<TradingChart>
     final old = oldWidget;
     if (old.controller != widget.controller) {
       _unlisten(old.controller);
+      _abandonDrag(old.controller);
+      _input = DrawingInput(_c);
       _listen(_c);
     }
     if (old.controller != widget.controller ||
@@ -174,6 +200,17 @@ class TradingChartState extends State<TradingChart>
       _disposePainters();
       _makePainters();
     }
+  }
+
+  /// Ends a drawing drag on [c], which this chart no longer shows, and drops
+  /// its pointer. In a microtask: ending notifies, which must not happen
+  /// during a build.
+  void _abandonDrag(TradingChartController c) {
+    if (_drawPointer == null) return;
+    _pointers.remove(_drawPointer);
+    _drawPointer = null;
+    _release();
+    scheduleMicrotask(c.endDrag);
   }
 
   void _makePainters() {
@@ -203,9 +240,11 @@ class TradingChartState extends State<TradingChart>
     _historyPause?.cancel();
     _fling?.dispose();
     _unlisten(_c);
+    _abandonDrag(_c);
     _legendIndex.dispose();
     _clock?.cancel();
     _clockTick.dispose();
+    _focus.dispose();
     _disposePainters();
     super.dispose();
   }
@@ -217,39 +256,45 @@ class TradingChartState extends State<TradingChart>
         constraints.hasBoundedWidth ? constraints.maxWidth : 400,
         constraints.hasBoundedHeight ? constraints.maxHeight : 300,
       );
-      return MouseRegion(
-        cursor: _cursor,
-        onHover: _hover,
-        onExit: (_) => _c.crosshair.value = null,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _down,
-          onPointerMove: _move,
-          onPointerUp: _up,
-          onPointerCancel: _up,
-          onPointerSignal: _signal,
-          onPointerPanZoomStart: (_) => _trackpadScale = 1,
-          onPointerPanZoomUpdate: _panZoom,
-          child: SizedBox.fromSize(
-            size: _size,
-            child: Stack(children: [
-              Positioned.fill(
-                  child: RepaintBoundary(
-                      child: CustomPaint(painter: _background))),
-              Positioned.fill(
-                  child: RepaintBoundary(child: CustomPaint(painter: _series))),
-              Positioned.fill(
-                  child:
-                      RepaintBoundary(child: CustomPaint(painter: _overlay))),
-              Positioned.fill(
-                // Runs before the chart's Listener, so a press on a legend
-                // button never pans, scrubs or double-taps the chart.
-                child: Listener(
-                  onPointerDown: (e) => _legendPointers.add(e.pointer),
-                  child: _legends(),
+      return Focus(
+        focusNode: _focus,
+        onKeyEvent: (_, e) =>
+            _input.key(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+        child: MouseRegion(
+          cursor: _cursor,
+          onHover: _hover,
+          onExit: (_) => _c.crosshair.value = null,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _down,
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            onPointerSignal: _signal,
+            onPointerPanZoomStart: (_) => _trackpadScale = 1,
+            onPointerPanZoomUpdate: _panZoom,
+            child: SizedBox.fromSize(
+              size: _size,
+              child: Stack(children: [
+                Positioned.fill(
+                    child: RepaintBoundary(
+                        child: CustomPaint(painter: _background))),
+                Positioned.fill(
+                    child:
+                        RepaintBoundary(child: CustomPaint(painter: _series))),
+                Positioned.fill(
+                    child:
+                        RepaintBoundary(child: CustomPaint(painter: _overlay))),
+                Positioned.fill(
+                  // Runs before the chart's Listener, so a press on a legend
+                  // button never pans, scrubs or double-taps the chart.
+                  child: Listener(
+                    onPointerDown: (e) => _legendPointers.add(e.pointer),
+                    child: _legends(),
+                  ),
                 ),
-              ),
-            ]),
+              ]),
+            ),
           ),
         ),
       );
@@ -265,6 +310,7 @@ class TradingChartState extends State<TradingChart>
 
   void _hover(PointerHoverEvent e) {
     _c.crosshair.value = e.localPosition;
+    if (_c.placing.value != null) _input.hover(e.localPosition, _scene);
     final f = _frame;
     final cursor = f.dividerAt(e.localPosition.dy) != null
         ? SystemMouseCursors.resizeRow
@@ -311,9 +357,14 @@ class TradingChartState extends State<TradingChart>
 
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
+    if (!_focus.hasFocus) _focus.requestFocus();
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null || _stretchPane != null) return;
+    if (_drawPointer != null) {
+      if (!_input.yieldToPinch()) return;
+      _drawPointer = null;
+    }
     if (_pointers.length == 1) {
       final d = _frame.dividerAt(e.localPosition.dy);
       if (d != null) {
@@ -331,13 +382,17 @@ class TradingChartState extends State<TradingChart>
         _moved = false;
         return;
       }
+      if (_input.down(e, _scene)) {
+        _drawPointer = e.pointer;
+        return;
+      }
     }
     if (_pointers.length == 1) {
       _moved = false;
       _downPos = e.localPosition;
       _velocity = VelocityTracker.withKind(e.kind)
         ..addPosition(e.timeStamp, e.localPosition);
-      if (e.kind == PointerDeviceKind.touch) {
+      if (e.kind == PointerDeviceKind.touch && _c.activeTool == null) {
         _longPress = Timer(kLongPressTimeout, () {
           _scrubbing = true;
           _c.crosshair.value = _pointers.values.first;
@@ -345,9 +400,15 @@ class TradingChartState extends State<TradingChart>
       }
     } else {
       _longPress?.cancel();
-      _velocity = null;
-      _pinchDistance = _spread();
+      _release();
     }
+  }
+
+  /// The fingers now down pinch or pan, and are not a tap when they lift.
+  void _release() {
+    _moved = true;
+    _velocity = null;
+    _pinchDistance = _pointers.length >= 2 ? _spread() : null;
   }
 
   void _move(PointerMoveEvent e) {
@@ -359,6 +420,10 @@ class TradingChartState extends State<TradingChart>
     }
     if (_stretchPane != null) {
       if (e.pointer == _stretchPointer) _stretch(e.localPosition.dy);
+      return;
+    }
+    if (_drawPointer != null) {
+      if (e.pointer == _drawPointer) _input.move(e, _scene);
       return;
     }
     if (_pointers.length >= 2) {
@@ -384,15 +449,27 @@ class TradingChartState extends State<TradingChart>
 
   void _up(PointerEvent e) {
     if (_legendPointers.remove(e.pointer)) return;
-    _pointers.remove(e.pointer);
+    if (_pointers.remove(e.pointer) == null) return;
     if (_resizing != null) {
-      if (e.pointer == _resizePointer) _resizing = null;
+      if (e.pointer == _resizePointer) {
+        _resizing = null;
+        _release();
+      }
       return;
     }
     if (_stretchPane != null) {
       if (e.pointer == _stretchPointer) {
         _stretchPane = null;
         if (!_moved && e is PointerUpEvent) _tap(e);
+        _release();
+      }
+      return;
+    }
+    if (_drawPointer != null) {
+      if (e.pointer == _drawPointer) {
+        _drawPointer = null;
+        if (_input.up(e) && e is PointerUpEvent) _tap(e);
+        _release();
       }
       return;
     }
@@ -418,19 +495,21 @@ class TradingChartState extends State<TradingChart>
 
   void _tap(PointerUpEvent e) {
     final now = e.timeStamp.inMilliseconds;
-    if (now - _lastTapMs < 300 &&
-        (e.localPosition - _lastTapPos).distance < 20) {
-      final a = _frame.axisAt(e.localPosition);
-      if (a != null) {
-        final p = _c.panes.panes[a];
-        _c.setScale(p.id, p.scale.automatic);
-      } else {
-        _c.scrollToLast();
-      }
+    final isDouble =
+        now - _lastTapMs < 300 && (e.localPosition - _lastTapPos).distance < 20;
+    if (isDouble) {
       _lastTapMs = -1000;
     } else {
       _lastTapMs = now;
       _lastTapPos = e.localPosition;
+    }
+    if (_input.tap(e, _scene, isDouble: isDouble) || !isDouble) return;
+    final a = _frame.axisAt(e.localPosition);
+    if (a != null) {
+      final p = _c.panes.panes[a];
+      _c.setScale(p.id, p.scale.automatic);
+    } else {
+      _c.scrollToLast();
     }
   }
 

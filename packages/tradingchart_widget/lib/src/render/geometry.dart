@@ -341,9 +341,9 @@ void buildBand(FloatBuffer out, double Function(int i) a,
   }
 }
 
-/// A dashed line (4 px on, 4 px off) appended to [out].
-void dashLine(FloatBuffer out, double x1, double y1, double x2, double y2) {
-  const on = 4.0, period = 8.0;
+/// A dashed line ([on] px on, then off until [period]) appended to [out].
+void dashLine(FloatBuffer out, double x1, double y1, double x2, double y2,
+    {double on = 4, double period = 8}) {
   final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
   if (length == 0) return;
   final dx = (x2 - x1) / length, dy = (y2 - y1) / length;

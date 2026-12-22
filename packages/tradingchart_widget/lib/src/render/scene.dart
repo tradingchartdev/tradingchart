@@ -146,6 +146,23 @@ final class ChartScene {
 
   PaneScene get main => panes.firstWhere((p) => p.isMain);
 
+  /// Pane [id], or the main pane when [id] is gone (a drawing keeps the id
+  /// of the pane it was drawn on).
+  PaneScene paneFor(String id) {
+    for (final p in panes) {
+      if (p.pane.id == id) return p;
+    }
+    return main;
+  }
+
+  /// Time/price to pixels in [pane].
+  PaneSpace space(TradingChartController c, PaneScene pane) => PaneSpace(
+      bars: c.bars,
+      viewport: viewport,
+      width: frame.plotWidth,
+      scale: pane.price,
+      interval: c.interval?.inMilliseconds.toDouble());
+
   /// Centre x (box coordinates) of bar [i].
   double xOf(int i) => viewport.indexToX(i.toDouble(), frame.plotWidth);
 }
