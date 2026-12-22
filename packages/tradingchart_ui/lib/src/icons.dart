@@ -38,6 +38,10 @@ abstract final class UiIcons {
   static const right = UiIconData('M9.5 5L16 12L9.5 19');
   static const down = UiIconData('M5 9L12 16L19 9');
   static const up = UiIconData('M5 15L12 8L19 15');
+  static const maximize = UiIconData(
+      'M4 9L4 4L9 4M15 4L20 4L20 9M20 15L20 20L15 20M9 20L4 20L4 15');
+  static const restore = UiIconData(
+      'M9 4L9 9L4 9M20 9L15 9L15 4M15 20L15 15L20 15M4 15L9 15L9 20');
   static const search = UiIconData('O10.5 10.5 6M15 15L20 20');
   static const _star =
       'M12 3.5L14.6 9L20.5 9.7L16.1 13.8L17.3 19.8L12 16.8L6.7 19.8L7.9 13.8L3.5 9.7L9.4 9Z';

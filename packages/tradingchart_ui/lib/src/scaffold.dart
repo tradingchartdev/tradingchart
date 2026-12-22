@@ -4,11 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
-import 'context_menu.dart';
-import 'drawing_settings.dart';
+import 'chart_area.dart';
 import 'drawing_toolbar.dart';
 import 'indicator_picker.dart';
-import 'indicator_settings.dart';
 import 'object_tree.dart';
 import 'prefs.dart';
 import 'style_bar.dart';
@@ -34,6 +32,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.leftBuilder,
     this.leftWidth = 260,
     this.overlay,
+    this.bodyBuilder,
     this.families = toolFamilies,
     this.indicators,
     this.registry,
@@ -50,8 +49,9 @@ class TradingChartScaffold extends StatefulWidget {
     this.clock = DateTime.now,
   });
 
-  /// The scaffold takes its [TradingChartController.onDrawingPlaced]: use
-  /// [onDrawingPlaced] here.
+  /// The chart the buttons and tools are about. Its
+  /// [TradingChartController.onDrawingPlaced] is taken: use [onDrawingPlaced]
+  /// here.
   final TradingChartController controller;
 
   /// The symbol. With [leftBuilder] it is the button for the left panel.
@@ -79,6 +79,11 @@ class TradingChartScaffold extends StatefulWidget {
   /// Lies over the chart, such as a message while there are no bars. Where it
   /// is empty the chart gets the touches.
   final Widget? overlay;
+
+  /// In place of the chart, such as several [ChartArea]s. What is meant for
+  /// the chart alone ([overlay], [onNeedHistory], [clock] and so on) goes to
+  /// them. [controller] is then the one the user works with.
+  final WidgetBuilder? bodyBuilder;
 
   /// The drawing toolbar's tools. Add a family for the app's own:
   /// `[...toolFamilies, mine]`.
@@ -134,21 +139,11 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   TradingChartController get _c => widget.controller;
 
   @override
-  void initState() {
-    super.initState();
-    _c.onDrawingPlaced = _placed;
-  }
-
-  @override
   void didUpdateWidget(TradingChartScaffold old) {
     super.didUpdateWidget(old);
-    if (old.controller != _c) {
-      if (old.controller.onDrawingPlaced == _placed) {
-        old.controller.onDrawingPlaced = null;
-      }
-      _c.onDrawingPlaced = _placed;
-      _panels.closeAll();
-    }
+    // With several charts a press can make another one the controller and open
+    // its menu, which must stay.
+    if (old.controller != _c && widget.bodyBuilder == null) _panels.closeAll();
   }
 
   @override
@@ -159,24 +154,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
 
   @override
   void dispose() {
-    if (_c.onDrawingPlaced == _placed) _c.onDrawingPlaced = null;
     _panels.closeAll();
     _prefs.dispose();
     super.dispose();
-  }
-
-  void _placed(Drawing d) {
-    widget.onDrawingPlaced?.call(d);
-    final context = _chart.currentContext;
-    if (context == null ||
-        _c.drawingTools[d.tool]?.defaultProps['text'] == null) {
-      return;
-    }
-    showDrawingSettings(context,
-        controller: _c,
-        id: d.id,
-        tab: DrawingSettingsTab.text,
-        timeZoneOffset: widget.timeZoneOffset);
   }
 
   void _close() {
@@ -243,7 +223,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                         if (widget.leftBuilder != null) _wideLeft(context),
-                        Expanded(child: _chartArea(context)),
+                        Expanded(child: _body(context)),
                         tools,
                       ]),
           ),
@@ -253,28 +233,23 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
     );
   }
 
-  Widget _chartArea(BuildContext context) => Stack(children: [
+  Widget _body(BuildContext context) => Stack(children: [
         Positioned.fill(
-          child: TradingChart(
-            key: _chart,
-            controller: _c,
-            autofocus: true,
-            timeZoneOffset: widget.timeZoneOffset,
-            onNeedHistory: widget.onNeedHistory,
-            priceFormatter: widget.priceFormatter,
-            timeFormatter: widget.timeFormatter,
-            onDrawingsChanged: widget.onDrawingsChanged,
-            clock: widget.clock,
-            onIndicatorSettings: (id) => showIndicatorSettings(context,
-                controller: _c, id: id, registry: widget.registry),
-            onContextMenu: (at, id) => showChartMenu(context,
+          child: widget.bodyBuilder?.call(context) ??
+              ChartArea(
+                key: _chart,
                 controller: _c,
-                at: at,
-                drawingId: id,
-                timeZoneOffset: widget.timeZoneOffset),
-          ),
+                registry: widget.registry,
+                overlay: widget.overlay,
+                timeZoneOffset: widget.timeZoneOffset,
+                onNeedHistory: widget.onNeedHistory,
+                priceFormatter: widget.priceFormatter,
+                timeFormatter: widget.timeFormatter,
+                onDrawingsChanged: widget.onDrawingsChanged,
+                onDrawingPlaced: widget.onDrawingPlaced,
+                clock: widget.clock,
+              ),
         ),
-        if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
         Positioned.fill(
           child: UiFloat(
             // One of them is empty: placing clears the selection.
@@ -317,7 +292,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           final c = UiColors.of(context);
           return ClipRect(
             child: Stack(children: [
-              Positioned.fill(child: _chartArea(context)),
+              Positioned.fill(child: _body(context)),
               if (_over)
                 Positioned.fill(
                   child: Semantics(
