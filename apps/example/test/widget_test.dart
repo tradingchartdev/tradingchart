@@ -51,7 +51,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byTooltip('Draw'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('polyline'), findsOneWidget);
+    for (final type in DrawingToolRegistry.standard().types) {
+      expect(find.text(type), findsOneWidget);
+    }
     await tester.tap(find.text('trendLine'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);

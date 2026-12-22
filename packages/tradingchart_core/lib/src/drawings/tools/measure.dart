@@ -134,7 +134,7 @@ List<Shape> _position(Drawing d, PaneSpace s) {
       y: outside(stop.y)
     ), 'Stop ${changeText(s, e.price, x.price)}', color: _red),
     if (ratio.isFinite)
-      label(
-          (x: middleX, y: entry.y), 'Risk/reward ${ratio.toStringAsFixed(2)}'),
+      label((x: middleX, y: entry.y - 10),
+          'Risk/reward ${ratio.toStringAsFixed(2)}'),
   ];
 }

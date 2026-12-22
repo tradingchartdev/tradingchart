@@ -54,24 +54,11 @@ class _BenchPageState extends State<BenchPage>
       ..setBars(randomWalk(barCount))
       ..addIndicator(Ema(20));
     if (drawingCount > 0) {
-      final b = _controller.bars;
-      Anchor at(int i) {
-        final k = i.clamp(0, b.length - 1);
-        return (time: b.time(k), price: b.close(k));
-      }
-
       _controller
         ..moveIndicator('volume', newPane: true)
         ..addIndicator(Sma(50), newPane: true)
         ..setDrawings(
-          DrawingSet([
-            for (var k = 0; k < drawingCount; k++)
-              Drawing(
-                id: 'b$k',
-                tool: 'trendLine',
-                anchors: [at(b.length - 1 - k * 7), at(b.length - 31 - k * 7)],
-              ),
-          ]),
+          DrawingSet([for (var k = 0; k < drawingCount; k++) _drawing(k)]),
         );
     }
     SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
@@ -89,6 +76,41 @@ class _BenchPageState extends State<BenchPage>
       );
     });
     _ticker = createTicker(_frame)..start();
+  }
+
+  /// Drawing [k]: cycles through all tools, each about 30 bars wide, further
+  /// back in time as k grows. Brushes have 2000 points and regressions read
+  /// all bars.
+  Drawing _drawing(int k) {
+    final b = _controller.bars;
+    final types = _controller.drawingTools.types.toList();
+    final tool = _controller.drawingTools[types[k % types.length]]!;
+    final freehand = tool.placement == Placement.freehand;
+    final count = freehand
+        ? 2000
+        : tool.anchorCount < 0
+        ? 5
+        : tool.minAnchors;
+    final width = tool.type == 'regressionTrend' ? b.length : 30;
+    final from = b.length - 1 - k * 7;
+    Anchor at(int j) {
+      if (tool.paneFixed) return (time: k % 10 / 10, price: 0.1);
+      final i = from - width * (count - 1 - j) / max(1, count - 1);
+      final bar = i.round().clamp(0, b.length - 1);
+      final swing = (freehand ? sin(j / 50) : (j.isOdd ? 1 : -1)) * 0.002;
+      return (
+        time: b.time(b.length - 1) - (b.length - 1 - i) * 60000,
+        price: b.close(bar) + swing,
+      );
+    }
+
+    return Drawing(
+      id: 'b$k',
+      tool: tool.type,
+      style: tool.defaultStyle,
+      props: tool.defaultProps,
+      anchors: [for (var j = 0; j < count; j++) at(j)],
+    );
   }
 
   void _frame(Duration elapsed) {
