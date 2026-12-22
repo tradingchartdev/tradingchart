@@ -104,7 +104,8 @@ controller.setComparison(Comparison.fromJson(jsonDecode(saved))); // after the t
 The first one makes the price scale percent; removing the last one brings the old scale back. Each has a
 row in the legend to hide or remove it. `TradingChart.onComparedSettings` and `onComparedRetry` add buttons
 for your own settings and for a failed load (`series.noted('Could not load', canRetry: true)` with
-`controller.changeCompared`).
+`controller.changeCompared`). On screens narrower than 600 the whole row opens your settings in place of
+those buttons, so offer hide and remove there.
 
 ## Drawings
 

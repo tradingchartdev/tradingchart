@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -92,6 +93,11 @@ String uiTr(BuildContext context, String english) {
       ? translate(english)
       : translate(english.replaceFirst(n, '{n}')).replaceFirst('{n}', n);
 }
+
+/// A phone or tablet, in its browser too: its keyboard is on the screen.
+bool get uiIsTouch =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Whether the screen is narrower than 600 px.
 bool uiIsPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;

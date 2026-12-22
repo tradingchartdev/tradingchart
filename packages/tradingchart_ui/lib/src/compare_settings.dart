@@ -25,17 +25,6 @@ Future<void> showCompareSettings(BuildContext context,
                 .changeCompared(find()!.copyWith(color: color, width: width)));
             return UiPanelBody(
               title: s.name,
-              actions: [
-                UiButton(
-                    label: s.hidden ? 'Show' : 'Hide',
-                    showLabel: true,
-                    onTap: () => set(() => controller
-                        .changeCompared(find()!.copyWith(hidden: !s.hidden)))),
-                UiButton(
-                    label: 'Remove',
-                    showLabel: true,
-                    onTap: () => controller.removeCompared(id)),
-              ],
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 UiField('Colour',
                     child: UiColorButton(
@@ -49,6 +38,21 @@ Future<void> showCompareSettings(BuildContext context,
                     min: 1,
                     max: 4,
                     onChanged: (v) => change(width: v)),
+                // Not the panel's actions: with little room these take the place
+                // of its close button.
+                Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(spacing: 8, children: [
+                      UiButton(
+                          label: s.hidden ? 'Show' : 'Hide',
+                          showLabel: true,
+                          onTap: () => set(() => controller.changeCompared(
+                              find()!.copyWith(hidden: !s.hidden)))),
+                      UiButton(
+                          label: 'Remove',
+                          showLabel: true,
+                          onTap: () => controller.removeCompared(id)),
+                    ])),
               ]),
             );
           })));

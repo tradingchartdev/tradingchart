@@ -60,6 +60,17 @@ void main() {
     await settle(tester);
   }
 
+  /// Types BBB, taps it and presses the keyboard's Done.
+  Future<void> done(WidgetTester tester) async {
+    tester.testTextInput.enterText('BBB');
+    await wait(tester, 300);
+    await toggle(tester, 'BBB');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(shown(tester), 'BBB');
+    expect(tester.testTextInput.isVisible, isFalse);
+  }
+
   testDesktop('add, hide, remove', (tester) async {
     await t.open(tester, null, symbol: 'AAA');
     await openSearch(tester);
@@ -185,13 +196,32 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compare'));
     await tester.pumpAndSettle();
-    tester.testTextInput.enterText('BBB');
-    await wait(tester, 300);
-    await toggle(tester, 'BBB');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
+    await done(tester);
+  });
+
+  testWidgets('tablet: Done only puts the keyboard away', (tester) async {
+    await t.open(tester, null, symbol: 'AAA');
+    await openSearch(tester);
+    await done(tester);
+  });
+
+  testWidgets('a phone on its side: the settings can be closed',
+      (tester) async {
+    t.save('r1', ['AAA'], compare: [comparing('BBB')]);
+    await t.open(tester, null, size: const Size(740, 360));
+    await tester.tap(legend('⚙'));
+    await tester.pumpAndSettle();
+    expect(
+        (button('Hide').evaluate().length, button('Remove').evaluate().length),
+        (1, 1));
+    // The keyboard for the line width.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(button('Close').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(UiColorButton), findsNothing);
     expect(shown(tester), 'BBB');
-    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('phone: a row opens its settings, with all there is to do',

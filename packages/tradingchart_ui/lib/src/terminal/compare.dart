@@ -208,6 +208,7 @@ final class CompareFeed {
     line.reaching = true;
     while (!line.closed && !bars.isEmpty && bars.time(0) > _first) {
       final chart = controller.bars;
+      if (chart.isEmpty) break; // another interval just now
       if (bars.time(0) > chart.time(chart.length - 1)) {
         if (line.ahead == _pagesAhead) break;
         line.ahead++;

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../basics.dart';
@@ -9,10 +8,7 @@ import 'state.dart';
 
 /// How many charts can be read on this device: phones and tablets take fewer,
 /// in their browsers too.
-int get maxChartsHere => switch (defaultTargetPlatform) {
-      TargetPlatform.android || TargetPlatform.iOS => 3,
-      _ => ChartLayout.maxCharts,
-    };
+int get maxChartsHere => uiIsTouch ? 3 : ChartLayout.maxCharts;
 
 /// Shows the current layout and opens the [LayoutPanel].
 class LayoutButton extends StatelessWidget {

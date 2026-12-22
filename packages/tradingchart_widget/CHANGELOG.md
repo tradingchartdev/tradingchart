@@ -3,6 +3,7 @@
 - Compare: up to 5 more symbols as lines over the main pane, all starting together at the first visible bar. `addCompared`, `setComparedBars`, `updateCompared`, `changeCompared`, `removeCompared`, `comparison` and `setComparison` on the controller.
 - The first one makes a linear or logarithmic scale percent; removing the last one brings the scale back, unless another one was chosen.
 - Each has a legend row with its change in percent and a tag on the price axis. `TradingChart.onComparedSettings` and `onComparedRetry`.
+- On screens narrower than 600 a row is one button for `onComparedSettings`, if you set it, and has no buttons to hide or remove: offer them there.
 
 ## 0.3.1
 
