@@ -84,6 +84,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('replay', (tester) async {
+    await start(tester);
+    await tester.tap(button('Replay'));
+    await settle(tester);
+    final c = chart(tester);
+    final box = tester.getRect(find.byType(TradingChart).first);
+    await tester.tapAt(Offset(box.left + 40, box.center.dy));
+    await settle(tester);
+    final shown = c.bars.length;
+    expect(c.replayTime, isNotNull);
+    expect(shown, lessThan(c.loadedBars.length));
+    await tester.tap(button('Step forward'));
+    await settle(tester);
+    expect(c.bars.length, shown + 1);
+    await tester.tap(button('Replay menu')); // little room: a menu
+    await settle(tester);
+    await tester.tap(find.text('Close replay'));
+    await settle(tester);
+    expect(c.replayTime, isNull);
+    expect(c.bars.length, c.loadedBars.length);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('built timeframes', (tester) async {
     await start(tester);
     await tester.tap(button('1h'));

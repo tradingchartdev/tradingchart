@@ -1,8 +1,8 @@
-# tradingchart v0.6 - compare
-- [x] 1 Compared series on the controller
-- [x] 2 Lines and price tags
-- [x] 3 Legend rows, widget 0.3.2
-- [x] 4 Saving
-- [x] 5 Loading
-- [x] 6 Terminal, ui 0.6.0
-- [x] 7 Benchmark, docs, review, release
+# tradingchart v0.7 - bar replay and chart settings
+- [x] 1 Switches in the look, core 0.3.2
+- [x] 2 The replay moment
+- [x] 3 Picking a bar, widget 0.3.3
+- [x] 4 Replay for all charts
+- [x] 5 Replay in the terminal
+- [x] 6 Chart settings, ui 0.7.0
+- [ ] 7 Benchmark, docs, review, release

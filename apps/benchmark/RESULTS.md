@@ -26,6 +26,11 @@ on the same day: p90 1.91 / 2.41.
 With 5 compared symbols of 50,000 bars each, `COMPARE=5`: 10 prices a second for all (Apple M1, macOS, 2026-12-22,
 714 frames): p50 2.24 / 1.29, p90 3.27 / 1.71, p99 4.02 / 1.95. The same chart without them: p90 1.73 / 2.11.
 
+A replay with 8 indicators and 10 steps a second in place of the panning, `INDICATORS=8 REPLAY=true` (Apple M1, macOS,
+2026-12-23, 50,000 bars, 749 frames): p50 1.10 / 2.60, p90 2.03 / 3.16, p99 6.30 / 3.64. A step on takes 0.2 ms besides.
+A step back counts all indicators again: 105 ms at 50,000 bars. The same day without a replay: p90 3.05 / 2.90, and
+with the EMA alone p90 2.00 / 2.26. Not measured on a phone yet.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

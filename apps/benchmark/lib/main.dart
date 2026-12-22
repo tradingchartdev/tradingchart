@@ -25,6 +25,9 @@ const chartCount = int.fromEnvironment('CHARTS');
 /// Compared symbols, each with [barCount] bars and 10 prices a second.
 const compareCount = int.fromEnvironment('COMPARE');
 
+/// A replay with 10 steps a second in place of the panning.
+const replay = bool.fromEnvironment('REPLAY');
+
 final List<Indicator> catalogMix = [
   Bollinger(20),
   Ichimoku(),
@@ -133,13 +136,18 @@ class BenchPage extends StatefulWidget {
   State<BenchPage> createState() => _BenchPageState();
 }
 
-/// 5 s of panning, then 5 s of zooming in and out, with 10 ticks a second.
+/// 5 s of panning or replay, then 5 s of zooming in and out, with 10 ticks a second.
 class _BenchPageState extends State<BenchPage>
     with SingleTickerProviderStateMixin {
   final _controller = TradingChartController(pricePrecision: 5);
   final _timings = <FrameTiming>[];
   late final Ticker _ticker;
   late final Timer _ticks;
+
+  /// Milliseconds each step of the replay took, on and back. They run between
+  /// frames, so the frame timings do not have them.
+  final _on = <double>[], _back = <double>[];
+  bool _stepping = replay;
   String _result = 'running ($barCount bars)';
 
   final _live = LiveSource();
@@ -170,10 +178,18 @@ class _BenchPageState extends State<BenchPage>
           DrawingSet([for (var k = 0; k < drawingCount; k++) _drawing(k)]),
         );
     }
+    if (replay) {
+      final b = _controller.bars;
+      _controller.setReplayTime(
+        _controller.endOf(b.time(b.length - 200).toInt()),
+      );
+    }
     SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
     _ticks = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (chartCount > 1) return; // it has its own prices
-      final last = _controller.bars[_controller.bars.length - 1];
+      if (_stepping) _step(_controller.nextReplayTime, _on);
+      final all = _controller.loadedBars;
+      final last = all[all.length - 1];
       _controller.updateLast(
         Bar(
           time: last.time,
@@ -200,6 +216,12 @@ class _BenchPageState extends State<BenchPage>
       }
     });
     _ticker = createTicker(_frame)..start();
+  }
+
+  void _step(int? time, List<double> into) {
+    final watch = Stopwatch()..start();
+    _controller.setReplayTime(time);
+    into.add(watch.elapsedMicroseconds / 1000);
   }
 
   /// Drawing [k]: cycles through all tools, each about 30 bars wide, further
@@ -248,6 +270,8 @@ class _BenchPageState extends State<BenchPage>
       );
     }
     final v = _controller.viewport.value;
+    if (s < 5 && replay) return;
+    _stepping = false;
     if (s < 5) {
       _controller.viewport.value = v.pan(3);
     } else if (s < 10) {
@@ -265,6 +289,9 @@ class _BenchPageState extends State<BenchPage>
     _ticker.stop();
     _ticks.cancel();
     SchedulerBinding.instance.removeTimingsCallback(_timings.addAll);
+    for (var i = 0; replay && i < 20; i++) {
+      _step(_controller.previousReplayTime, _back);
+    }
     double pct(List<double> xs, int p) {
       final s = [...xs]..sort();
       return s.isEmpty ? 0 : s[((p / 100) * (s.length - 1)).round()];
@@ -286,6 +313,11 @@ class _BenchPageState extends State<BenchPage>
       'compared': compareCount,
       'charts': max(1, chartCount),
       'frames': _timings.length,
+      if (replay)
+        for (final p in [50, 90]) ...{
+          'step_p$p': pct(_on, p),
+          'back_p$p': pct(_back, p),
+        },
       for (final p in [50, 90, 99]) ...{
         'build_p$p': pct(build, p),
         'raster_p$p': pct(raster, p),

@@ -7,6 +7,9 @@ Bring your prices; it does the rest.
 - Up to 5 charts side by side in 29 layouts (3 on phones and tablets), sharing symbol, interval,
   crosshair, time or date range
 - Compare up to 5 symbols with each chart, as lines in percent
+- Bar replay: go back in time and let the bars come again, step by step or by themselves, in all
+  charts together
+- Settings for colours, grid, crosshair, price line, legend and time zone
 - Watchlists with live prices, sections, sorting and drag to move
 - Symbol search, and timeframes from 1 second to 12 months with favourites
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
@@ -101,6 +104,38 @@ TradingTerminal(
 first shown, so your source gets up to 5 requests at once. A `controller` of your own is the first
 chart's.
 
+### Bar replay
+
+The replay button in the top bar asks for a bar to start from; "Go to date" takes a date and time instead.
+Then the user steps or lets it play, from one bar in 10 seconds to 10 bars a second. All charts show the
+same moment, each with the bars of its own interval that had ended by then, and so do indicators and
+compared symbols. The watchlist and a replayed chart's price stream stay live, so leaving goes straight
+back to the present.
+
+Your source needs nothing new. To reach a moment far back, the terminal asks it for older pages, up to
+100 for each chart; a moment that needs more says so and leaves everything as it was. A replay is not
+saved: the terminal always opens live.
+
+### Chart settings and time zone
+
+"Settings" in the menu, or a right click on the chart, opens colours, line width, grid, crosshair, text
+size, price line, countdown, legend and time zone. They are for all charts and are saved with the rest.
+The light and the dark look each keep their own colours. Your own colours are the defaults:
+
+```dart
+final controller = TradingChartController()
+  ..theme = ChartTheme.dark.copyWith(upColor: 0xFF1E88E5, showChange: true);
+
+TradingTerminal(
+  source: source,
+  controller: controller,
+  timeZoneOffset: const Duration(hours: 2), // until the user chooses another one
+);
+```
+
+The time zones are fixed offsets from UTC, without summer time. In a screen of your own, open the same
+dialog with `showChartSettings`.
+
 ### Keeping the user's lists, settings and drawings
 
 The package depends on no storage. With shared_preferences:
@@ -159,7 +194,7 @@ bottom. Without `leftBuilder` there is no list.
 
 To build another layout, use the parts: `ChartTopBar`, `DrawingToolbar`, `PlacingBar`,
 `DrawingStyleBar` in a `UiFloat`, `ObjectTree`, `IndicatorPicker`, `showDrawingSettings`,
-`showIndicatorSettings`, `showObjectTree`, `showIndicatorPicker` and `showChartMenu`. Put them
+`showIndicatorSettings`, `showChartSettings`, `showObjectTree`, `showIndicatorPicker` and `showChartMenu`. Put them
 under a `UiTheme`, which takes their colours from a `ChartTheme`. Give it a `UiPanels` and call
 `closeAll()` when you replace or dispose the controller, as the scaffold does.
 

@@ -66,12 +66,15 @@ class _ReplayBarState extends State<ReplayBar> {
               onTap: () => _r.speed = Duration(milliseconds: ms)),
       ]);
 
-  void _date(BuildContext context) => showUiPanel<void>(context,
-      anchor: uiRectOf(context),
-      builder: (_) => _GoToDate(
-          initial: _r.time ?? _r.clock().millisecondsSinceEpoch,
-          timeZoneOffset: widget.timeZoneOffset,
-          onGo: _r.goTo));
+  void _date(BuildContext context) {
+    _r.pause();
+    showUiPanel<void>(context,
+        anchor: uiRectOf(context),
+        builder: (_) => _GoToDate(
+            initial: _r.time ?? _r.clock().millisecondsSinceEpoch,
+            timeZoneOffset: widget.timeZoneOffset,
+            onGo: _r.goTo));
+  }
 
   void _more(BuildContext context) => showUiMenu(context, items: [
         UiMenuItem('Speed', icon: UiIcons.speed, onTap: () => _speed(context)),

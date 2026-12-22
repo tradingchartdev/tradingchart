@@ -99,6 +99,18 @@ void main() {
       expect(t.errors, isEmpty);
     });
 
+    testDesktop('playing pauses while a date is chosen', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      await start(tester, now - 60 * minute);
+      await tap(tester, 'Play');
+      await tap(tester, 'Go to date');
+      final shown = lastShown(chart(tester));
+      await tester.pump(const Duration(seconds: 3));
+      expect(lastShown(chart(tester)), shown);
+      await tap(tester, 'Close');
+      expect(button('Play'), findsOneWidget);
+    });
+
     testDesktop('play, speed, pause; the speed is saved, the moment is not',
         (tester) async {
       await t.open(tester, null, symbol: 'AAA');
