@@ -1,0 +1,15 @@
+name: tradingchart_indicators
+description: 33 technical indicators for the tradingchart packages - RSI, MACD, Bollinger, Ichimoku, Supertrend, VWAP, ADX and more, updated live bar by bar. Pure Dart.
+version: 0.1.0
+homepage: https://flutter.tradingchart.dev
+repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_indicators
+issue_tracker: https://github.com/tradingchartdev/tradingchart/issues
+topics: [chart, finance, trading, indicators]
+environment:
+  sdk: ^3.6.0
+resolution: workspace
+dependencies:
+  tradingchart_core: ^0.3.0
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.25.0

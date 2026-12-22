@@ -1,0 +1,6 @@
+/// Technical indicators for the tradingchart packages.
+library;
+
+export 'src/averages.dart' hide MovingAverage;
+export 'src/base.dart' show CatalogIndicator;
+export 'src/catalog.dart';
