@@ -15,7 +15,7 @@ Bring your prices; it does the rest.
 - Wide screens and phones from the same widget, down to 320 px
 - Every label can be translated
 - No dependencies besides Flutter and the other tradingchart packages, no fonts, no images
-- Panning, zooming, drawing and live prices rebuild none of its widgets
+- Panning, zooming and drawing rebuild none of its widgets; a new price rebuilds one row of the list
 
 ## Quick start
 
