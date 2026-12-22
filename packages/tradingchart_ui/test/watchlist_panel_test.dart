@@ -571,7 +571,9 @@ void main() {
           size: size,
           theme: theme,
           width: size == phone ? 300 : 340,
-          from: TerminalState(symbol: 'GOLD', watchlists: [
+          from: TerminalState(charts: const [
+            ChartSetup(symbol: 'GOLD')
+          ], watchlists: [
             Watchlist('Main', [
               w('EURUSD'),
               w('GONE'),

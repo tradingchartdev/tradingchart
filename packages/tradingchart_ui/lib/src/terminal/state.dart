@@ -1,20 +1,126 @@
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../prefs.dart';
+import 'layout.dart';
+
+/// What one chart of a terminal shows. Immutable.
+final class ChartSetup {
+  const ChartSetup({this.symbol, this.timeframe, this.template});
+
+  /// Throws [FormatException] for wrong types.
+  factory ChartSetup.fromJson(Object? json) {
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('chart must be a JSON object');
+    }
+    T? read<T>(String key) =>
+        json[key] == null ? null : readField<T>(json, key);
+    final timeframe = read<String>('timeframe');
+    return ChartSetup(
+        symbol: read<String>('symbol'),
+        timeframe: timeframe == null ? null : Timeframe.parse(timeframe),
+        template: read<Map<String, Object?>>('template'));
+  }
+
+  /// Id of the open symbol.
+  final String? symbol;
+  final Timeframe? timeframe;
+
+  /// The chart's look and indicators, as [ChartTemplate] JSON.
+  final Map<String, Object?>? template;
+
+  ChartSetup copyWith(
+          {String? symbol,
+          Timeframe? timeframe,
+          Map<String, Object?>? template}) =>
+      ChartSetup(
+          symbol: symbol ?? this.symbol,
+          timeframe: timeframe ?? this.timeframe,
+          template: template ?? this.template);
+
+  Map<String, Object?> toJson() => {
+        'symbol': symbol,
+        'timeframe': timeframe?.text,
+        'template': template,
+      };
+}
+
+/// What the charts of a layout have in common. Immutable.
+final class SyncSwitches {
+  const SyncSwitches(
+      {this.symbol = false,
+      this.interval = false,
+      this.crosshair = true,
+      this.time = false,
+      this.range = false});
+
+  /// Missing keys take the defaults. Throws [FormatException] for wrong types.
+  factory SyncSwitches.fromJson(Object? json) {
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('sync must be a JSON object');
+    }
+    const d = SyncSwitches();
+    bool read(String key, bool missing) =>
+        json[key] == null ? missing : readField<bool>(json, key);
+    return SyncSwitches(
+        symbol: read('symbol', d.symbol),
+        interval: read('interval', d.interval),
+        crosshair: read('crosshair', d.crosshair),
+        time: read('time', d.time),
+        range: read('range', d.range));
+  }
+
+  final bool symbol;
+  final bool interval;
+
+  /// The moment under the pointer is marked in all charts.
+  final bool crosshair;
+
+  /// All charts end at the same time.
+  final bool time;
+
+  /// All charts start and end at the same time.
+  final bool range;
+
+  SyncSwitches copyWith(
+          {bool? symbol,
+          bool? interval,
+          bool? crosshair,
+          bool? time,
+          bool? range}) =>
+      SyncSwitches(
+          symbol: symbol ?? this.symbol,
+          interval: interval ?? this.interval,
+          crosshair: crosshair ?? this.crosshair,
+          time: time ?? this.time,
+          range: range ?? this.range);
+
+  Map<String, Object?> toJson() => {
+        'symbol': symbol,
+        'interval': interval,
+        'crosshair': crosshair,
+        'time': time,
+        'range': range,
+      };
+}
 
 /// What the user set up in a terminal, except the drawings. Immutable.
 final class TerminalState {
   TerminalState({
     this.watchlists = const [Watchlist('Watchlist')],
     int openList = 0,
-    this.symbol,
-    this.timeframe,
+    List<ChartSetup> charts = const [ChartSetup()],
+    ChartLayout? layout,
+    int active = 0,
+    this.maximized = false,
+    this.sync = const SyncSwitches(),
     this.recent = const [],
     List<Timeframe>? favoriteTimeframes,
     this.customTimeframes = const [],
     this.prefs = const ChartUiPrefs(),
-    this.template,
   })  : assert(watchlists.isNotEmpty),
+        layout = layout ?? ChartLayout.single,
+        active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
+        charts = _filled(charts, layout?.count ?? 1, active),
         openList = openList.clamp(0, watchlists.length - 1),
         favoriteTimeframes = favoriteTimeframes ??
             [
@@ -39,12 +145,30 @@ final class TerminalState {
       for (final e in read<List<Object?>>('watchlists') ?? const [])
         Watchlist.fromJson(e)
     ];
-    final timeframe = read<String>('timeframe');
+    final charts = [
+      if (read<List<Object?>>('charts') case final all?)
+        for (final c in all.take(ChartLayout.maxCharts)) ChartSetup.fromJson(c)
+      else
+        ChartSetup.fromJson(json) // version 0.4: one chart
+    ];
+    var layout = ChartLayout.single;
+    try {
+      if (json['layout'] case final saved?) {
+        layout = ChartLayout.fromJson(saved);
+      }
+    } on FormatException {
+      // Such as one of a later version: the charts are kept.
+    }
     return TerminalState(
       watchlists: lists.isEmpty ? const [Watchlist('Watchlist')] : lists,
       openList: readOptInt(json, 'openList') ?? 0,
-      symbol: read<String>('symbol'),
-      timeframe: timeframe == null ? null : Timeframe.parse(timeframe),
+      charts: charts,
+      layout: layout,
+      active: readOptInt(json, 'active') ?? 0,
+      maximized: read<bool>('maximized') ?? false,
+      sync: json['sync'] == null
+          ? const SyncSwitches()
+          : SyncSwitches.fromJson(json['sync']),
       recent: texts('recent') ?? const [],
       favoriteTimeframes:
           texts('favoriteTimeframes')?.map(Timeframe.parse).toList(),
@@ -53,8 +177,20 @@ final class TerminalState {
       prefs: json['prefs'] == null
           ? const ChartUiPrefs()
           : ChartUiPrefs.fromJson(json['prefs']),
-      template: read<Map<String, Object?>>('template'),
     );
+  }
+
+  /// At least one chart for every place: copies of the active one.
+  static List<ChartSetup> _filled(
+      List<ChartSetup> charts, int places, int active) {
+    if (charts.length >= places && charts.isNotEmpty) return charts;
+    final copy = active >= 0 && active < charts.length
+        ? charts[active]
+        : charts.firstOrNull ?? const ChartSetup();
+    return [
+      ...charts,
+      for (var i = charts.length; i < places; i++) copy,
+    ];
   }
 
   static const version = 1;
@@ -67,9 +203,23 @@ final class TerminalState {
   final int openList;
   Watchlist get list => watchlists[openList];
 
-  /// Id of the open symbol.
-  final String? symbol;
-  final Timeframe? timeframe;
+  /// One for every place of the [layout], in its order. More of them are
+  /// kept for a bigger layout.
+  final List<ChartSetup> charts;
+  final ChartLayout layout;
+
+  /// Index in [charts] of the one the screen's buttons are about.
+  final int active;
+
+  /// The active chart fills the screen.
+  final bool maximized;
+  final SyncSwitches sync;
+
+  /// The active chart, and what it shows.
+  ChartSetup get chart => charts[active];
+  String? get symbol => chart.symbol;
+  Timeframe? get timeframe => chart.timeframe;
+  Map<String, Object?>? get template => chart.template;
 
   /// Ids of symbols opened before, newest first.
   final List<String> recent;
@@ -78,36 +228,54 @@ final class TerminalState {
 
   final ChartUiPrefs prefs;
 
-  /// The chart's look and indicators, as [ChartTemplate] JSON.
-  final Map<String, Object?>? template;
-
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
-    String? symbol,
-    Timeframe? timeframe,
+    List<ChartSetup>? charts,
+    ChartLayout? layout,
+    int? active,
+    bool? maximized,
+    SyncSwitches? sync,
     List<String>? recent,
     List<Timeframe>? favoriteTimeframes,
     List<Timeframe>? customTimeframes,
     ChartUiPrefs? prefs,
-    Map<String, Object?>? template,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
         openList: openList ?? this.openList,
-        symbol: symbol ?? this.symbol,
-        timeframe: timeframe ?? this.timeframe,
+        charts: charts ?? this.charts,
+        layout: layout ?? this.layout,
+        active: active ?? this.active,
+        maximized: maximized ?? this.maximized,
+        sync: sync ?? this.sync,
         recent: recent ?? this.recent,
         favoriteTimeframes: favoriteTimeframes ?? this.favoriteTimeframes,
         customTimeframes: customTimeframes ?? this.customTimeframes,
         prefs: prefs ?? this.prefs,
-        template: template ?? this.template,
       );
 
-  /// With [id] as the open symbol.
-  TerminalState opened(String id) => copyWith(
-      symbol: id,
-      recent: [id, ...recent.where((r) => r != id)].take(maxRecent).toList());
+  /// With [id] as the open symbol of [charts] (indexes). Default: of the
+  /// active one.
+  TerminalState opened(String id, {Set<int>? charts}) => copyWith(
+          charts: [
+            for (final (i, c) in this.charts.indexed)
+              (charts?.contains(i) ?? i == active) ? c.copyWith(symbol: id) : c
+          ],
+          recent:
+              [id, ...recent.where((r) => r != id)].take(maxRecent).toList());
+
+  /// With [setup] in place of chart [i].
+  TerminalState withChart(int i, ChartSetup setup) => copyWith(
+      charts: [for (final (k, c) in charts.indexed) k == i ? setup : c]);
+
+  /// With another layout. New charts are copies of the active one; those that
+  /// have no place any more are kept.
+  TerminalState withLayout(ChartLayout layout) => copyWith(
+      charts: _filled(charts, layout.count, active),
+      layout: layout,
+      active: active < layout.count ? active : 0,
+      maximized: false);
 
   /// With [list] in place of the open one.
   TerminalState withList(Watchlist list) => copyWith(watchlists: [
@@ -118,12 +286,14 @@ final class TerminalState {
         'version': version,
         'watchlists': watchlists,
         'openList': openList,
-        'symbol': symbol,
-        'timeframe': timeframe?.text,
+        'charts': charts,
+        'layout': layout,
+        'active': active,
+        'maximized': maximized,
+        'sync': sync,
         'recent': recent,
         'favoriteTimeframes': [for (final t in favoriteTimeframes) t.text],
         'customTimeframes': [for (final t in customTimeframes) t.text],
         'prefs': prefs,
-        'template': template,
       };
 }

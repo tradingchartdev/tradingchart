@@ -197,13 +197,18 @@ class _TradingTerminalState extends State<TradingTerminal> {
             watchlists: lists.isEmpty
                 ? const [Watchlist('Watchlist')]
                 : [for (final l in lists) Watchlist.fromJson(l.toJson())],
-            symbol: widget.initialSymbol,
-            timeframe: widget.initialTimeframe));
+            charts: [
+              ChartSetup(
+                  symbol: widget.initialSymbol,
+                  timeframe: widget.initialTimeframe)
+            ]));
     _first();
   }
 
   void _save() => _saver.save(
-      'terminal', () => _state!.copyWith(template: _c.template.toJson()));
+      'terminal',
+      () => _state!.withChart(
+          0, _state!.chart.copyWith(template: _c.template.toJson())));
 
   void _set(TerminalState s) {
     setState(() => _state = s);
@@ -292,7 +297,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _noSymbol = null;
     _c.setDrawings(drawings ?? const DrawingSet());
     final t = _timeframe();
-    if (t != _state!.timeframe) _set(_state!.copyWith(timeframe: t));
+    if (t != _state!.timeframe) {
+      _set(_state!.withChart(0, _state!.chart.copyWith(timeframe: t)));
+    }
     unawaited(_loader.open(s, t));
   }
 
@@ -306,7 +313,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       ]).first;
 
   void _pickTimeframe(Timeframe t) {
-    _set(_state!.copyWith(timeframe: t));
+    _set(_state!.withChart(0, _state!.chart.copyWith(timeframe: t)));
     final s = _loader.symbol;
     if (s != null && t != _loader.timeframe) _loader.open(s, t);
   }

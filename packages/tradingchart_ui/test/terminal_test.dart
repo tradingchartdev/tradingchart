@@ -281,7 +281,9 @@ void main() {
       final flaky = FlakyStorage();
       final good = jsonEncode(TerminalState(watchlists: const [
         Watchlist('Precious', [WatchSymbol('CCC')])
-      ], symbol: 'CCC'));
+      ], charts: const [
+        ChartSetup(symbol: 'CCC')
+      ]));
       final drawings = jsonEncode(const DrawingSet([line]));
       flaky.values.addAll({'terminal': good, 'drawings/CCC': drawings});
       flaky.fails = fails;
@@ -429,7 +431,7 @@ void main() {
     ];
     away.forEach(tester.binding.handleAppLifecycleStateChanged);
     await settle(tester);
-    expect(saved()['symbol'], 'AAA');
+    expect(TerminalState.fromJson(saved()).symbol, 'AAA');
     expect(source.calls, hasLength(asked));
     [
       AppLifecycleState.hidden,

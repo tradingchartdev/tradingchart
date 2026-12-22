@@ -37,13 +37,21 @@ void main() {
       Watchlist('B'),
     ],
     openList: 1,
-    symbol: 'X',
-    timeframe: Timeframe.minutes(15),
+    charts: [
+      ChartSetup(
+          symbol: 'X',
+          timeframe: Timeframe.minutes(15),
+          template: const {'type': 'template'}),
+      for (final s in ['Y', 'Z', 'X', 'W']) ChartSetup(symbol: s),
+    ],
+    layout: ChartLayout.parse('c1,1,3'),
+    active: 2,
+    maximized: true,
+    sync: const SyncSwitches(crosshair: false, range: true),
     recent: const ['X', 'Y'],
     favoriteTimeframes: [Timeframe.minutes(1)],
     customTimeframes: [Timeframe.minutes(7)],
     prefs: const ChartUiPrefs(leftOpen: false),
-    template: const {'type': 'template'},
   );
 
   group('state', () {
@@ -52,7 +60,76 @@ void main() {
       final back = TerminalState.fromJson(json);
       expect(jsonEncode(back), jsonEncode(state));
       expect(back.list.name, 'B');
-      expect(back.timeframe, Timeframe.minutes(15));
+      expect(back.charts.first.timeframe, Timeframe.minutes(15));
+      expect(back.symbol, 'Z');
+      expect(back.layout.text, 'c1,1,3');
+      expect((back.active, back.maximized), (2, true));
+      expect((back.sync.crosshair, back.sync.range), (false, true));
+    });
+
+    test('a state of 0.4', () {
+      final s = TerminalState.fromJson(jsonDecode('''
+{"version":1,"watchlists":[{"name":"Main","entries":["AAA",{"section":"S","color":5}]}],
+"openList":0,"symbol":"AAA","timeframe":"60","recent":["AAA","BBB"],
+"favoriteTimeframes":["1"],"customTimeframes":[],
+"prefs":{"version":1,"leftOpen":false},"template":{"type":"template"}}'''));
+      expect(s.charts, hasLength(1));
+      expect(s.layout, ChartLayout.single);
+      expect((s.symbol, s.timeframe), ('AAA', Timeframe.minutes(60)));
+      expect(s.template, {'type': 'template'});
+      expect(s.list.name, 'Main');
+      expect(s.recent, ['AAA', 'BBB']);
+    });
+
+    List<String?> symbols(TerminalState s) =>
+        [for (final c in s.charts) c.symbol];
+
+    test('charts and layout that do not fit', () {
+      TerminalState read(Map<String, Object?> json) =>
+          TerminalState.fromJson({'version': 1, ...json});
+      List<Object> charts(String ids) => [
+            for (final id in ids.split('')) {'symbol': id}
+          ];
+      expect(symbols(read({'charts': charts('ABCDEFG')})).join(), 'ABCDE');
+      expect(symbols(read({'charts': <Object>[]})), [null]);
+      final three = ChartLayout.parse('r1,2').toJson();
+      final few = read({'charts': charts('AB'), 'layout': three, 'active': 1});
+      expect(symbols(few).join(), 'ABB');
+      expect(few.active, 1);
+      for (final bad in <Object>[
+        'r9',
+        {'layout': 'r9'},
+        7
+      ]) {
+        final s = read({'charts': charts('AB'), 'layout': bad, 'active': 1});
+        expect(s.layout, ChartLayout.single);
+        expect(symbols(s).join(), 'AB');
+        expect(s.active, 0);
+      }
+      for (final bad in [-1, 3]) {
+        expect(
+            read({'charts': charts('ABC'), 'layout': three, 'active': bad})
+                .active,
+            0);
+      }
+    });
+
+    test('another layout', () {
+      final four = TerminalState(charts: [
+        for (final s in ['A', 'B', 'C', 'D']) ChartSetup(symbol: s)
+      ], layout: ChartLayout.parse('r2,2'), active: 3, maximized: true);
+      final two = four.withLayout(ChartLayout.parse('c1,1'));
+      expect((two.active, two.maximized), (0, false));
+      expect(symbols(two).join(), 'ABCD');
+      final back = two.withLayout(ChartLayout.parse('r1,3'));
+      expect(symbols(back).join(), 'ABCD');
+      final more =
+          back.copyWith(active: 1).withLayout(ChartLayout.parse('r1,4'));
+      expect(symbols(more).join(), 'ABCDB');
+      final opened = more.opened('X', charts: {0, 2});
+      expect(symbols(opened).join(), 'XBXDB');
+      expect(opened.recent, ['X']);
+      expect(symbols(more.opened('X')).join(), 'AXCDB');
     });
 
     test('missing keys take defaults', () {
@@ -76,6 +153,22 @@ void main() {
         },
         {'version': 1, 'timeframe': '1H'},
         {'version': 1, 'template': 'x'},
+        {'version': 1, 'charts': 'x'},
+        {
+          'version': 1,
+          'charts': ['x']
+        },
+        {
+          'version': 1,
+          'charts': [
+            {'timeframe': 'x'}
+          ]
+        },
+        {'version': 1, 'sync': 3},
+        {
+          'version': 1,
+          'sync': {'time': 'yes'}
+        },
       ]) {
         expect(() => TerminalState.fromJson(bad), throwsFormatException);
       }
