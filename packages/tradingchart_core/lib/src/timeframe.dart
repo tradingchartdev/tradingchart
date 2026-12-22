@@ -160,7 +160,7 @@ final class Timeframe implements Comparable<Timeframe> {
 }
 
 /// One price at one moment; [volume] is what was traded with it, or 0.
-typedef Tick = ({int time, double price, double volume});
+typedef PriceTick = ({int time, double price, double volume});
 
 /// Joins smaller [bars], oldest first, into bars of [t]. A first one that
 /// may miss its beginning is left out, unless the bars are [complete]: there
@@ -199,7 +199,7 @@ List<Bar> joinBars(List<Bar> bars, Timeframe t, {bool complete = false}) {
 }
 
 /// The bar that starts with [tick].
-Bar firstBar(Tick tick, Timeframe t) => Bar(
+Bar firstBar(PriceTick tick, Timeframe t) => Bar(
     time: t.start(tick.time),
     open: tick.price,
     high: tick.price,
@@ -209,7 +209,7 @@ Bar firstBar(Tick tick, Timeframe t) => Bar(
 
 /// The newest bar after [tick]: [last] changed, or the next one. Null for a
 /// tick from before [last].
-Bar? addTick(Bar last, Tick tick, Timeframe t) {
+Bar? addTick(Bar last, PriceTick tick, Timeframe t) {
   if (tick.time < last.time) return null;
   if (tick.time >= t.next(last.time)) return firstBar(tick, t);
   return Bar(

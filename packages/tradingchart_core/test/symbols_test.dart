@@ -13,9 +13,10 @@ class Fixed extends ListSymbolSource {
   @override
   Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) async => [];
   @override
-  Stream<Tick> ticks(SymbolInfo s) => const Stream.empty();
+  Stream<PriceTick> ticks(SymbolInfo s) => const Stream.empty();
   @override
-  Stream<Map<String, Quote>> quotes(Set<String> ids) => const Stream.empty();
+  Stream<Map<String, SymbolQuote>> quotes(Set<String> ids) =>
+      const Stream.empty();
 }
 
 void main() {
@@ -67,14 +68,15 @@ void main() {
   });
 
   test('quote changes', () {
-    const q = Quote(price: 110, previousClose: 100);
+    const q = SymbolQuote(price: 110, previousClose: 100);
     expect((q.change, q.changePercent), (10, 10));
-    expect(const Quote(price: 110).change, isNull);
-    expect(const Quote(price: 110).changePercent, isNull);
-    expect(const Quote(price: 5, previousClose: 0).change, 5);
-    expect(const Quote(price: 5, previousClose: 0).changePercent, isNull);
-    const below = Quote(price: -5, previousClose: -10); // up 5
+    expect(const SymbolQuote(price: 110).change, isNull);
+    expect(const SymbolQuote(price: 110).changePercent, isNull);
+    expect(const SymbolQuote(price: 5, previousClose: 0).change, 5);
+    expect(const SymbolQuote(price: 5, previousClose: 0).changePercent, isNull);
+    const below = SymbolQuote(price: -5, previousClose: -10); // up 5
     expect(below.changePercent, 50);
-    expect(const Quote(price: 1, bid: 1), const Quote(price: 1, bid: 1));
+    expect(const SymbolQuote(price: 1, bid: 1),
+        const SymbolQuote(price: 1, bid: 1));
   });
 }

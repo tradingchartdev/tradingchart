@@ -75,8 +75,9 @@ final class SymbolInfo {
 }
 
 /// The latest price of a symbol, for lists.
-final class Quote {
-  const Quote({required this.price, this.previousClose, this.bid, this.ask});
+final class SymbolQuote {
+  const SymbolQuote(
+      {required this.price, this.previousClose, this.bid, this.ask});
 
   final double price;
 
@@ -97,7 +98,7 @@ final class Quote {
 
   @override
   bool operator ==(Object other) =>
-      other is Quote &&
+      other is SymbolQuote &&
       other.price == price &&
       other.previousClose == previousClose &&
       other.bid == bid &&
@@ -107,7 +108,7 @@ final class Quote {
   int get hashCode => Object.hash(price, previousClose, bid, ask);
 
   @override
-  String toString() => 'Quote($price, before: $previousClose)';
+  String toString() => 'SymbolQuote($price, before: $previousClose)';
 }
 
 /// Where symbols and prices come from. The app writes one for its server;
@@ -133,10 +134,10 @@ abstract interface class SymbolSource {
 
   /// Live prices of [s]. Listened to once per call; when it ends or fails it
   /// is asked for again.
-  Stream<Tick> ticks(SymbolInfo s);
+  Stream<PriceTick> ticks(SymbolInfo s);
 
   /// Quotes of [ids]: first all of them, then only the changed ones.
-  Stream<Map<String, Quote>> quotes(Set<String> ids);
+  Stream<Map<String, SymbolQuote>> quotes(Set<String> ids);
 }
 
 /// A [SymbolSource] with a fixed list of [symbols].
