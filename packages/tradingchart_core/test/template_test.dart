@@ -93,4 +93,64 @@ void main() {
             registry),
         throwsFormatException);
   });
+
+  test('new theme keys round trip and default from light or dark', () {
+    final t = ChartTheme.dark
+        .copyWith(lineColor: 0xFF123456, lineWidth: 3, baselineLevel: 0.25);
+    expect(ChartTheme.fromJson(t.toJson()), t);
+    const added = [
+      'lineColor',
+      'lineWidth',
+      'areaTopColor',
+      'areaBottomColor',
+      'baselineLevel',
+      'baselineUpLineColor',
+      'baselineDownLineColor',
+      'baselineUpFillColor',
+      'baselineDownFillColor',
+      'hlcUpFillColor',
+      'hlcDownFillColor',
+    ];
+    for (final base in [ChartTheme.light, ChartTheme.dark]) {
+      final v01 = base.toJson()..removeWhere((k, _) => added.contains(k));
+      expect(ChartTheme.fromJson(v01), base);
+    }
+    expect(ChartTheme.light.lineColor == ChartTheme.dark.lineColor, isFalse);
+    for (final (key, value) in [
+      ('baselineLevel', 2),
+      ('lineWidth', 0),
+      ('areaTopColor', -1),
+    ]) {
+      expect(() => ChartTheme.fromJson(ChartTheme.dark.toJson()..[key] = value),
+          throwsFormatException);
+    }
+  });
+
+  test('template carries chartType; old templates default to candles', () {
+    final t =
+        ChartTemplate(theme: ChartTheme.dark, chartType: ChartType.heikinAshi);
+    final json = jsonDecode(jsonEncode(t.toJson())) as Map<String, Object?>;
+    expect(
+        ChartTemplate.fromJson(json, registry).chartType, ChartType.heikinAshi);
+    expect(
+        ChartTemplate.fromJson(json..remove('chartType'), registry).chartType,
+        ChartType.candles);
+    expect(
+        () => ChartTemplate.fromJson(json..['chartType'] = 'renko', registry),
+        throwsFormatException);
+  });
+
+  test('fitsCloses marks the line family', () {
+    expect([
+      for (final t in ChartType.values)
+        if (t.fitsCloses) t
+    ], [
+      ChartType.line,
+      ChartType.lineWithMarkers,
+      ChartType.stepLine,
+      ChartType.area,
+      ChartType.baseline,
+      ChartType.columns,
+    ]);
+  });
 }

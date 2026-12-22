@@ -1,6 +1,6 @@
 import '../json.dart';
 
-/// Colours (ARGB ints) and text size of a chart. Immutable.
+/// Colours (ARGB ints), text size and line styles of a chart. Immutable.
 final class ChartTheme {
   const ChartTheme({
     required this.background,
@@ -16,6 +16,17 @@ final class ChartTheme {
     required this.crosshairColor,
     required this.labelBackground,
     required this.labelText,
+    this.lineColor = 0xFF4C8DF6,
+    this.lineWidth = 2,
+    this.areaTopColor = 0x664C8DF6,
+    this.areaBottomColor = 0x004C8DF6,
+    this.baselineLevel = 0.5,
+    this.baselineUpLineColor = 0xFF1DB98A,
+    this.baselineDownLineColor = 0xFFE5484D,
+    this.baselineUpFillColor = 0x331DB98A,
+    this.baselineDownFillColor = 0x33E5484D,
+    this.hlcUpFillColor = 0x331DB98A,
+    this.hlcDownFillColor = 0x33E5484D,
   });
 
   static const dark = ChartTheme(
@@ -46,6 +57,15 @@ final class ChartTheme {
     crosshairColor: 0xFF9CA3AF,
     labelBackground: 0xFF2B2F36,
     labelText: 0xFFFFFFFF,
+    lineColor: 0xFF2563EB,
+    areaTopColor: 0x552563EB,
+    areaBottomColor: 0x002563EB,
+    baselineUpLineColor: 0xFF0E9F6E,
+    baselineDownLineColor: 0xFFD92D3A,
+    baselineUpFillColor: 0x330E9F6E,
+    baselineDownFillColor: 0x33D92D3A,
+    hlcUpFillColor: 0x330E9F6E,
+    hlcDownFillColor: 0x33D92D3A,
   );
 
   final int background;
@@ -62,6 +82,27 @@ final class ChartTheme {
   final int labelBackground;
   final int labelText;
 
+  /// Line, line with markers, step line, area, the HLC area close line and
+  /// the High-Low bodies.
+  final int lineColor;
+  final double lineWidth;
+
+  /// Area fill, a gradient from the top to the bottom of the pane.
+  final int areaTopColor;
+  final int areaBottomColor;
+
+  /// Baseline chart: where the base sits, as a share of the pane height
+  /// from the bottom (0..1), and its colours above and below.
+  final double baselineLevel;
+  final int baselineUpLineColor;
+  final int baselineDownLineColor;
+  final int baselineUpFillColor;
+  final int baselineDownFillColor;
+
+  /// HLC area fills: high to close, and close to low.
+  final int hlcUpFillColor;
+  final int hlcDownFillColor;
+
   ChartTheme copyWith({
     int? background,
     int? grid,
@@ -76,6 +117,17 @@ final class ChartTheme {
     int? crosshairColor,
     int? labelBackground,
     int? labelText,
+    int? lineColor,
+    double? lineWidth,
+    int? areaTopColor,
+    int? areaBottomColor,
+    double? baselineLevel,
+    int? baselineUpLineColor,
+    int? baselineDownLineColor,
+    int? baselineUpFillColor,
+    int? baselineDownFillColor,
+    int? hlcUpFillColor,
+    int? hlcDownFillColor,
   }) =>
       ChartTheme(
         background: background ?? this.background,
@@ -91,6 +143,19 @@ final class ChartTheme {
         crosshairColor: crosshairColor ?? this.crosshairColor,
         labelBackground: labelBackground ?? this.labelBackground,
         labelText: labelText ?? this.labelText,
+        lineColor: lineColor ?? this.lineColor,
+        lineWidth: lineWidth ?? this.lineWidth,
+        areaTopColor: areaTopColor ?? this.areaTopColor,
+        areaBottomColor: areaBottomColor ?? this.areaBottomColor,
+        baselineLevel: baselineLevel ?? this.baselineLevel,
+        baselineUpLineColor: baselineUpLineColor ?? this.baselineUpLineColor,
+        baselineDownLineColor:
+            baselineDownLineColor ?? this.baselineDownLineColor,
+        baselineUpFillColor: baselineUpFillColor ?? this.baselineUpFillColor,
+        baselineDownFillColor:
+            baselineDownFillColor ?? this.baselineDownFillColor,
+        hlcUpFillColor: hlcUpFillColor ?? this.hlcUpFillColor,
+        hlcDownFillColor: hlcDownFillColor ?? this.hlcDownFillColor,
       );
 
   Map<String, Object?> toJson() => {
@@ -107,9 +172,22 @@ final class ChartTheme {
         'crosshairColor': crosshairColor,
         'labelBackground': labelBackground,
         'labelText': labelText,
+        'lineColor': lineColor,
+        'lineWidth': lineWidth,
+        'areaTopColor': areaTopColor,
+        'areaBottomColor': areaBottomColor,
+        'baselineLevel': baselineLevel,
+        'baselineUpLineColor': baselineUpLineColor,
+        'baselineDownLineColor': baselineDownLineColor,
+        'baselineUpFillColor': baselineUpFillColor,
+        'baselineDownFillColor': baselineDownFillColor,
+        'hlcUpFillColor': hlcUpFillColor,
+        'hlcDownFillColor': hlcDownFillColor,
       };
 
-  /// Throws [FormatException] for missing keys, bad colours or text size.
+  /// Throws [FormatException] for missing keys, bad colours or sizes. Keys
+  /// added in v0.2 may be missing (v0.1 themes): they then come from [light]
+  /// or [dark], whichever matches the background's brightness.
   factory ChartTheme.fromJson(Map<String, Object?> j) {
     int color(String key) {
       final v = readInt(j, key);
@@ -119,12 +197,25 @@ final class ChartTheme {
       return v;
     }
 
+    final background = color('background');
+    final base = _isLight(background) ? light : dark;
+    int colorOr(String key, int fallback) =>
+        j[key] == null ? fallback : color(key);
+    double numOr(String key, double fallback, double lo, double hi) {
+      if (j[key] == null) return fallback;
+      final v = readNum(j, key);
+      if (!(v >= lo && v <= hi)) {
+        throw FormatException('"$key" must be $lo..$hi, got $v');
+      }
+      return v;
+    }
+
     final size = readNum(j, 'textSize');
     if (size < 6 || size > 40) {
       throw FormatException('"textSize" must be 6..40, got $size');
     }
     return ChartTheme(
-      background: color('background'),
+      background: background,
       grid: color('grid'),
       text: color('text'),
       textSize: size,
@@ -137,6 +228,21 @@ final class ChartTheme {
       crosshairColor: color('crosshairColor'),
       labelBackground: color('labelBackground'),
       labelText: color('labelText'),
+      lineColor: colorOr('lineColor', base.lineColor),
+      lineWidth: numOr('lineWidth', base.lineWidth, 0.5, 10),
+      areaTopColor: colorOr('areaTopColor', base.areaTopColor),
+      areaBottomColor: colorOr('areaBottomColor', base.areaBottomColor),
+      baselineLevel: numOr('baselineLevel', base.baselineLevel, 0, 1),
+      baselineUpLineColor:
+          colorOr('baselineUpLineColor', base.baselineUpLineColor),
+      baselineDownLineColor:
+          colorOr('baselineDownLineColor', base.baselineDownLineColor),
+      baselineUpFillColor:
+          colorOr('baselineUpFillColor', base.baselineUpFillColor),
+      baselineDownFillColor:
+          colorOr('baselineDownFillColor', base.baselineDownFillColor),
+      hlcUpFillColor: colorOr('hlcUpFillColor', base.hlcUpFillColor),
+      hlcDownFillColor: colorOr('hlcDownFillColor', base.hlcDownFillColor),
     );
   }
 
@@ -154,6 +260,17 @@ final class ChartTheme {
         crosshairColor,
         labelBackground,
         labelText,
+        lineColor,
+        lineWidth,
+        areaTopColor,
+        areaBottomColor,
+        baselineLevel,
+        baselineUpLineColor,
+        baselineDownLineColor,
+        baselineUpFillColor,
+        baselineDownFillColor,
+        hlcUpFillColor,
+        hlcDownFillColor,
       ];
 
   @override
@@ -168,4 +285,10 @@ final class ChartTheme {
 
   @override
   int get hashCode => Object.hashAll(_fields);
+}
+
+/// Perceived brightness of an ARGB colour's RGB is at least half.
+bool _isLight(int argb) {
+  final r = argb >> 16 & 0xFF, g = argb >> 8 & 0xFF, b = argb & 0xFF;
+  return r * 299 + g * 587 + b * 114 >= 128000;
 }
