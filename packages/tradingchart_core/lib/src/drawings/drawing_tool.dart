@@ -3,7 +3,10 @@ import 'pane_space.dart';
 import 'props.dart';
 import 'shape.dart';
 import 'tools/channels.dart';
+import 'tools/fibonacci.dart';
+import 'tools/gann.dart';
 import 'tools/lines.dart';
+import 'tools/patterns.dart';
 import 'tools/pitchforks.dart';
 import 'tools/shapes.dart';
 
@@ -112,6 +115,9 @@ final class DrawingToolRegistry {
         ...lineTools,
         ...channelTools,
         ...pitchforkTools,
+        ...fibonacciTools,
+        ...gannTools,
+        ...patternTools,
         ...shapeTools,
       ]);
 
