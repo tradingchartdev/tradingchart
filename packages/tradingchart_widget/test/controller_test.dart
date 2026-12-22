@@ -205,4 +205,80 @@ void main() {
         throwsArgumentError);
     expect(c.indicatorAt(0).id, 'volume');
   });
+
+  test('heikinAshi: drawn bars and autoscale follow it, live too', () {
+    final c = TradingChartController()..setBars(sampleBars(30));
+    expect(identical(c.seriesBars, c.bars), isTrue);
+    c.chartType = ChartType.heikinAshi;
+    expect(c.seriesBars.close(29), HeikinAshi(c.bars).close(29));
+    c.updateLast(Bar(
+        time: c.bars[29].time + 60000, open: 1, high: 300, low: 1, close: 2));
+    expect(c.seriesBars.length, 31);
+    expect(c.seriesBars.close(30), HeikinAshi(c.bars).close(30));
+    expect(c.priceRange.query(0, 30).high, 300);
+    c.prependBars([
+      Bar(time: c.bars[0].time - 60000, open: 1, high: 1, low: 1, close: 1)
+    ]);
+    expect(c.seriesBars.length, 32);
+    expect(c.seriesBars.open(1), HeikinAshi(c.bars).open(1));
+    c.chartType = ChartType.candles;
+    expect(identical(c.seriesBars, c.bars), isTrue);
+  });
+
+  test('line types autoscale on closes', () {
+    final c = TradingChartController()..setBars(sampleBars(30));
+    final closes = [for (var i = 0; i < 30; i++) c.bars.close(i)];
+    c.chartType = ChartType.line;
+    expect(c.priceRange.query(0, 29), (
+      low: closes.reduce((a, b) => a < b ? a : b),
+      high: closes.reduce((a, b) => a > b ? a : b),
+    ));
+    c.updateLast(at(c.bars[29].time + 60000, 500));
+    expect(c.priceRange.query(0, 30).high, 500);
+    c.chartType = ChartType.candles;
+    expect(c.priceRange.query(0, 29).high,
+        greaterThan(closes.reduce((a, b) => a > b ? a : b)));
+  });
+
+  test('interval: guessed from the last bars, settable, validated', () {
+    final c = TradingChartController();
+    expect(c.interval, isNull);
+    c.setBars([at(0, 1)]);
+    expect(c.interval, isNull);
+    c.setBars([at(0, 1), at(120000, 1), at(180000, 1)]);
+    expect(c.interval, const Duration(minutes: 1));
+    c.interval = const Duration(hours: 1);
+    expect(c.interval, const Duration(hours: 1));
+    expect(() => c.interval = Duration.zero, throwsArgumentError);
+    c.interval = null;
+    expect(c.interval, const Duration(minutes: 1));
+  });
+
+  test('setScale stores per pane and rejects bad input unchanged', () {
+    final c = TradingChartController();
+    c.setScale('main', const PriceScaleSettings(mode: ScaleMode.log));
+    expect(c.panes.main.scale.mode, ScaleMode.log);
+    expect(() => c.setScale('main', const PriceScaleSettings(auto: false)),
+        throwsArgumentError);
+    expect(() => c.setScale('nope', const PriceScaleSettings()),
+        throwsArgumentError);
+    expect(c.panes.main.scale.mode, ScaleMode.log);
+  });
+
+  test('template carries chartType and pane scales', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    c.chartType = ChartType.heikinAshi;
+    c.setScale('main', const PriceScaleSettings(mode: ScaleMode.percent));
+    final d = TradingChartController()..setBars(sampleBars(10));
+    d.applyTemplate(c.template);
+    expect(d.chartType, ChartType.heikinAshi);
+    expect(d.panes.main.scale.mode, ScaleMode.percent);
+    expect(d.seriesBars.close(9), HeikinAshi(d.bars).close(9));
+    final bad = ChartTemplate(
+        theme: ChartTheme.dark,
+        panes: const PaneLayout(
+            [Pane(id: 'main', scale: PriceScaleSettings(auto: false))]));
+    expect(() => d.applyTemplate(bad), throwsArgumentError);
+    expect(d.chartType, ChartType.heikinAshi);
+  });
 }

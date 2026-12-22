@@ -34,9 +34,44 @@ class TradingChartController extends ChangeNotifier {
   /// Pointer position in the chart box (local pixels); null when hidden.
   final ValueNotifier<Offset?> crosshair = ValueNotifier(null);
 
-  /// Low/high of every bar, for autoscale.
+  /// Low/high of every bar, and close of every bar.
   final _priceRange = RangeMinMax();
-  RangeQuery get priceRange => _priceRange;
+  final _closeRange = RangeMinMax();
+
+  /// Heikin Ashi bars and their low/high, only while that type is on.
+  ({HeikinAshi bars, RangeMinMax range})? _ha;
+
+  ChartType _chartType = ChartType.candles;
+  Duration? _interval;
+
+  /// Low/high for autoscaling the main pane: the drawn bars' lows and highs,
+  /// or their closes for the line family ([ChartType.fitsCloses]).
+  RangeQuery get priceRange =>
+      _ha?.range ?? (_chartType.fitsCloses ? _closeRange : _priceRange);
+
+  /// The bars the main pane draws: [bars], or Heikin Ashi bars for
+  /// [ChartType.heikinAshi]. Indicators always read [bars].
+  BarData get seriesBars => _ha?.bars ?? _bars;
+
+  ChartType get chartType => _chartType;
+  set chartType(ChartType value) {
+    if (value == _chartType) return;
+    _chartType = value;
+    _syncHeikinAshi();
+    notifyListeners();
+  }
+
+  /// Length of one bar, for the countdown. When not set it is guessed: the
+  /// smallest gap among the last 50 bars (null with fewer than 2 bars).
+  /// Throws [ArgumentError] for zero or negative durations.
+  Duration? get interval => _interval ?? _guessInterval();
+  set interval(Duration? value) {
+    if (value != null && value <= Duration.zero) {
+      throw ArgumentError.value(value, 'interval', 'must be > 0');
+    }
+    _interval = value;
+    notifyListeners();
+  }
 
   final List<_Active> _active = [];
   int _epoch = 0;
@@ -113,6 +148,12 @@ class TradingChartController extends ChangeNotifier {
     }
     final i = _bars.length - 1;
     _priceRange.set(i, bar.low, bar.high);
+    _closeRange.set(i, bar.close, bar.close);
+    final ha = _ha;
+    if (ha != null) {
+      ha.bars.update();
+      ha.range.set(i, ha.bars.low(i), ha.bars.high(i));
+    }
     for (final a in _active) {
       _update(a, i);
     }
@@ -176,13 +217,24 @@ class TradingChartController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets pane [paneId]'s price axis. Throws [ArgumentError] (changing
+  /// nothing) for an unknown pane or a manual range that is not finite
+  /// min < max.
+  void setScale(String paneId, PriceScaleSettings s) {
+    final error = s.check();
+    if (error != null) throw ArgumentError(error);
+    _panes = _panes.withScale(paneId, s);
+    notifyListeners();
+  }
+
   void scrollToLast() =>
       viewport.value = viewport.value.followLast(_bars.length);
 
   ChartTemplate get template => ChartTemplate(
       theme: _theme,
       indicators: [for (final a in _active) a.indicator],
-      panes: _panes);
+      panes: _panes,
+      chartType: _chartType);
 
   /// Replaces theme, indicators and panes. Throws [ArgumentError] (changing
   /// nothing) if two indicators share an id or the panes do not hold exactly
@@ -201,6 +253,8 @@ class TradingChartController extends ChangeNotifier {
     _active.forEach(_recompute);
     _panes = t.panes;
     _theme = t.theme;
+    _chartType = t.chartType;
+    _syncHeikinAshi();
     notifyListeners();
   }
 
@@ -218,7 +272,28 @@ class TradingChartController extends ChangeNotifier {
 
   void _rebuildAll() {
     _priceRange.build(_bars.length, bars.low, bars.high);
+    _closeRange.build(_bars.length, bars.close, bars.close);
+    _syncHeikinAshi();
     _active.forEach(_recompute);
+  }
+
+  void _syncHeikinAshi() {
+    if (_chartType != ChartType.heikinAshi) {
+      _ha = null;
+      return;
+    }
+    final ha = HeikinAshi(_bars);
+    _ha = (bars: ha, range: RangeMinMax()..build(ha.length, ha.low, ha.high));
+  }
+
+  Duration? _guessInterval() {
+    final n = _bars.length;
+    if (n < 2) return null;
+    var gap = double.infinity;
+    for (var i = math.max(1, n - 50); i < n; i++) {
+      gap = math.min(gap, _bars.time(i) - _bars.time(i - 1));
+    }
+    return Duration(milliseconds: gap.toInt());
   }
 
   void _recompute(_Active a) {
