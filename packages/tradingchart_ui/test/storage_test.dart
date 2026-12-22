@@ -172,7 +172,7 @@ void main() {
       expect(errors, hasLength(5));
     });
 
-    testWidgets('a failed read is made up for with the next change',
+    testWidgets('what a failed read has not seen is never replaced',
         (tester) async {
       make();
       storage
@@ -185,8 +185,13 @@ void main() {
         ..save('old', () => 1)
         ..save('new', () => 2);
       await saver.flush();
-      expect(storage.values, {'old.bad': '7', 'old': '1', 'new': '2'});
-      expect(errors, ['busy', 'busy']);
+      expect(storage.values, {'old': '7', 'new': '2'});
+      expect(errors, ['busy', 'busy', isStateError]);
+      // Read after all: from now on it is saved.
+      expect(await saver.load('old', parse), 7);
+      saver.save('old', () => 8);
+      await saver.flush();
+      expect(storage.values, {'old': '8', 'new': '2'});
     });
 
     testWidgets('a failed write is tried with the next change', (tester) async {

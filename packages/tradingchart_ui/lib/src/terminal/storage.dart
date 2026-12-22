@@ -21,7 +21,7 @@ class MemoryStorage implements TerminalStorage {
 }
 
 /// Reads and writes JSON: changes together, in order, and never over
-/// something that could not be read and copied.
+/// something that could not be read, or is broken and has no copy.
 class StateSaver {
   StateSaver(this.storage, this.onError);
 
@@ -33,13 +33,23 @@ class StateSaver {
 
   /// Keys that were read, or whose text is safe in a copy.
   final _ready = <String>{};
+
+  /// Keys whose last reading failed: what is there may well be good.
+  final _unread = <String>{};
   Timer? _timer;
   Future<void> _writing = Future.value();
 
-  /// The value under [key], or null when there is none or [parse] throws.
+  /// Whether the last [load] of [key] could not read it. Until one can,
+  /// nothing that is stored there is replaced.
+  bool isUnread(String key) => _unread.contains(key);
+
+  /// The value under [key], or null when there is none, it cannot be read or
+  /// [parse] throws.
   Future<T?> load<T>(String key, T Function(Object? json) parse) async {
+    _unread.add(key);
     try {
       final text = await storage.read(key);
+      _unread.remove(key);
       T? value;
       if (text != null) {
         try {
@@ -73,6 +83,23 @@ class StateSaver {
     _ready.add(key);
   }
 
+  /// Whether [key] may be written: not over something nobody has seen.
+  Future<bool> _mayWrite(String key) async {
+    if (_unread.contains(key)) {
+      if (await storage.read(key) != null) {
+        onError(
+            StateError('"$key" could not be read at first: '
+                'it is kept, and changes to it are not saved'),
+            StackTrace.current);
+        return false;
+      }
+      _unread.remove(key);
+      _ready.add(key);
+    }
+    if (!_ready.contains(key)) await _copy(key);
+    return true;
+  }
+
   /// Writes [value] 500 ms after the last change.
   void save(String key, Object? Function() value) {
     _changed[key] = value;
@@ -92,9 +119,7 @@ class StateSaver {
     return _writing = _writing.then((_) async {
       for (final MapEntry(:key, value: text) in texts.entries) {
         try {
-          // It could not be read before: what is there must not get lost.
-          if (!_ready.contains(key)) await _copy(key);
-          await storage.write(key, text);
+          if (await _mayWrite(key)) await storage.write(key, text);
         } catch (e, s) {
           onError(e, s);
           _changed.putIfAbsent(key, () => values[key]!);

@@ -140,6 +140,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _loader = _newLoader();
     _infos.clear();
     _drawn = null;
+    _finding = false;
     _run++;
     // The chart may not hear of it while this builds.
     scheduleMicrotask(() {
@@ -162,8 +163,19 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   // Saving.
 
+  /// Tries a few times: storage can be busy for a moment.
+  Future<T?> _load<T>(String key, T Function(Object? json) parse) async {
+    var value = await _saver.load(key, parse);
+    for (var ms = 200; ms <= 800 && _saver.isUnread(key); ms *= 2) {
+      await Future<void>.delayed(Duration(milliseconds: ms));
+      if (!mounted) return null;
+      value = await _saver.load(key, parse);
+    }
+    return value;
+  }
+
   Future<void> _read() async {
-    final saved = await _saver.load('terminal', TerminalState.fromJson);
+    final saved = await _load('terminal', TerminalState.fromJson);
     if (!mounted) return;
     final template = saved?.template;
     if (template != null) {
@@ -272,7 +284,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _infos[s.id] = s;
     _set(_state!.opened(s.id));
     final drawings = _drawings[s.id] ??
-        await _saver.load('drawings/${s.id}',
+        await _load('drawings/${s.id}',
             (json) => DrawingSet.fromJson(json, _c.drawingTools));
     if (run != _run) return;
     if (drawings != null) _drawings[s.id] = drawings;

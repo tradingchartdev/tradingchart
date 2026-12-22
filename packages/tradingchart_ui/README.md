@@ -91,7 +91,7 @@ class PrefsStorage implements TerminalStorage {
 If your layout moves the terminal to another place in the widget tree, give it a `GlobalKey`, so it
 goes on instead of starting again.
 
-Saved data that cannot be read is copied to `<key>.bad` before anything is written over it.
+Saved data that is broken is copied to `<key>.bad` before anything is written over it. If `read` keeps throwing, what is stored stays as it is: the terminal starts with its defaults, and changes are not saved over it.
 
 ## Full control: TradingChartScaffold
 

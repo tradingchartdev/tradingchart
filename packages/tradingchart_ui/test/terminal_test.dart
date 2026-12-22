@@ -275,6 +275,49 @@ void main() {
     expect(row('CCC'), findsOneWidget);
   });
 
+  testWidgets('reading fails at first: the saved lists are not lost',
+      (tester) async {
+    for (final (fails, shown) in [(1, true), (99, false)]) {
+      final flaky = FlakyStorage();
+      final good = jsonEncode(TerminalState(watchlists: const [
+        Watchlist('Precious', [WatchSymbol('CCC')])
+      ], symbol: 'CCC'));
+      final drawings = jsonEncode(const DrawingSet([line]));
+      flaky.values.addAll({'terminal': good, 'drawings/CCC': drawings});
+      flaky.fails = fails;
+      await open(tester, store: flaky);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(errors, isNotEmpty);
+      expect(find.text('Precious'), shown ? findsOneWidget : findsNothing);
+      expect(row('AAA'), shown ? findsNothing : findsOneWidget);
+      // Reading works again; the user goes on.
+      flaky.fails = 0;
+      chart(tester).theme = ChartTheme.light;
+      await tester.pump(const Duration(seconds: 1));
+      expect(flaky.values['terminal'], contains('Precious'));
+      expect(flaky.values['drawings/CCC'], drawings);
+    }
+  });
+
+  testWidgets('one failed read of drawings does not replace them',
+      (tester) async {
+    final flaky = FlakyStorage()
+      ..values['drawings/BBB'] = jsonEncode(const DrawingSet([line]));
+    await open(tester, store: flaky);
+    flaky.fails = 1;
+    await pick(tester, 'BBB');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(drawn(tester), ['x']);
+    chart(tester).addDrawing(const Drawing(
+        id: 'y', tool: 'horizontalLine', anchors: [(time: 0, price: 1)]));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        flaky.values['drawings/BBB'], allOf(contains('"x"'), contains('"y"')));
+  });
+
   testWidgets('broken saved data', (tester) async {
     storage.values['terminal'] = '{broken';
     storage.values['drawings/AAA'] = '7';
@@ -409,6 +452,12 @@ void main() {
     expect(find.byType(SymbolSearch), findsNothing);
     expect(old.live.every((l) => !l.$2.hasListener), isTrue);
     expect(old.quoteStreams.every((q) => !q.$2.hasListener), isTrue);
+    // The search can be opened again.
+    await tester.tap(button('Symbol search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SymbolSearch), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     // The open symbol is unknown now: the first known one of the list.
     expect(scaffold(tester).title, 'BBB');
     expect(row('AAA'), findsOneWidget);
@@ -460,6 +509,15 @@ void main() {
 Future<void> pickTimeframe(WidgetTester tester, String label) async {
   await tester.tap(button(label));
   await settle(tester);
+}
+
+/// Fails the next [fails] reads.
+class FlakyStorage extends MemoryStorage {
+  int fails = 0;
+
+  @override
+  Future<String?> read(String key) async =>
+      fails-- > 0 ? throw StateError('busy') : super.read(key);
 }
 
 class SlowStorage extends MemoryStorage {
