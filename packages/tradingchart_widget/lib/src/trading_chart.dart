@@ -126,7 +126,7 @@ class TradingChartState extends State<TradingChart>
   void initState() {
     super.initState();
     _makePainters();
-    _input = DrawingInput(_c);
+    _input = DrawingInput(_c, formatPrice: (p) => _formatPrice(p));
     _listen(_c);
     _startClock();
   }
@@ -189,7 +189,7 @@ class TradingChartState extends State<TradingChart>
     if (old.controller != widget.controller) {
       _unlisten(old.controller);
       _abandonDrag(old.controller);
-      _input = DrawingInput(_c);
+      _input = DrawingInput(_c, formatPrice: (p) => _formatPrice(p));
       _listen(_c);
     }
     if (old.controller != widget.controller ||
@@ -221,7 +221,7 @@ class TradingChartState extends State<TradingChart>
         widget.timeFormatter ?? (t) => formatTimeFull(t + offset);
     _background = BackgroundPainter(_c,
         formatPrice: _formatPrice, timeZoneOffset: widget.timeZoneOffset);
-    _series = SeriesPainter(_c);
+    _series = SeriesPainter(_c, formatPrice: _formatPrice);
     _overlay = OverlayPainter(_c,
         formatPrice: _formatPrice,
         formatTime: formatTime,
@@ -468,7 +468,7 @@ class TradingChartState extends State<TradingChart>
     if (_drawPointer != null) {
       if (e.pointer == _drawPointer) {
         _drawPointer = null;
-        if (_input.up(e) && e is PointerUpEvent) _tap(e);
+        if (_input.up(e, _scene) && e is PointerUpEvent) _tap(e);
         _release();
       }
       return;

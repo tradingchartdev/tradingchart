@@ -6,6 +6,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'controller.dart';
 import 'drawing_controls.dart';
+import 'legend.dart';
 import 'render/drawing_painter.dart';
 import 'render/scene.dart';
 
@@ -23,9 +24,10 @@ double _slop(PointerDeviceKind kind) =>
 /// Pointer handling for drawings. TradingChartState asks it before its own
 /// gestures; methods that return true took the event.
 final class DrawingInput {
-  DrawingInput(this.c);
+  DrawingInput(this.c, {required this.formatPrice});
 
   final TradingChartController c;
+  final PriceFormatter formatPrice;
 
   Offset _start = Offset.zero;
   bool _moved = false;
@@ -45,8 +47,7 @@ final class DrawingInput {
     if (c.activeTool != null) {
       final p = c.placing.value;
       if (e.kind != PointerDeviceKind.touch || p == null) return false;
-      _pendingFrom =
-          scene.space(c, scene.paneFor(p.paneId)).toPixel(p.anchors.last);
+      _pendingFrom = _space(p, scene).toPixel(p.anchors.last);
       return true;
     }
     final tol = hitTolerance(e.kind);
@@ -90,35 +91,30 @@ final class DrawingInput {
     if (from != null) {
       final p = c.placing.value;
       if (p == null) return;
-      final pane = scene.paneFor(p.paneId);
-      c.movePendingAnchor(scene.space(c, pane).toAnchor(snap(
-          Offset(from.x + delta.dx, from.y + delta.dy), pane, scene,
-          ref: _lastPlaced(scene))));
+      _movePending(p, Offset(from.x + delta.dx, from.y + delta.dy), scene);
       return;
     }
     final g = _drag;
     final d = g == null ? null : c.drawings.value.byId(g.id);
     if (g == null || d == null) return;
     final pane = scene.paneFor(d.paneId);
-    final space = scene.space(c, pane);
+    final space = _space(d, scene);
     final h = g.handle;
     final from0 = g.from.anchors;
     if (h == null) {
-      // One whole-bar step for all anchors keeps the shape as it is.
-      final bars = (delta.dx / scene.viewport.barSpacing).round();
       c.dragDrawing(d.copyWith(anchors: [
-        for (final a in from0) _shifted(space, a, bars, delta.dy),
+        for (final a in from0) space.shift(a, delta.dx, delta.dy),
       ]));
     } else if (h < d.anchors.length) {
       final ref =
           from0.length > 1 ? space.toPixel(from0[h == 0 ? 1 : h - 1]) : null;
       c.dragDrawing(d.copyWith(
-          anchors: [...d.anchors]..[h] =
-              space.toAnchor(snap(e.localPosition, pane, scene, ref: ref))));
+          anchors: [...d.anchors]..[h] = space
+              .toAnchor(snap(e.localPosition, pane, scene, space, ref: ref))));
     }
   }
 
-  bool up(PointerEvent e) {
+  bool up(PointerEvent e, ChartScene scene) {
     final from = _pendingFrom;
     _pendingFrom = null;
     if (_drag != null) {
@@ -128,7 +124,7 @@ final class DrawingInput {
     if (e is! PointerUpEvent) return false;
     final p = c.placing.value;
     if (from != null && _moved && p != null) {
-      c.placeAnchor(p.anchors.last, p.paneId);
+      c.placeAnchor(p.anchors.last, p.paneId, space: _space(p, scene));
     }
     return !_moved;
   }
@@ -155,10 +151,14 @@ final class DrawingInput {
       return true;
     }
     final pane = p == null ? scene.panes[j] : scene.paneFor(p.paneId);
+    final space = scene
+        .space(c, pane, formatPrice)
+        .fixedIf(c.drawingTools[type]?.paneFixed ?? false);
     c.placeAnchor(
-        scene.space(c, pane).toAnchor(
-            snap(e.localPosition, pane, scene, ref: _lastPlaced(scene))),
-        p?.paneId ?? pane.pane.id);
+        space.toAnchor(
+            snap(e.localPosition, pane, scene, space, ref: _lastPlaced(scene))),
+        p?.paneId ?? pane.pane.id,
+        space: space);
     return true;
   }
 
@@ -166,15 +166,25 @@ final class DrawingInput {
   void hover(Offset pos, ChartScene scene) {
     final p = c.placing.value;
     if (c.activeTool == null || p == null) return;
-    final pane = scene.paneFor(p.paneId);
-    c.movePendingAnchor(scene
-        .space(c, pane)
-        .toAnchor(snap(pos, pane, scene, ref: _lastPlaced(scene))));
+    _movePending(p, pos, scene);
   }
 
+  void _movePending(Drawing p, Offset pos, ChartScene scene) {
+    final space = _space(p, scene);
+    c.movePendingAnchor(space.toAnchor(snap(
+        pos, scene.paneFor(p.paneId), scene, space,
+        ref: _lastPlaced(scene))));
+  }
+
+  /// Where [d] is: its pane, and its tool's kind of anchors.
+  PaneSpace _space(Drawing d, ChartScene scene) => scene
+      .space(c, scene.paneFor(d.paneId), formatPrice)
+      .fixedIf(c.drawingTools[d.tool]?.paneFixed ?? false);
+
   /// [pos] after the Shift angle lock (45 degree steps around [ref]) and the
-  /// magnet (main pane only).
-  Pt snap(Offset pos, PaneScene pane, ChartScene scene, {Pt? ref}) {
+  /// magnet (main pane only, not for pane-fixed tools).
+  Pt snap(Offset pos, PaneScene pane, ChartScene scene, PaneSpace space,
+      {Pt? ref}) {
     var x = pos.dx, y = pos.dy;
     if (ref != null && HardwareKeyboard.instance.isShiftPressed) {
       final dx = x - ref.x, dy = y - ref.y;
@@ -184,7 +194,10 @@ final class DrawingInput {
       y = ref.y + math.sin(a) * len;
     }
     final m = c.magnet;
-    if (m == MagnetMode.off || !pane.isMain || c.bars.isEmpty) {
+    if (m == MagnetMode.off ||
+        space.paneFixed ||
+        !pane.isMain ||
+        c.bars.isEmpty) {
       return (x: x, y: y);
     }
     final i = scene.viewport.xToIndex(x, scene.frame.plotWidth).round();
@@ -209,7 +222,7 @@ final class DrawingInput {
     final p = c.placing.value;
     final n = c.placedAnchors;
     if (p == null || n == 0) return null;
-    return scene.space(c, scene.paneFor(p.paneId)).toPixel(p.anchors[n - 1]);
+    return _space(p, scene).toPixel(p.anchors[n - 1]);
   }
 
   /// Drawing keys. True when used.
@@ -252,9 +265,10 @@ final class DrawingInput {
     final id = c.selectedDrawing;
     final d = id == null ? null : c.drawings.value.byId(id);
     if (d == null || !isShown(c, d)) return null;
+    if (!c.drawingTools[d.tool]!.hasHandles) return null;
     final pane = scene.paneFor(d.paneId);
     if (!pane.plot.contains(pos)) return null;
-    final space = scene.space(c, pane);
+    final space = _space(d, scene);
     final r = math.max(tol, handleRadius);
     for (var k = 0; k < d.anchors.length; k++) {
       final p = space.toPixel(d.anchors[k]);
@@ -269,20 +283,13 @@ final class DrawingInput {
     final j = scene.frame.paneAt(pos);
     if (j == null) return null;
     final pane = scene.panes[j];
-    final space = scene.space(c, pane);
+    final space = scene.space(c, pane, formatPrice);
     final pt = (x: pos.dx, y: pos.dy);
     for (final (d, tool) in drawingsIn(c, scene, pane).reversed) {
-      if (hitTest(tool.build(d, space), pt, tol)) {
+      if (hitTest(tool.build(d, space.fixedIf(tool.paneFixed)), pt, tol)) {
         return (id: d.id, handle: null);
       }
     }
     return null;
   }
-
-  static Anchor _shifted(PaneSpace space, Anchor a, int bars, double dy) => (
-        time: bars == 0 ? a.time : space.timeOf(space.indexOf(a.time) + bars),
-        price: dy == 0
-            ? a.price
-            : space.scale.yToPrice(space.scale.priceToY(a.price) + dy),
-      );
 }

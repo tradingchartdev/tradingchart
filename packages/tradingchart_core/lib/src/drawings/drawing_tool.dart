@@ -16,8 +16,19 @@ abstract class DrawingTool {
   /// tap or Enter.
   int get anchorCount;
 
-  /// Fewest anchors it draws with. A drawing with fewer is kept but not drawn.
+  /// Fewest anchors it draws with, counting those [complete] adds. A drawing
+  /// with fewer is kept but not drawn.
   int get minAnchors => anchorCount < 0 ? 2 : anchorCount;
+
+  /// Its anchors keep their place in the pane, not on the chart (see
+  /// [PaneSpace.paneFixed]).
+  bool get paneFixed => false;
+
+  /// Whether each anchor has a handle. Without, it only moves as a whole.
+  bool get hasHandles => true;
+
+  /// The anchors to store for the [placed] ones.
+  List<Anchor> complete(List<Anchor> placed, PaneSpace space) => placed;
 
   DrawingStyle get defaultStyle => const DrawingStyle();
   Map<String, Object?> get defaultProps => const {};

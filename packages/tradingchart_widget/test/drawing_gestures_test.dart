@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/src/render/scene.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -604,6 +605,92 @@ void main() {
     await click(tester, const Offset(400, 200));
     expect(c.drawings.value.drawings.length, 1);
   });
+
+  testWidgets('a pane-fixed drawing stays put and can be dragged',
+      (tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const PinnedTool());
+    c.magnet = MagnetMode.strong;
+    c.startDrawing('pinned');
+    await click(tester, const Offset(101, 50));
+    final plot = ChartScene.compute(c, const Size(800, 400)).main.plot;
+    Offset place() {
+      final a = c.drawings.value.drawings.single.anchors.single;
+      return Offset(a.time * plot.width, a.price * plot.height + plot.top);
+    }
+
+    expect(
+        place(), within<Offset>(distance: 0.01, from: const Offset(101, 50)));
+    c.viewport.value = const ChartViewport(barSpacing: 20, rightIndex: 200);
+    c.setScale('main', const PriceScaleSettings().manual(1, 2));
+    await tester.pump();
+    c.select(null);
+    await mouseDrag(tester, const Offset(101, 50), const Offset(33, 30));
+    expect(
+        place(), within<Offset>(distance: 0.01, from: const Offset(134, 80)));
+  });
+
+  testWidgets('a tool can store more anchors than it takes clicks',
+      (tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const OneClickTool());
+    c.startDrawing('oneClick');
+    await click(tester, const Offset(300, 150));
+    final d = c.drawings.value.drawings.single;
+    expect(d.anchors.length, 3);
+    expectAt(c, d.anchors[2], const Offset(380, 150));
+    c.undo();
+    expect(c.drawings.value.drawings, isEmpty);
+    c.startDrawing('oneClick');
+    expect(
+        () => c.placeAnchor((time: 0, price: 1), 'main'), throwsArgumentError);
+    expect(c.placing.value, isNull);
+    expect(c.activeTool, 'oneClick');
+  });
+
+  testWidgets('a tool without handles only moves as a whole', (tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const PlainTool());
+    c.addDrawing(Drawing(id: 'p', tool: 'plain', anchors: [
+      anchorAt(c, const Offset(300, 150)),
+      anchorAt(c, const Offset(500, 250)),
+    ]));
+    c.select('p');
+    await mouseDrag(tester, const Offset(300, 150), const Offset(40, 0));
+    final a = c.drawings.value.byId('p')!.anchors;
+    expectAt(c, a[0], const Offset(340, 150));
+    expectAt(c, a[1], const Offset(540, 250));
+  });
+
+  testWidgets('tools format prices like the chart does', (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(500));
+    final seen = <String>{};
+    c.drawingTools.register(PriceProbe(seen));
+    c.addDrawing(
+        const Drawing(id: 'p', tool: 'probe', anchors: [(time: 0, price: 1)]));
+    c.select('p');
+    await tester.pumpWidget(
+        host(TradingChart(controller: c, priceFormatter: (p) => 'P$p')));
+    await click(tester, const Offset(300, 150));
+    c.startDrawing('probe');
+    c.movePendingAnchor((time: 0, price: 1));
+    await tester.pump();
+    expect(seen, {'P1.0'});
+  });
+}
+
+final class PriceProbe extends DrawingTool {
+  const PriceProbe(this.seen);
+  final Set<String> seen;
+  @override
+  String get type => 'probe';
+  @override
+  int get anchorCount => 1;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) {
+    seen.add(space.formatPrice(d.anchors[0].price));
+    return const [];
+  }
 }
 
 /// Shows a chart and disposes its controller when removed.

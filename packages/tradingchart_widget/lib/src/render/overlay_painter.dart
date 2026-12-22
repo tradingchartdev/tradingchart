@@ -107,8 +107,9 @@ class OverlayPainter extends CustomPainter {
     final p = c.placing.value;
     if (p != null) {
       final pane = scene.paneFor(p.paneId);
-      final space = scene.space(c, pane);
       final tool = c.drawingTools[p.tool];
+      final space =
+          scene.space(c, pane, formatPrice).fixedIf(tool?.paneFixed ?? false);
       canvas
         ..save()
         ..clipRect(pane.plot);
@@ -124,8 +125,10 @@ class OverlayPainter extends CustomPainter {
             p.style,
             pane.plot);
       }
-      for (final a in p.anchors) {
-        _handle(canvas, space.toPixel(a), p.style.lineColor);
+      if (tool?.hasHandles ?? true) {
+        for (final a in p.anchors) {
+          _handle(canvas, space.toPixel(a), p.style.lineColor);
+        }
       }
       canvas.restore();
     }
@@ -133,11 +136,14 @@ class OverlayPainter extends CustomPainter {
     final d = id == null ? null : c.drawings.value.byId(id);
     if (d == null || !isShown(c, d)) return;
     final pane = scene.paneFor(d.paneId);
-    final space = scene.space(c, pane);
+    final tool = c.drawingTools[d.tool]!;
+    final space = scene.space(c, pane).fixedIf(tool.paneFixed);
     canvas
       ..save()
       ..clipRect(pane.plot);
-    for (final a in d.anchors) {
+    // Without handles, both ends still show that it is selected.
+    for (final a
+        in tool.hasHandles ? d.anchors : [d.anchors.first, d.anchors.last]) {
       _handle(canvas, space.toPixel(a), d.style.lineColor);
     }
     canvas.restore();
