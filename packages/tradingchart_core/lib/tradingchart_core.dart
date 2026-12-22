@@ -9,6 +9,7 @@ export 'src/drawings/drawing_history.dart';
 export 'src/drawings/drawing_set.dart';
 export 'src/drawings/drawing_tool.dart';
 export 'src/drawings/pane_space.dart';
+export 'src/drawings/props.dart';
 export 'src/drawings/tools/lines.dart';
 export 'src/drawings/tools/shapes.dart';
 export 'src/drawings/shape.dart';

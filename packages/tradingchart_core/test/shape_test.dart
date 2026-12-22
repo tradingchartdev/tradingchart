@@ -77,4 +77,34 @@ void main() {
     expect(ray.left, double.negativeInfinity);
     expect(ray.right, double.infinity);
   });
+
+  test('ellipsePoints lie on the ellipse', () {
+    const c = (x: 50.0, y: 50.0);
+    final pts = ellipsePoints(c, 10, 5);
+    expect(pts.first, (x: 60.0, y: 50.0));
+    for (final p in pts) {
+      final u = (p.x - 50) / 10, v = (p.y - 50) / 5;
+      expect(u * u + v * v, closeTo(1, 1e-9));
+    }
+    final quarter = ellipsePoints(c, 10, 10, sweep: math.pi / 2);
+    expect(quarter.last.x, closeTo(50, 1e-9));
+    expect(quarter.last.y, closeTo(60, 1e-9));
+  });
+
+  test('shapes with unusable coordinates are not drawn, hit or measured', () {
+    const good = Segment((x: 0, y: 0), (x: 10, y: 0));
+    const last = Polyline([(x: 5, y: 5), (x: 9, y: 9)]);
+    const bad = <Shape>[
+      Segment((x: double.nan, y: 0), (x: 10, y: 0)),
+      Segment((x: 0, y: double.infinity), (x: 10, y: 0)),
+      Polygon([(x: 0, y: 0), (x: 1e9, y: 0)]),
+      Ellipse((x: 0, y: 0), double.infinity, 1),
+      Arc((x: 0, y: 0), 1, double.nan, 1),
+      TextShape((x: double.nan, y: 0), 'x', size: 10),
+    ];
+    expect(drawable([good, ...bad, last]), [good, last]);
+    expect(hitTest(bad, (x: 5, y: 0), 8), isFalse);
+    expect(shapeBounds([...bad, good]),
+        (left: 0.0, top: 0.0, right: 10.0, bottom: 0.0));
+  });
 }
