@@ -1,14 +1,21 @@
+import 'dart:convert';
+
 import 'drawing.dart';
 
 /// Tools read [Drawing.props] while painting, so these never throw: a value
 /// of the wrong type gives the fallback, and sizes are capped.
 
-/// Text, cut at 2000 characters.
+/// Text, cut at 2000 characters. Half characters (lone surrogates), which
+/// Flutter refuses to draw, become U+FFFD.
 String textProp(Drawing d, String key, String fallback) {
   final v = d.props[key];
   if (v is! String) return fallback;
-  return v.length > 2000 ? v.substring(0, 2000) : v;
+  if (v.length <= 2000) return _wellFormed(v);
+  final splits = v.codeUnitAt(1999) & 0xFC00 == 0xD800;
+  return _wellFormed(v.substring(0, splits ? 1999 : 2000));
 }
+
+String _wellFormed(String s) => utf8.decode(utf8.encode(s));
 
 /// A finite number.
 double numProp(Drawing d, String key, double fallback) {

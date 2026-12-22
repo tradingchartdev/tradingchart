@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/painting.dart';
@@ -65,6 +66,40 @@ List<(Drawing, DrawingTool)> drawingsIn(
   return t0 <= t1 ? (t0, t1) : null;
 }
 
+/// [points] cut to [r], as one area.
+List<Pt> clipArea(List<Pt> points, Rect r) {
+  // One edge at a time; [side] is positive inside.
+  List<Pt> cut(List<Pt> pts, double Function(Pt) side) {
+    final out = <Pt>[];
+    for (var i = 0; i < pts.length; i++) {
+      final a = pts[i], b = pts[(i + 1) % pts.length];
+      final da = side(a), db = side(b);
+      if (da >= 0) out.add(a);
+      if ((da >= 0) != (db >= 0)) {
+        final t = da / (da - db);
+        out.add((x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t));
+      }
+    }
+    return out;
+  }
+
+  var pts = cut(points, (p) => p.x - r.left);
+  pts = cut(pts, (p) => r.right - p.x);
+  pts = cut(pts, (p) => p.y - r.top);
+  return cut(pts, (p) => r.bottom - p.y);
+}
+
+/// Whether a canvas, which counts in 32 bit floats, would misplace [points].
+bool _isFar(List<Pt> points) =>
+    points.any((p) => p.x.abs() > 1e6 || p.y.abs() > 1e6);
+
+/// How far a text can reach past its estimated box: wide scripts and tall
+/// fonts need more room.
+double _textRoom(TextShape s) {
+  final t = textBox(s);
+  return t.right - t.left + t.bottom - t.top + s.padding;
+}
+
 /// Paints tool shapes in a drawing's style. Reuses its paints and buffer.
 final class ShapePainter {
   final _stroke = Paint()
@@ -86,7 +121,11 @@ final class ShapePainter {
   /// [plot]; the caller clips the canvas too.
   void paint(Canvas canvas, List<Shape> shapes, DrawingStyle style, Rect plot) {
     final box = shapeBounds(shapes);
-    final area = plot.inflate(style.lineWidth + 2);
+    var room = style.lineWidth + 2;
+    for (final s in shapes) {
+      if (s is TextShape) room = math.max(room, _textRoom(s));
+    }
+    final area = plot.inflate(room);
     if (box == null ||
         box.left > area.right ||
         box.right < area.left ||
@@ -104,7 +143,10 @@ final class ShapePainter {
         case FillShape(:final points):
           if (points.length < 3) continue;
           _fill.color = Color(s.color ?? style.fillColor);
-          canvas.drawPath(_path(points, true), _fill);
+          final near =
+              _isFar(points) ? clipArea(points, plot.inflate(10)) : points;
+          if (near.isEmpty) continue;
+          canvas.drawPath(_path(near, true), _fill);
         case Segment(:final a, :final b, :final extendStart, :final extendEnd):
           _segment(a, b, extendStart ? double.negativeInfinity : 0,
               extendEnd ? double.infinity : 1, plot, s.dash ?? style.dash);
@@ -146,11 +188,9 @@ final class ShapePainter {
               false,
               _stroke);
         case TextShape():
-          // The estimated box, doubled: wide scripts need more room.
           final t = textBox(s);
-          final room = t.right - t.left + s.padding;
           if (!Rect.fromLTRB(t.left, t.top, t.right, t.bottom)
-              .inflate(room)
+              .inflate(_textRoom(s))
               .overlaps(plot)) {
             continue;
           }
@@ -182,7 +222,7 @@ final class ShapePainter {
       Canvas canvas, List<Pt> points, bool close, Rect plot, LineDash dash) {
     if (points.length < 2) return;
     // Overlapping round caps would show as dots in a translucent colour.
-    if (dash == LineDash.solid && _stroke.color.a < 1) {
+    if (dash == LineDash.solid && _stroke.color.a < 1 && !_isFar(points)) {
       canvas.drawPath(_path(points, close), _stroke);
       return;
     }

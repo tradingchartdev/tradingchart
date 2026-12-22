@@ -97,7 +97,7 @@ void main() {
     const bad = <Shape>[
       Segment((x: double.nan, y: 0), (x: 10, y: 0)),
       Segment((x: 0, y: double.infinity), (x: 10, y: 0)),
-      Polygon([(x: 0, y: 0), (x: 1e9, y: 0)]),
+      Polygon([(x: 0, y: 0), (x: 1e13, y: 0)]),
       Ellipse((x: 0, y: 0), double.infinity, 1),
       Arc((x: 0, y: 0), 1, double.nan, 1),
       TextShape((x: double.nan, y: 0), 'x', size: 10),
@@ -106,5 +106,20 @@ void main() {
     expect(hitTest(bad, (x: 5, y: 0), 8), isFalse);
     expect(shapeBounds([...bad, good]),
         (left: 0.0, top: 0.0, right: 10.0, bottom: 0.0));
+  });
+
+  test('lines anchored years off the screen still count', () {
+    // A year of one-minute bars at 30 px each.
+    const far = Segment((x: -1.6e7, y: 50), (x: -1.6e7 + 1, y: 50),
+        extendStart: true, extendEnd: true);
+    const fill = FillShape([
+      (x: -1.6e7, y: 0),
+      (x: 100, y: 0),
+      (x: 100, y: 100),
+      (x: -1.6e7, y: 100),
+    ]);
+    expect(drawable(const [far, fill]), const [far, fill]);
+    expect(hitTest(const [far], (x: 200, y: 50), 8), isTrue);
+    expect(hitTest(const [fill], (x: 50, y: 50), 8), isTrue);
   });
 }

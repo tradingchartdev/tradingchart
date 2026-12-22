@@ -74,6 +74,13 @@ void main() {
       [for (var i = 0; i < n; i++) at(i * 3, 50)], // one price
       [for (var i = 0; i < n; i++) at(i * 3, i.isOdd ? -40 : 0)],
       [for (var i = 0; i < n; i++) (time: i * 1e15, price: i * 1e300)],
+      [
+        for (var i = 0; i < n; i++)
+          (
+            time: i.isOdd ? 1.7e308 : -1.7e308,
+            price: i.isOdd ? 1.7e308 : -1.7e308
+          )
+      ],
     ];
   }
 

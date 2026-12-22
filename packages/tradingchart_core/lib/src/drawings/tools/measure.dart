@@ -28,6 +28,7 @@ String _priceText(Drawing d, PaneSpace s) =>
 String _timeText(Drawing d, PaneSpace s) {
   final [from, to, ...] = d.anchors;
   final ms = to.time - from.time;
+  if (!ms.isFinite) return barsText(s, from, to);
   final m = (ms.abs() / 60000).floor();
   final parts = [
     if (m >= 1440) '${m ~/ 1440}d',

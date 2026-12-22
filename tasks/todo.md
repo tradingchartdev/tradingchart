@@ -11,5 +11,5 @@
 - [x] 10 Patterns
 - [x] 11 Shapes
 - [x] 12 Text, measure, icon
-- [ ] 13 Whole registry, benchmark, example, docs, final review
+- [x] 13 Whole registry, benchmark, example, docs, final review
 Plans 1-3 done and merged. Next plan: 5 tradingchart_ui (drawing tools on the right, instrument list slot on the left)

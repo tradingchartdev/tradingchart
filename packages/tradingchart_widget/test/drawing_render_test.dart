@@ -3,11 +3,14 @@ import 'dart:ui' hide TextStyle;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+import 'package:flutter/services.dart' show JSONMessageCodec;
+import 'package:flutter/widgets.dart' show CustomPaint, CustomPainter;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/src/render/drawing_painter.dart';
 import 'package:tradingchart_widget/src/render/geometry.dart';
 import 'package:tradingchart_widget/src/render/overlay_painter.dart';
 import 'package:tradingchart_widget/src/render/scene.dart';
+import 'package:tradingchart_widget/src/render/series_painter.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -174,6 +177,41 @@ void main() {
       painter.dispose();
     });
 
+    test('far anchors: the part in the pane is painted', () {
+      const far = -1.6e7;
+      final calls = paint(const [
+        Segment((x: far, y: 50), (x: 200, y: 50)),
+        FillShape([
+          (x: far, y: 0),
+          (x: 100, y: 0),
+          (x: 100, y: 100),
+          (x: far, y: 100),
+        ]),
+      ]);
+      expect(calls.lines.single.$2, [0, 50, 200, 50]);
+      final box = calls.paths.single.$2.getBounds();
+      expect(box.left, -10);
+      expect((box.top, box.right, box.bottom), (0, 100, 100));
+      final translucent = paint(const [
+        Polyline([(x: far, y: 50), (x: 200, y: 50)], color: 0x662962FF)
+      ]);
+      expect(translucent.lines.single.$2, [0, 50, 200, 50]);
+    });
+
+    test('wide text is painted while part of it can be in the pane', () {
+      // The test font is 1 em per character, as in Chinese or Japanese.
+      expect(
+          paint([TextShape((x: -350, y: 100), 'M' * 40, size: 14)])
+              .paragraphs
+              .length,
+          1);
+      expect(
+          paint([TextShape((x: 100, y: 330), 'M\n' * 20, size: 14)])
+              .paragraphs
+              .length,
+          1);
+    });
+
     test('unusable shapes are skipped, the rest is painted', () {
       final calls = paint(const [
         Segment((x: double.nan, y: 0), b),
@@ -183,6 +221,24 @@ void main() {
       expect(calls.lines.single.$2, [0, 0, 100, 0]);
       expect(calls.paths, isEmpty);
     });
+  });
+
+  testWidgets('a font that loads late is used', (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    await tester.pumpWidget(host(TradingChart(controller: c)));
+    List<CustomPainter?> painters() => [
+          for (final p in tester.widgetList<CustomPaint>(find.descendant(
+              of: find.byType(TradingChart),
+              matching: find.byType(CustomPaint))))
+            p.painter
+        ];
+    final before = painters().whereType<SeriesPainter>().single;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/system',
+        const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}),
+        (_) {});
+    await tester.pump();
+    expect(painters().whereType<SeriesPainter>().single, isNot(same(before)));
   });
 
   testWidgets('clicks placed so far are joined until the tool can draw',

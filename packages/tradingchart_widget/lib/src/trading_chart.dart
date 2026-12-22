@@ -128,6 +128,7 @@ class TradingChartState extends State<TradingChart>
     _makePainters();
     _input = DrawingInput(_c, formatPrice: (p) => _formatPrice(p));
     _listen(_c);
+    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
     _startClock();
   }
 
@@ -229,6 +230,12 @@ class TradingChartState extends State<TradingChart>
         tick: _clockTick);
   }
 
+  /// A font finished loading: lay the texts out again.
+  void _fontsChanged() => setState(() {
+        _disposePainters();
+        _makePainters();
+      });
+
   void _disposePainters() {
     _background.dispose();
     _series.dispose();
@@ -241,6 +248,7 @@ class TradingChartState extends State<TradingChart>
     _historyPause?.cancel();
     _fling?.dispose();
     _unlisten(_c);
+    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
     _abandonDrag(_c);
     _legendIndex.dispose();
     _clock?.cancel();

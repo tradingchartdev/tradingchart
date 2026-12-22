@@ -22,6 +22,12 @@ void main() {
     expect(textProp(d({'t': 'a' * 1000000}), 't', '').length, 2000);
   });
 
+  test('text stays well formed: no half characters', () {
+    final cut = textProp(d({'t': 'x${'\u{1F600}' * 1000}'}), 't', '');
+    expect(cut, 'x${'\u{1F600}' * 999}');
+    expect(textProp(d(const {'t': 'a\uD83Db'}), 't', ''), 'a\uFFFDb');
+  });
+
   test('levels: shown rows only, bad rows skipped, at most 30', () {
     final some = d(const {
       'levels': [

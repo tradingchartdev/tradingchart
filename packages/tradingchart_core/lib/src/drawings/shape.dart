@@ -120,13 +120,16 @@ List<Pt> ellipsePoints(Pt c, double rx, double ry,
   ];
 }
 
-/// [shapes] without those that have a coordinate that is not finite or is
-/// over 1e7 px: a canvas cannot draw them.
+/// [shapes] without those that have a coordinate that is not finite or too
+/// large to draw: over 1e7 px for circles and arcs, over 1e12 for the rest.
+/// Lines and areas reach far: a year of one-minute bars can be 5e7 px wide.
+/// Clip them to the screen before drawing.
 List<Shape> drawable(List<Shape> shapes) => [...shapes.where(_isDrawable)];
 
 bool _isDrawable(Shape s) {
-  bool ok(double v) => v.abs() <= 1e7; // false for NaN
-  bool pt(Pt p) => ok(p.x) && ok(p.y);
+  // Both are false for NaN.
+  bool ok(double v) => v.abs() <= 1e7;
+  bool pt(Pt p) => p.x.abs() <= 1e12 && p.y.abs() <= 1e12;
   return switch (s) {
     Segment(:final a, :final b) => pt(a) && pt(b),
     Polyline(:final points) ||
@@ -134,9 +137,9 @@ bool _isDrawable(Shape s) {
     FillShape(:final points) =>
       points.every(pt),
     Ellipse(:final center, :final rx, :final ry, :final rotation) =>
-      pt(center) && ok(rx) && ok(ry) && ok(rotation),
+      ok(center.x) && ok(center.y) && ok(rx) && ok(ry) && ok(rotation),
     Arc(:final center, :final radius, :final start, :final sweep) =>
-      pt(center) && ok(radius) && ok(start) && ok(sweep),
+      ok(center.x) && ok(center.y) && ok(radius) && ok(start) && ok(sweep),
     TextShape(:final at) => pt(at),
   };
 }
