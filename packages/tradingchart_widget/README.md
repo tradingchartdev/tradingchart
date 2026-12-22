@@ -135,10 +135,23 @@ final json = jsonEncode(controller.template.toJson());
 controller.applyTemplate(ChartTemplate.fromJson(jsonDecode(json), IndicatorRegistry()));
 ```
 
+With indicators from tradingchart_indicators, use `IndicatorRegistry(catalogFactories)`.
+
+## Indicators
+
+SMA, EMA and volume are built in. [tradingchart_indicators](https://pub.dev/packages/tradingchart_indicators)
+adds 33 more, such as RSI, MACD, Bollinger bands and Ichimoku.
+
 ## Custom indicators
 
 Extend `Indicator` (fill `out[plot][i]` from `fromIndex` onwards) and register its JSON
 `type` with `IndicatorRegistry.register` so templates can rebuild it. Plots are `LinePlot` or
 `HistogramPlot`; `levels` and `fills` add horizontal levels and shading.
+
+- The last bar is computed again on every tick. Keep running values (such as averages of averages)
+  in extra arrays, not in fields: set `hiddenCount`, and read them at `i - 1`. They follow the plots in `out`.
+- `shift` draws a plot that many bars to the right, also past the last bar, or to the left.
+- `LinePlot(dots: true)` draws dots; `PlotFill.plots(..., colorBelow: ...)` changes colour where the lines cross.
+- `format` picks how values are written: like prices, compact (1.23K) or with 5 decimals.
 
 Live demo, guides and benchmarks: https://flutter.tradingchart.dev

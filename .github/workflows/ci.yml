@@ -18,6 +18,8 @@ jobs:
       - run: flutter analyze --fatal-infos
       - run: dart test
         working-directory: packages/tradingchart_core
+      - run: dart test
+        working-directory: packages/tradingchart_indicators
       - run: flutter test
         working-directory: packages/tradingchart_widget
       - run: flutter test

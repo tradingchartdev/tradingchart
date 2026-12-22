@@ -1,12 +1,10 @@
-# tradingchart v0.2 - plan 5, tradingchart_ui
-- [x] 1 Engine additions (core, widget), publish 0.2.0
-- [x] 2 Package, theme, prefs, basics
-- [x] 3 Panels, menus, colour picker
-- [x] 4 Tool icons and drawing toolbar
-- [x] 5 Style bar
-- [x] 6 Drawing settings
-- [x] 7 Indicator picker and settings
-- [x] 8 Object tree and right click
-- [x] 9 Top bar and scaffold
-- [x] 10 Example, docs, final check
-Plans 1-4 done and merged.
+# tradingchart v0.2b - tradingchart_indicators
+- [x] 1 Core additions, 0.3.0
+- [x] 2 Widget drawing, 0.3.0
+- [x] 3 Package, helpers, averages
+- [x] 4 Trend
+- [x] 5 Oscillators
+- [x] 6 Volatility and volume
+- [x] 7 Picker and settings, ui 0.3.0
+- [ ] 8 Example, benchmark, docs, final check
+v0.2 is done and published.

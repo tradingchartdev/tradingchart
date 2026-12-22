@@ -101,7 +101,9 @@ class _ChartPageState extends State<ChartPage> {
   @override
   void initState() {
     super.initState();
-    _controller.addIndicator(Ema(20));
+    _controller
+      ..addIndicator(Ema(20))
+      ..addIndicator(Rsi(14));
     _show();
     _instruments.forEach(_load);
   }

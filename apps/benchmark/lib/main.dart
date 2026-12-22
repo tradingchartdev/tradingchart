@@ -10,7 +10,21 @@ import 'package:tradingchart_ui/tradingchart_ui.dart';
 const barCount = int.fromEnvironment('BARS', defaultValue: 50000);
 const exitWhenDone = bool.fromEnvironment('EXIT');
 const drawingCount = int.fromEnvironment('DRAWINGS');
+
+/// How many of [catalogMix] to add.
+const indicatorCount = int.fromEnvironment('INDICATORS');
 const withUi = bool.fromEnvironment('UI');
+
+final List<Indicator> catalogMix = [
+  Bollinger(20),
+  Ichimoku(),
+  Supertrend(10),
+  Vwap(),
+  Rsi(14),
+  Macd(),
+  Stochastic(),
+  Adx(),
+];
 
 void main() => runApp(const MaterialApp(home: BenchPage()));
 
@@ -54,6 +68,7 @@ class _BenchPageState extends State<BenchPage>
     _controller
       ..setBars(randomWalk(barCount))
       ..addIndicator(Ema(20));
+    catalogMix.take(indicatorCount).forEach(_controller.addIndicator);
     if (drawingCount > 0) {
       _controller
         ..moveIndicator('volume', newPane: true)
@@ -149,6 +164,7 @@ class _BenchPageState extends State<BenchPage>
     final report = {
       'bars': barCount,
       'panes': _controller.panes.panes.length,
+      'indicators': _controller.indicatorCount,
       'drawings': drawingCount,
       'ui': withUi,
       'frames': _timings.length,

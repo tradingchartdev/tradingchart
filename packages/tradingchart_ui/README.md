@@ -7,7 +7,7 @@ instrument list.
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
 - A style bar for the selected drawing, and settings for every tool: style, text, levels,
   coordinates, and the timeframes it shows on
-- Indicators behind one button, with search, categories and favourites
+- 36 indicators behind one button, with search, categories and favourites
 - Object tree: reorder, rename, hide, lock and delete drawings and indicators
 - Right click menus, undo and redo, 12 chart types, 4 price scales, light and dark
 - Wide screens and phones from the same widget, down to 320 px
@@ -86,12 +86,21 @@ TradingChartScaffold(
     ...builtInIndicators,
     (id: 'mine', name: 'My band', category: 'Bands', create: () => MyBand(20)),
   ],
-  registry: IndicatorRegistry({'myBand': MyBand.fromJson}),
+  registry: IndicatorRegistry({...catalogFactories, 'myBand': MyBand.fromJson}),
 );
 ```
 
-The settings dialog is made from the indicator's `toJson()`: numbers, on/off values, `source`, and
-colours (keys that end in `color`). A value its constructor refuses with an `ArgumentError` shows
+`builtInIndicators` is the whole catalog of
+[tradingchart_indicators](https://pub.dev/packages/tradingchart_indicators); give a shorter list to
+offer fewer. `catalogFactories` rebuilds them from JSON, here and in templates:
+
+```dart
+controller.applyTemplate(
+    ChartTemplate.fromJson(jsonDecode(saved), IndicatorRegistry(catalogFactories)));
+```
+
+The settings dialog is made from the indicator's `toJson()`: numbers, on/off values, `source`, texts
+listed in its `choices`, and colours (keys that end in `color`). A value its constructor refuses with an `ArgumentError` shows
 that message and changes nothing.
 
 For your own drawing tools, register them with `controller.drawingTools.register(...)` and pass
