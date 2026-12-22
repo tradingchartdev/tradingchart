@@ -329,7 +329,10 @@ final class StochRsi extends _TwoLines {
     m.extreme((i) => rsi[i], high, fromIndex, n, stochPeriod, 1, rsiPeriod);
     m.extreme((i) => rsi[i], low, fromIndex, n, stochPeriod, -1, rsiPeriod);
     for (var i = fromIndex; i < n; i++) {
-      raw[i] = 100 * m.place(rsi[i], low[i], high[i]);
+      // On prices that stopped moving the RSI still changes by rounding.
+      raw[i] = m.negligible(high[i] - low[i], 100)
+          ? 50
+          : 100 * m.place(rsi[i], low[i], high[i]);
     }
     m.average((i) => raw[i], k, fromIndex, n, smooth, first);
     m.average((i) => k[i], d, fromIndex, n, dPeriod, first + smooth - 1);
@@ -464,10 +467,16 @@ final class Cci extends _Oscillator {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     double v(int i) => source.of(bars, i);
+    final sum = m.sums(v, period);
+    final (x, start) = m.recent(v, fromIndex, bars.length, period);
     m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
-      final mean = m.windowSum(v, i, period) / period;
-      final usual = m.windowSum((j) => (v(j) - mean).abs(), i, period) / period;
-      return m.negligible(usual, mean) ? 0 : (v(i) - mean) / (0.015 * usual);
+      final mean = sum(i) / period, end = i - start;
+      var usual = 0.0;
+      for (var j = end - period + 1; j <= end; j++) {
+        usual += (x[j] - mean).abs();
+      }
+      usual /= period;
+      return m.negligible(usual, mean) ? 0 : (x[end] - mean) / (0.015 * usual);
     });
   }
 }
@@ -645,8 +654,9 @@ final class AwesomeOscillator extends _Oscillator {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     double v(int i) => PriceSource.hl2.of(bars, i);
+    final short = m.sums(v, fast), long = m.sums(v, slow);
     m.eachWindow(out[0], fromIndex, bars.length, math.max(fast, slow), 0,
-        (i) => m.windowSum(v, i, fast) / fast - m.windowSum(v, i, slow) / slow);
+        (i) => short(i) / fast - long(i) / slow);
   }
 }
 

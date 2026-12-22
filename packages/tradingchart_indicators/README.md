@@ -34,7 +34,8 @@ controller
 Good to know:
 
 - Exponential averages start from the plain average of their first bars.
-- `Vwap` starts again every day, week or month at midnight UTC; move that with `hourOffset`.
+- `Vwap` starts again every day, week or month at midnight UTC; `hourOffset` is the
+  time zone to use instead: with 2 (UTC+2), days start at 22:00 UTC.
 - `Vwap` and `Vwma` show nothing where the bars have no volume.
 
 ## Saving
@@ -58,7 +59,14 @@ for (final e in indicatorCatalog)
 
 ## Without a chart
 
+Needs tradingchart_core in your pubspec too:
+
 ```dart
+import 'dart:typed_data';
+
+import 'package:tradingchart_core/tradingchart_core.dart';
+import 'package:tradingchart_indicators/tradingchart_indicators.dart';
+
 final bars = BarSeries()..setAll(myBars);
 final rsi = Rsi(14);
 final out = [

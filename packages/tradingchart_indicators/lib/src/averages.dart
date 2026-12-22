@@ -143,11 +143,11 @@ final class Vwma extends MovingAverage {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final v = prices(bars);
+    final traded = m.sums((i) => v(i) * bars.volume(i), period);
+    final volume = m.sums(bars.volume, period);
     m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
-      final volume = m.windowSum(bars.volume, i, period);
-      return volume > 0
-          ? m.windowSum((j) => v(j) * bars.volume(j), i, period) / volume
-          : double.nan;
+      final t = traded(i), all = volume(i);
+      return all > 0 ? t / all : double.nan;
     });
   }
 }

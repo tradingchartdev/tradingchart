@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:test/test.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
@@ -149,5 +151,20 @@ void main() {
     expect(Macd().title, 'MACD 12 26 9');
     expect((AwesomeOscillator().plots.single as HistogramPlot).colorBy,
         HistogramColorBy.change);
+  });
+
+  test('StochRSI rests at 50 when prices stop moving', () {
+    for (var seed = 0; seed < 20; seed++) {
+      final rng = math.Random(seed);
+      var price = 100.0;
+      final s = closes([
+        for (var i = 0; i < 200; i++)
+          i < 100 ? price += rng.nextDouble() - 0.5 : price,
+      ]);
+      for (final plot in run(StochRsi(), s)) {
+        expect(plot.skip(120), everyElement(closeTo(50, 1e-6)),
+            reason: 'seed $seed');
+      }
+    }
   });
 }

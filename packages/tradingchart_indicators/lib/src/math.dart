@@ -19,7 +19,7 @@ void smooth(Values v, Float64List o, int from, int n, int p, double k,
     o[i] = double.nan;
   }
   if (i < n && i == seed) {
-    o[i] = windowSum(v, i, p) / p;
+    o[i] = sums(v, p, first)(i) / p;
     i++;
   }
   for (; i < n; i++) {
@@ -33,15 +33,49 @@ void ema(Values v, Float64List o, int from, int n, int p, [int first = 0]) =>
 void rma(Values v, Float64List o, int from, int n, int p, [int first = 0]) =>
     smooth(v, o, from, n, p, 1 / p, first);
 
-/// Sum of the [p] values up to bar [i].
-// ponytail: added up again for every bar, O(bars * period). Exact, so a
-// window without volume sums to 0; a rolling sum would need care there.
-double windowSum(Values v, int i, int p) {
-  var sum = 0.0;
-  for (var j = i - p + 1; j <= i; j++) {
-    sum += v(j);
+/// [join] of the [p] values up to a bar, for bars asked for in rising order,
+/// each with a full window. Takes a few steps per bar for any [p].
+///
+/// The bars are cut into blocks of [p]: a window is the end of one block and
+/// the start of the next. Unlike a rolling sum nothing is taken off again, so
+/// a window without volume sums to exactly 0.
+Values windows(
+    Values v, int p, int first, double Function(double a, double b) join) {
+  final tail = Float64List(p); // tail[r]: the last block from its bar r on
+  var start = -1, next = 0, head = 0.0;
+  return (i) {
+    final r = (i - first) % p;
+    if (i - r != start) {
+      start = i - r;
+      if (r < p - 1) {
+        tail[p - 1] = v(start - 1);
+        for (var k = p - 2; k > 0; k--) {
+          tail[k] = join(v(start - p + k), tail[k + 1]);
+        }
+      }
+      head = v(start);
+      next = start + 1;
+    }
+    for (; next <= i; next++) {
+      head = join(head, v(next));
+    }
+    return r == p - 1 ? head : join(tail[r + 1], head);
+  };
+}
+
+/// Sums of [p] values, see [windows].
+Values sums(Values v, int p, [int first = 0]) =>
+    windows(v, p, first, (a, b) => a + b);
+
+/// The values that windows of [p] ending at bars [from] to [n] - 1 need, and
+/// the bar of the first one. Reading a list is much faster than calling [v].
+(Float64List, int) recent(Values v, int from, int n, int p, [int first = 0]) {
+  final start = math.min(n, math.max(first, from - p + 1));
+  final x = Float64List(n - start);
+  for (var k = 0; k < x.length; k++) {
+    x[k] = v(start + k);
   }
-  return sum;
+  return (x, start);
 }
 
 /// [f] of every bar with a full window of [p] values.
@@ -52,47 +86,52 @@ void eachWindow(Float64List o, int from, int n, int p, int first, Values f) {
 }
 
 /// Plain average.
-void average(Values v, Float64List o, int from, int n, int p,
-        [int first = 0]) =>
-    eachWindow(o, from, n, p, first, (i) => windowSum(v, i, p) / p);
+void average(Values v, Float64List o, int from, int n, int p, [int first = 0]) {
+  final sum = sums(v, p, first);
+  eachWindow(o, from, n, p, first, (i) => sum(i) / p);
+}
 
 /// Weighted average, the newest value with weight [p], the oldest with 1.
+// ponytail: O(bars * period), like deviation; 5000 on 50k bars is under half
+// a second on a desktop.
 void weighted(Values v, Float64List o, int from, int n, int p,
-        [int first = 0]) =>
-    eachWindow(o, from, n, p, first, (i) {
-      var sum = 0.0;
-      for (var k = 1; k <= p; k++) {
-        sum += v(i - p + k) * k;
-      }
-      return sum / (p * (p + 1) / 2);
-    });
-
-/// Highest ([sign] 1) or lowest ([sign] -1) of the last [p] values.
-void extreme(Values v, Float64List o, int from, int n, int p, int sign,
     [int first = 0]) {
-  var at = -1;
+  final (x, start) = recent(v, from, n, p, first);
   eachWindow(o, from, n, p, first, (i) {
-    final start = i - p + 1;
-    if (at < start) {
-      at = start;
-      for (var j = start + 1; j <= i; j++) {
-        if (sign * v(j) >= sign * v(at)) at = j;
-      }
-    } else if (sign * v(i) >= sign * v(at)) {
-      at = i;
+    final before = i - start - p;
+    var sum = 0.0;
+    for (var k = 1; k <= p; k++) {
+      sum += x[before + k] * k;
     }
-    return v(at);
+    return sum / (p * (p + 1) / 2);
   });
 }
 
-/// Standard deviation of the [p] values up to bar [i] around their [mean].
-double deviation(Values v, int i, int p, double mean) {
-  var sum = 0.0;
-  for (var j = i - p + 1; j <= i; j++) {
-    final d = v(j) - mean;
-    sum += d * d;
-  }
-  return math.sqrt(sum / p);
+/// Highest ([sign] 1) or lowest ([sign] -1) of the last [p] values.
+void extreme(Values v, Float64List o, int from, int n, int p, int sign,
+        [int first = 0]) =>
+    eachWindow(
+        o,
+        from,
+        n,
+        p,
+        first,
+        windows(v, p, first,
+            sign > 0 ? (a, b) => a > b ? a : b : (a, b) => a < b ? a : b));
+
+/// Standard deviation of the [p] values up to bar `i` around their `mean`.
+double Function(int i, double mean) deviation(
+    Values v, int from, int n, int p) {
+  final (x, start) = recent(v, from, n, p);
+  return (i, mean) {
+    final end = i - start;
+    var sum = 0.0;
+    for (var j = end - p + 1; j <= end; j++) {
+      final d = x[j] - mean;
+      sum += d * d;
+    }
+    return math.sqrt(sum / p);
+  };
 }
 
 /// Whether [part] is nothing but rounding next to [whole]: twenty times 1.1

@@ -71,9 +71,11 @@ sealed class _FromBands extends CatalogIndicator {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     double v(int i) => source.of(bars, i);
+    final sum = m.sums(v, period);
+    final deviation = m.deviation(v, fromIndex, bars.length, period);
     m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
-      final mean = m.windowSum(v, i, period) / period;
-      return _value(v(i), mean, multiplier * m.deviation(v, i, period, mean));
+      final mean = sum(i) / period;
+      return _value(v(i), mean, multiplier * deviation(i, mean));
     });
   }
 }

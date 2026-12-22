@@ -79,10 +79,9 @@ final class Bollinger extends _Channel {
     double v(int i) => source.of(bars, i);
     final [up, mid, down] = out;
     m.average(v, mid, fromIndex, bars.length, period);
+    final deviation = m.deviation(v, fromIndex, bars.length, period);
     for (var i = fromIndex; i < bars.length; i++) {
-      final d = mid[i].isNaN
-          ? double.nan
-          : multiplier * m.deviation(v, i, period, mid[i]);
+      final d = mid[i].isNaN ? double.nan : multiplier * deviation(i, mid[i]);
       up[i] = mid[i] + d;
       down[i] = mid[i] - d;
     }

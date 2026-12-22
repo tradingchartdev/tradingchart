@@ -10,7 +10,7 @@ List<double> priceTicks(double min, double max, int maxCount) {
   }
   final raw = (max - min) / maxCount;
   final magnitude =
-      math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+      math.pow(10.0, (math.log(raw) / math.ln10).floor()).toDouble();
   final step = const [1.0, 2.0, 5.0, 10.0]
       .map((m) => m * magnitude)
       .firstWhere((s) => s >= raw);

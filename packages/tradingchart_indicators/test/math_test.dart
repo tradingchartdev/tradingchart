@@ -55,7 +55,30 @@ void main() {
 
   test('deviation of the whole window', () {
     final v = <double>[2, 4, 4, 4, 5, 5, 7, 9];
-    expect(m.deviation((i) => v[i], 7, 8, 5), 2);
+    expect(m.deviation((i) => v[i], 7, 8, 8)(7, 5), 2);
+  });
+
+  test('long periods do not take bars times period steps', () {
+    const n = 20000, p = 5000;
+    // Falling: the highest value always leaves the window next.
+    for (final (name, fill) in [
+      ('average', (m.Values v, Float64List o) => m.average(v, o, 0, n, p)),
+      ('highest', (m.Values v, Float64List o) => m.extreme(v, o, 0, n, p, 1)),
+      ('weighted', (m.Values v, Float64List o) => m.weighted(v, o, 0, n, p)),
+    ]) {
+      var reads = 0;
+      fill((i) {
+        reads++;
+        return (n - i).toDouble();
+      }, Float64List(n));
+      expect(reads, lessThan(3 * n), reason: name);
+    }
+  });
+
+  test('a window of zeros after fractions sums to exactly 0', () {
+    final o = Float64List(60);
+    m.average((i) => i < 20 ? 0.1 * i : 0, o, 0, 60, 7);
+    expect(o.skip(26), everyElement(0.0));
   });
 
   test('ids read the same on every platform', () {

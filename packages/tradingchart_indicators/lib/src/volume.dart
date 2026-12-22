@@ -130,9 +130,10 @@ final class Mfi extends _VolumeStudy {
       return (rising ? change > 0 : change < 0) ? price(i) * bars.volume(i) : 0;
     }
 
+    final rising = m.sums((i) => flow(i, true), period, 1);
+    final falling = m.sums((i) => flow(i, false), period, 1);
     m.eachWindow(out[0], fromIndex, bars.length, period, 1, (i) {
-      final up = m.windowSum((j) => flow(j, true), i, period);
-      final down = m.windowSum((j) => flow(j, false), i, period);
+      final up = rising(i), down = falling(i);
       if (down == 0) return 100;
       // Prices below zero can make the two cancel out.
       return up + down == 0 ? 50 : 100 * up / (up + down);
@@ -168,11 +169,12 @@ final class ChaikinMoneyFlow extends _VolumeStudy {
   late final List<Level> levels = levelsAt([0]);
 
   @override
-  void compute(BarData bars, int fromIndex, List<Float64List> out) =>
-      m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
-        final volume = m.windowSum(bars.volume, i, period);
-        return volume == 0
-            ? 0
-            : m.windowSum((j) => _flow(bars, j), i, period) / volume;
-      });
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final flow = m.sums((i) => _flow(bars, i), period);
+    final volume = m.sums(bars.volume, period);
+    m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
+      final f = flow(i), all = volume(i);
+      return all == 0 ? 0 : f / all;
+    });
+  }
 }

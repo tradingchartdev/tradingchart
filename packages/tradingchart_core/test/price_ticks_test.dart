@@ -20,6 +20,12 @@ void main() {
     expect(priceTicks(0, 1, 0), isEmpty);
   });
 
+  test('huge ranges, as from an absurd indicator setting', () {
+    for (final top in [1e19, 1e30, 1e300]) {
+      expect(priceTicks(0, top, 5), isNotEmpty, reason: '$top');
+    }
+  });
+
   test('scaleTicks: percent ticks are nice percentages', () {
     const s = PriceScale(
         top: 0,
