@@ -145,4 +145,28 @@ void main() {
     expect(() => r.fromJson({'type': 'volume', 'up': 'red'}),
         throwsFormatException);
   });
+
+  test('histogram by change compares with the value before', () {
+    const h = HistogramPlot(
+        name: 'h', up: 1, down: 2, colorBy: HistogramColorBy.change);
+    expect(h.colorOf(-1, -2, false), 1);
+    expect(h.colorOf(1, 2, true), 2);
+    expect(h.colorOf(1, double.nan, false), 1);
+  });
+
+  test('defaults: format, hidden arrays, shift, dots', () {
+    expect(Ema(20).format, ValueFormat.price);
+    expect(Volume().format, ValueFormat.compact);
+    expect(Ema(20).hiddenCount, 0);
+    expect(Ema(20).choices, isEmpty);
+    const line = LinePlot(name: 'l', color: 1);
+    expect((line.shift, line.dots), (0, false));
+    expect(const PlotFill.plots(0, 1, color: 1).colorBelow, isNull);
+  });
+
+  test('ohlc4', () {
+    final s = BarSeries()
+      ..setAll([const Bar(time: 0, open: 1, high: 6, low: 1, close: 4)]);
+    expect(PriceSource.ohlc4.of(s, 0), 3);
+  });
 }

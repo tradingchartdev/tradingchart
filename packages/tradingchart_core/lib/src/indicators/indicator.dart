@@ -6,23 +6,42 @@ import '../bar_series.dart';
 /// a new pane below. Users can move it anywhere later.
 enum IndicatorPlacement { overlay, pane }
 
+/// How an indicator's values are written in legends and on its pane's axis:
+/// like the chart's prices, short (1.23K), or with 5 decimals.
+enum ValueFormat { price, compact, fine }
+
 /// One output of an indicator. Each plot has one output array.
 sealed class PlotSpec {
-  const PlotSpec({required this.name});
+  const PlotSpec({required this.name, this.shift = 0});
 
   final String name;
+
+  /// Bars to the right (negative: left) at which each value is drawn. The
+  /// value of bar `i` appears at bar `i + shift`, also past the last bar.
+  final int shift;
 }
 
 final class LinePlot extends PlotSpec {
-  const LinePlot({required super.name, required this.color, this.width = 1.5});
+  const LinePlot(
+      {required super.name,
+      required this.color,
+      this.width = 1.5,
+      this.dots = false,
+      super.shift});
 
   final int color;
+
+  /// Line width, or the size of the dots.
   final double width;
+
+  /// A dot per value instead of a line.
+  final bool dots;
 }
 
-/// How a histogram bar picks up/down colour: by the value's sign, or by the
-/// bar's direction (close >= open), as volume does.
-enum HistogramColorBy { sign, bar }
+/// How a histogram bar picks up/down colour: by the value's sign, by the
+/// bar's direction (close >= open), as volume does, or by whether the value
+/// is at least the one before it.
+enum HistogramColorBy { sign, bar, change }
 
 /// Bars from zero to each value. A null colour means the theme's volume
 /// colour for that direction. Fading colours (MACD style) are used when the
@@ -35,6 +54,7 @@ final class HistogramPlot extends PlotSpec {
     this.upFading,
     this.downFading,
     this.colorBy = HistogramColorBy.sign,
+    super.shift,
   });
 
   final int? up;
@@ -43,14 +63,18 @@ final class HistogramPlot extends PlotSpec {
   final int? downFading;
   final HistogramColorBy colorBy;
 
-  /// Whether value [v] on a bar that closed up ([barUp]) uses the up colour.
-  bool isUp(double v, bool barUp) =>
-      colorBy == HistogramColorBy.bar ? barUp : v >= 0;
+  /// Whether value [v] after [prev], on a bar that closed up ([barUp]), uses
+  /// the up colour.
+  bool isUp(double v, double prev, bool barUp) => switch (colorBy) {
+        HistogramColorBy.sign => v >= 0,
+        HistogramColorBy.bar => barUp,
+        HistogramColorBy.change => !prev.isFinite || v >= prev,
+      };
 
   /// Colour of [v] after [prev]; null = the theme's volume colour.
   int? colorOf(double v, double prev, bool barUp) {
     final fading = prev.isFinite && v.abs() < prev.abs();
-    return isUp(v, barUp)
+    return isUp(v, prev, barUp)
         ? (fading ? upFading ?? up : up)
         : (fading ? downFading ?? down : down);
   }
@@ -70,15 +94,20 @@ final class Level {
 /// Shading between plot [plotA] and either plot [plotB] or level [levelB]
 /// (indexes into the indicator's plots and levels).
 final class PlotFill {
-  const PlotFill.plots(this.plotA, int this.plotB, {required this.color})
+  const PlotFill.plots(this.plotA, int this.plotB,
+      {required this.color, this.colorBelow})
       : levelB = null;
   const PlotFill.level(this.plotA, int this.levelB, {required this.color})
-      : plotB = null;
+      : plotB = null,
+        colorBelow = null;
 
   final int plotA;
   final int? plotB;
   final int? levelB;
   final int color;
+
+  /// Colour where plot A is below plot B; null = [color] on both sides.
+  final int? colorBelow;
 }
 
 /// Which price of a bar an indicator reads.
@@ -88,7 +117,8 @@ enum PriceSource {
   low,
   close,
   hl2,
-  hlc3;
+  hlc3,
+  ohlc4;
 
   double of(BarData b, int i) => switch (this) {
         PriceSource.open => b.open(i),
@@ -97,6 +127,8 @@ enum PriceSource {
         PriceSource.close => b.close(i),
         PriceSource.hl2 => (b.high(i) + b.low(i)) / 2,
         PriceSource.hlc3 => (b.high(i) + b.low(i) + b.close(i)) / 3,
+        PriceSource.ohlc4 =>
+          (b.open(i) + b.high(i) + b.low(i) + b.close(i)) / 4,
       };
 }
 
@@ -123,9 +155,23 @@ abstract class Indicator {
   /// other series (volume). Alone in a pane it uses the pane's scale.
   bool get ownScale => false;
 
+  /// Extra arrays for running values, after the plots in `compute`'s `out`.
+  /// They are kept between calls like the plots, but never drawn.
+  int get hiddenCount => 0;
+
+  ValueFormat get format => placement == IndicatorPlacement.overlay && !ownScale
+      ? ValueFormat.price
+      : ValueFormat.compact;
+
+  /// Allowed values of text settings, by JSON key, for settings screens.
+  Map<String, List<String>> get choices => const {};
+
   /// Writes values for bars `fromIndex..bars.length - 1` into `out[plot][i]`
   /// (NaN = no value). Values before [fromIndex] are from earlier calls and
   /// may be read. Each `out[plot]` is at least `bars.length` long.
+  ///
+  /// A live bar is computed again on every tick, so keep running values in
+  /// [hiddenCount] arrays and read them at `i - 1`, never in fields.
   void compute(BarData bars, int fromIndex, List<Float64List> out);
 
   /// Must include a `type` key known to the [IndicatorRegistry].

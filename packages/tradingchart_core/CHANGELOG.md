@@ -1,3 +1,9 @@
+## 0.3.0
+
+- `Indicator.hiddenCount`: extra arrays for running values. `format` (`ValueFormat`): prices, compact or 5 decimals. `choices` for settings screens.
+- Plots can be shifted left or right (`shift`); `LinePlot.dots`; `PlotFill.colorBelow`; `PriceSource.ohlc4`.
+- BREAKING: `HistogramColorBy.change` added (exhaustive switches need a case); `HistogramPlot.isUp` also takes the previous value.
+
 ## 0.2.0
 
 - Drawing engine: `Drawing`, `DrawingStyle`, `DrawingSet` (JSON, unknown tools kept), `DrawingTool` and `DrawingToolRegistry`, basic shapes with `hitTest` and `shapeBounds`, `PaneSpace`, `DrawingHistory`.

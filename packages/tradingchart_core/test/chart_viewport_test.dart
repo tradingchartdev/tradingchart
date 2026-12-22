@@ -54,4 +54,14 @@ void main() {
     expect(v.followLast(100).rightIndex, 104);
     expect(v.followLast(100).barSpacing, 10);
   });
+
+  test('visibleRange with a shift gives source bars', () {
+    const v = ChartViewport(barSpacing: 10, rightIndex: 104);
+    expect(v.visibleRange(100, 100), (first: 93, last: 99));
+    expect(v.visibleRange(100, 100, shift: 25), (first: 68, last: 80));
+    expect(v.visibleRange(100, 100, shift: -25), isNull); // ends 25 bars back
+    const right = ChartViewport(barSpacing: 10, rightIndex: 120);
+    expect(right.visibleRange(100, 100), isNull); // no bar on screen
+    expect(right.visibleRange(100, 100, shift: 25), (first: 84, last: 96));
+  });
 }

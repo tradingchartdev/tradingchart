@@ -276,7 +276,9 @@ void buildHistogram(
     final barUp = bars.close(i) >= bars.open(i);
     final prev = i > 0 ? values[i - 1] : double.nan;
     final color = plot.colorOf(v, prev, barUp) ??
-        (plot.isUp(v, barUp) ? theme.volumeUpColor : theme.volumeDownColor);
+        (plot.isUp(v, prev, barUp)
+            ? theme.volumeUpColor
+            : theme.volumeDownColor);
     final y = s.priceToY(v);
     out
         .putIfAbsent(color, FloatBuffer.new)

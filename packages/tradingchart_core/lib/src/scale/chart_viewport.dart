@@ -28,10 +28,13 @@ final class ChartViewport {
       rightIndex + 0.5 - (width - x) / barSpacing;
 
   /// Bars to draw (one extra each side), clamped to the data. Null when none.
-  ({int first, int last})? visibleRange(double width, int length) {
+  /// With [shift], the bars whose values are visible when each is drawn
+  /// [shift] bars to the right of its own place.
+  ({int first, int last})? visibleRange(double width, int length,
+      {int shift = 0}) {
     if (length == 0 || width <= 0) return null;
-    final first = math.max(0, xToIndex(0, width).floor() - 1);
-    final last = math.min(length - 1, rightIndex.ceil() + 1);
+    final first = math.max(0, xToIndex(0, width).floor() - 1 - shift);
+    final last = math.min(length - 1, rightIndex.ceil() + 1 - shift);
     return first <= last ? (first: first, last: last) : null;
   }
 
