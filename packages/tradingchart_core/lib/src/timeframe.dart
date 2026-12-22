@@ -162,19 +162,44 @@ final class Timeframe implements Comparable<Timeframe> {
 /// One price at one moment; [volume] is what was traded with it, or 0.
 typedef PriceTick = ({int time, double price, double volume});
 
-/// Joins smaller [bars], oldest first, into bars of [t]. A first one that
-/// may miss its beginning is left out, unless the bars are [complete]: there
-/// are no older ones.
-List<Bar> joinBars(List<Bar> bars, Timeframe t, {bool complete = false}) {
+/// From a server's day to the UTC day it is meant for: bars of whole days
+/// that start at 22:00 belong to the next date.
+int _shift(int time) {
+  final late = time % _day;
+  return late > _day ~/ 2 ? _day - late : -late;
+}
+
+bool _wholeDays(Timeframe t) => t.unit.index >= BarUnit.day.index;
+
+/// The end of the bar of [t] that starts at [start], also when the server's
+/// days do not start at midnight UTC.
+int barEnd(int start, Timeframe t) {
+  if (t.unit == BarUnit.month) {
+    final s = _shift(start);
+    return t.next(start + s) - s;
+  }
+  return t.next(start);
+}
+
+/// Joins [bars] of the smaller timeframe [from], oldest first, into bars of
+/// [t]. A first one that may miss its beginning is left out, unless the bars
+/// are [complete]: there are no older ones. Bars of whole days that do not
+/// start at midnight UTC keep their hour.
+List<Bar> joinBars(List<Bar> bars, Timeframe from, Timeframe t,
+    {bool complete = false}) {
   final out = <Bar>[];
   if (bars.isEmpty) return out;
-  final first = t.start(bars.first.time);
+  // Daylight saving can move the hour from bar to bar.
+  int shift(Bar b) => _wholeDays(from) ? _shift(b.time) : 0;
+  final first = bars.first.time + shift(bars.first);
   // Bars before this are the rest of one that may miss its beginning.
-  final from = complete || first == bars.first.time ? first : t.next(first);
-  var end = from;
+  final start = t.start(first);
+  final skip = complete || start == first ? start : t.next(start);
+  var end = skip;
   for (final b in bars) {
-    if (b.time < from) continue;
-    if (b.time < end) {
+    final time = b.time + shift(b);
+    if (time < skip) continue;
+    if (time < end) {
       final last = out.last;
       out.last = Bar(
           time: last.time,
@@ -185,10 +210,10 @@ List<Bar> joinBars(List<Bar> bars, Timeframe t, {bool complete = false}) {
           volume: last.volume + b.volume);
       continue;
     }
-    final start = t.start(b.time);
+    final start = t.start(time);
     end = t.next(start);
     out.add(Bar(
-        time: start,
+        time: start - shift(b),
         open: b.open,
         high: b.high,
         low: b.low,
@@ -208,10 +233,26 @@ Bar firstBar(PriceTick tick, Timeframe t) => Bar(
     volume: tick.volume);
 
 /// The newest bar after [tick]: [last] changed, or the next one. Null for a
-/// tick from before [last].
+/// tick from before [last]. Bars of days go on from the hour of [last].
 Bar? addTick(Bar last, PriceTick tick, Timeframe t) {
   if (tick.time < last.time) return null;
-  if (tick.time >= t.next(last.time)) return firstBar(tick, t);
+  if (tick.time >= barEnd(last.time, t)) {
+    final int start;
+    if (t.unit == BarUnit.day || t.unit == BarUnit.week) {
+      final length = t.duration.inMilliseconds;
+      start = last.time + (tick.time - last.time) ~/ length * length;
+    } else {
+      final s = _wholeDays(t) ? _shift(last.time) : 0;
+      start = t.start(tick.time + s) - s;
+    }
+    return Bar(
+        time: start,
+        open: tick.price,
+        high: tick.price,
+        low: tick.price,
+        close: tick.price,
+        volume: tick.volume);
+  }
   return Bar(
       time: last.time,
       open: last.open,

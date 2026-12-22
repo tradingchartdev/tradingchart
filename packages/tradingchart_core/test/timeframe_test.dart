@@ -149,13 +149,13 @@ void main() {
     for (final t in ['5', '7', '60', '1D']) {
       for (var seed = 0; seed < 5; seed++) {
         final bars = minutes(seed), all = simple(bars, tf(t));
-        expect(joinBars(bars, tf(t), complete: true), all, reason: t);
-        expect(joinBars(bars, tf(t)), all.sublist(1), reason: t);
+        expect(joinBars(bars, tf('1'), tf(t), complete: true), all, reason: t);
+        expect(joinBars(bars, tf('1'), tf(t)), all.sublist(1), reason: t);
       }
     }
-    expect(joinBars(const [], tf('5')), isEmpty);
+    expect(joinBars(const [], tf('1'), tf('5')), isEmpty);
     final whole = minutes(1, from: 0);
-    expect(joinBars(whole, tf('5')), simple(whole, tf('5')));
+    expect(joinBars(whole, tf('1'), tf('5')), simple(whole, tf('5')));
   });
 
   test('live prices build the same bars', () {
@@ -183,5 +183,64 @@ void main() {
         addTick(
             last, (time: at(2026, 12, 1, 9, 59), price: 9, volume: 1), tf('5')),
         isNull);
+  });
+
+  group('server days that start at 22:00 UTC', () {
+    PriceTick tick(int time) => (time: time, price: 1, volume: 0);
+    int? nextTime(String t, int last, int time) =>
+        addTick(firstBar(tick(last), tf('1')), tick(time), tf(t))?.time;
+
+    test('live prices continue the server\'s bars', () {
+      final monday = at(2026, 12, 20, 22); // Sunday evening
+      expect(nextTime('1D', monday, at(2026, 12, 21, 21, 59)), monday);
+      expect(
+          nextTime('1D', monday, at(2026, 12, 21, 22)), at(2026, 12, 21, 22));
+      expect(nextTime('1D', at(2026, 12, 17, 22), at(2026, 12, 20, 22, 5)),
+          monday); // over the weekend
+      expect(nextTime('1W', monday, at(2026, 12, 27, 21)), monday);
+      expect(
+          nextTime('1W', monday, at(2026, 12, 27, 23)), at(2026, 12, 27, 22));
+      final december = at(2026, 11, 30, 22);
+      expect(nextTime('1M', december, at(2026, 12, 31, 21)), december);
+      expect(
+          nextTime('1M', december, at(2026, 12, 31, 22)), at(2026, 12, 31, 22));
+      // Days that start a little after midnight.
+      expect(nextTime('1M', at(2026, 12, 1, 3), at(2027, 1, 1, 2)),
+          at(2026, 12, 1, 3));
+    });
+
+    test('end of a bar', () {
+      expect(barEnd(at(2026, 11, 30, 22), tf('1M')), at(2026, 12, 31, 22));
+      expect(barEnd(at(2027, 2), tf('1M')), at(2027, 3));
+      expect(barEnd(at(2026, 12, 20, 22), tf('1D')), at(2026, 12, 21, 22));
+      expect(barEnd(at(2026, 12, 1, 23, 55), tf('7')), at(2026, 12, 2));
+    });
+
+    test('an hour later in winter', () {
+      final days = [
+        for (final (d, h) in [(22, 21), (23, 21), (24, 21), (25, 22), (26, 22)])
+          firstBar(tick(at(2026, 10, d, h)), tf('1'))
+      ];
+      final weeks = joinBars(days, tf('1D'), tf('1W'), complete: true);
+      expect(weeks.map((b) => b.volume), hasLength(2));
+      expect(weeks.last.time, at(2026, 10, 25, 22));
+    });
+
+    test('one minute bar in the evening is no day bar', () {
+      final one = [firstBar(tick(at(2026, 12, 1, 23)), tf('1'))];
+      expect(joinBars(one, tf('1'), tf('1D'), complete: true).single.time,
+          at(2026, 12, 1));
+    });
+
+    test('weeks and months hold the right days', () {
+      final days = [
+        for (var d = 0; d < 40; d++)
+          firstBar(tick(at(2026, 11, 29 + d, 22)), tf('1'))
+      ];
+      expect([for (final b in joinBars(days, tf('1D'), tf('1W'))) b.time],
+          [for (var w = 0; w < 6; w++) at(2026, 11, 29 + 7 * w, 22)]);
+      expect([for (final b in joinBars(days, tf('1D'), tf('1M'))) b.time],
+          [at(2026, 11, 30, 22), at(2026, 12, 31, 22)]);
+    });
   });
 }
