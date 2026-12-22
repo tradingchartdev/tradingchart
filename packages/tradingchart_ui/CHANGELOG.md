@@ -5,6 +5,7 @@
 - The charts can share symbol, interval, crosshair, time and date range.
 - `initialLayout: ChartLayout.parse('c1,1')` starts with two charts.
 - `TradingChartScaffold`: `bodyBuilder` takes your own widgets in place of the chart. New `ChartArea`: one chart with its menus and text boxes.
+- New storage keys `paneDrawings/<chart>/<symbol id>`: drawings in the indicator panes of the second to fifth chart.
 - BREAKING: `TerminalState` has `charts` (a list of `ChartSetup`) in place of `symbol`, `timeframe` and `template`. What 0.4 saved is still read.
 
 ## 0.4.0

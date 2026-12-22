@@ -47,9 +47,10 @@ final class ChartSync {
   }
 
   void attach(ChartCell c) {
-    final f = _Follower(
-        () => _moved(c), () => _pointerMoved(c), () => _statusChanged(c));
+    final f = _Follower(() => _barsChanged(c), () => _moved(c),
+        () => _pointerMoved(c), () => _statusChanged(c));
     _followers[c] = f;
+    c.controller.addListener(f.barsChanged);
     c.controller.viewport.addListener(f.moved);
     c.controller.crosshair.addListener(f.pointed);
     c.loader.addListener(f.status);
@@ -57,6 +58,7 @@ final class ChartSync {
 
   void detach(ChartCell c) {
     final f = _followers.remove(c)!;
+    c.controller.removeListener(f.barsChanged);
     c.controller.viewport.removeListener(f.moved);
     c.controller.crosshair.removeListener(f.pointed);
     c.loader.removeListener(f.status);
@@ -92,27 +94,28 @@ final class ChartSync {
       c.controller.bars.isEmpty ? double.nan : c.controller.bars.time(0);
 
   void _moved(ChartCell c) {
-    final f = _followers[c]!, bars = c.controller.bars;
-    final other = f.length != bars.length;
-    f.length = bars.length;
     if (c == _pointed) _mark();
-    if (_following) return;
-    if (f.loading && other && _ready(c) && !(c == _leader && _owns)) {
-      return _show(c); // older bars came: closer to what it should show
-    }
+    if (_following || !_on || !_ready(c)) return;
+    final f = _followers[c]!, leads = c == _leader;
     // Older bars and new prices move a chart too: that is not the user.
-    if (c != _leader || !_on || (other && !_owns)) {
-      return;
-    }
-    _take();
+    final older = f.first != _first(c);
+    final other = older || f.length != c.controller.bars.length;
+    if (leads && (_owns || !other)) return _take();
+    // Closer to what it should show. Without the loop here, it could ask for
+    // older bars without end.
+    if (older ? f.loading : _owns) _show(c);
   }
+
+  /// The bars changed, and the chart has moved for it.
+  void _barsChanged(ChartCell c) => _followers[c]!
+    ..first = _first(c)
+    ..length = c.controller.bars.length;
 
   void _statusChanged(ChartCell c) {
     final f = _followers[c]!, ready = _ready(c);
     if (ready == f.ready) return;
     f.ready = ready;
     if (!ready) return;
-    f.length = c.controller.bars.length;
     _mark();
     if (!_on) return;
     if (_common == null) {
@@ -232,13 +235,15 @@ int? markFor(TradingChartController c, Timeframe t, int start, int end) {
 }
 
 final class _Follower {
-  _Follower(this.moved, this.pointed, this.status);
+  _Follower(this.barsChanged, this.moved, this.pointed, this.status);
 
+  final VoidCallback barsChanged;
   final VoidCallback moved;
   final VoidCallback pointed;
   final VoidCallback status;
 
-  /// Of its bars, when the chart moved last.
+  /// Its first bar and their number, before a change.
+  double first = double.nan;
   int length = 0;
   double? width;
   bool ready = false;

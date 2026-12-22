@@ -203,4 +203,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     b.focus();
   });
+
+  test('showTimes of less than a few bars keeps the right edge', () {
+    final c = TradingChartController()
+      ..setBars([
+        for (var i = 0; i < 100; i++)
+          Bar(time: i * 86400000, open: 1, high: 1, low: 1, close: 1)
+      ])
+      ..showTimes(99.2 * 86400000, 99.4 * 86400000, width: 180);
+    final v = c.viewport.value;
+    expect(v.rightIndex, closeTo(98.4, 1e-6));
+    c.dispose();
+  });
 }

@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 /// Where a [TradingTerminal] keeps the user's lists, settings and drawings.
-/// Both hold short texts under keys such as `terminal` and `drawings/<id>`.
+/// Both hold short texts under the keys `terminal`, `drawings/<id>` and
+/// `paneDrawings/<chart>/<id>`: those in the panes of the charts after the first.
 abstract interface class TerminalStorage {
   /// Null when there is nothing under [key].
   Future<String?> read(String key);

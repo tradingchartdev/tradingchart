@@ -30,6 +30,22 @@ class FlakyStorage extends MemoryStorage {
       fails-- > 0 ? throw StateError('busy') : super.read(key);
 }
 
+/// Fails the reads of [bad].
+class KeyFlaky extends MemoryStorage {
+  String? bad;
+
+  @override
+  Future<String?> read(String key) async =>
+      key == bad ? throw StateError('busy') : super.read(key);
+}
+
+/// Lets time pass in small steps.
+Future<void> wait(WidgetTester tester, int ms) async {
+  for (var i = 0; i < ms; i += 100) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 /// A terminal with several charts.
 class SplitTester {
   TestSource source = live();

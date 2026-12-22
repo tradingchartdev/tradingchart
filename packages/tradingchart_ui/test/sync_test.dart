@@ -338,6 +338,107 @@ void main() {
     expect(times(tester, 0), leader);
   });
 
+  testDesktop('live prices keep the charts together', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB'],
+        timeframes: ['1', '1'], sync: const SyncSwitches(range: true));
+    await t.open(tester, null);
+    await tester.dragFrom(t.middle(tester, 0), const Offset(-30, 0),
+        kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    double gap() =>
+        (t.chart(tester, 1).visibleTimes!.to -
+            t.chart(tester, 0).visibleTimes!.to) /
+        minute;
+    expect(gap(), closeTo(0, 0.01));
+    final gaps = <double>[];
+    for (var k = 0; k < 3; k++) {
+      for (var i = 0; i < 2; i++) {
+        t.source.live[i].$2
+            .add((time: end + k * minute, price: 100, volume: 0));
+      }
+      await settle(tester);
+      gaps.add(gap());
+    }
+    expect(gaps, everyElement(closeTo(0, 0.01)));
+  });
+
+  for (final wheel in [false, true]) {
+    testDesktop('one step right after a new bar, wheel: $wheel',
+        (tester) async {
+      t.save('c1,1', ['AAA', 'BBB'],
+          timeframes: ['1', '1'], sync: const SyncSwitches(time: true));
+      await t.open(tester, null);
+      await tester.dragFrom(t.middle(tester, 0), const Offset(500, 0),
+          kind: PointerDeviceKind.mouse);
+      await settle(tester);
+      for (var i = 0; i < 2; i++) {
+        t.source.live[i].$2.add((time: end, price: 100, volume: 0));
+      }
+      await wait(tester, 600);
+      final p = t.middle(tester, 1);
+      if (wheel) {
+        final m = TestPointer(9, PointerDeviceKind.mouse)..hover(p);
+        await tester.sendEventToBinding(m.scroll(const Offset(60, 0)));
+      } else {
+        await tester.tapAt(p);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(p);
+      }
+      await settle(tester);
+      await wait(tester, 500);
+      expect(t.chart(tester, 0).visibleTimes!.to,
+          closeTo(t.chart(tester, 1).visibleTimes!.to, 1));
+    });
+  }
+
+  testDesktop('a chart that still flies does not disturb', (tester) async {
+    source.page = 3000;
+    t.save('c1,1', ['AAA', 'BBB'],
+        timeframes: ['1', '1'], sync: const SyncSwitches(time: true));
+    await t.open(tester, null);
+    await tester.flingFrom(t.middle(tester, 0), const Offset(150, 0), 2500);
+    await tester.pump(const Duration(milliseconds: 50));
+    final g = await tester.startGesture(t.middle(tester, 1));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(-10, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 200));
+    await g.up();
+    await wait(tester, 6000);
+    expect(
+        (t.chart(tester, 0).visibleTimes!.to -
+                t.chart(tester, 1).visibleTimes!.to) /
+            minute,
+        closeTo(0, 0.01));
+  });
+
+  testDesktop('the last bar stays on narrow charts of days', (tester) async {
+    t.save('c1,1,1', ['AAA', 'BBB', 'CCC'],
+        timeframes: ['1', '60', '1D'], sync: const SyncSwitches(range: true));
+    await t.open(tester, null, size: const Size(1100, 700));
+    await tester.dragFrom(t.middle(tester, 0), const Offset(-20, 0),
+        kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    final c = t.chart(tester, 2);
+    expect(c.viewport.value.indexToX(c.bars.length - 1.0, c.plotWidth!),
+        lessThan(c.plotWidth!));
+  });
+  testDesktop('to the last bar from the menu, after a new bar', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB'],
+        timeframes: ['1', '1'], sync: const SyncSwitches(time: true));
+    await t.open(tester, null);
+    await drag(tester, 0, 500);
+    await tester.tapAt(t.middle(tester, 1), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    for (final (_, live) in source.live) {
+      live.add((time: end, price: 100, volume: 0));
+    }
+    chart(tester, 1).scrollToLast(); // what the menu does
+    same(times(tester, 0).to, times(tester, 1).to);
+    expect(times(tester, 0).to, greaterThan(end));
+  });
+
   testDesktop('switched on: at once', (tester) async {
     t.save('c1,1', ['AAA', 'BBB'], timeframes: ['60', '60']);
     await t.open(tester, null);

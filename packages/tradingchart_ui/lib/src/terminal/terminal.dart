@@ -123,7 +123,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   final _panes = <(int, String), DrawingSet>{};
 
   /// Drawings that are being read, by their key.
-  final _reading = <String, Future<DrawingSet?>>{};
+  final _reading = <String, Future<void>>{};
 
   /// Below the scaffold's theme, where panels can be opened.
   final _inside = GlobalKey();
@@ -257,6 +257,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   }
 
   void _setLayout(ChartLayout layout) {
+    _bigger = null;
     var state = _withLooks().withLayout(layout);
     final sync = state.sync, chart = state.chart;
     // Charts that come back take what all have in common.
@@ -349,6 +350,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             ]);
     if (state.layout.count > maxChartsHere) {
       // Such as from a computer. The other charts stay in the state.
+      _bigger = state;
       state = state.withLayout(ChartLayout.menu[maxChartsHere]!.first);
     }
     var ok = true;
@@ -375,7 +377,17 @@ class _TradingTerminalState extends State<TradingTerminal> {
               : c
       ]);
 
-  void _save() => _saver.save('terminal', _withLooks);
+  /// The saved state, while its layout has too many charts for this device.
+  /// The layout stays saved until the user picks one here.
+  TerminalState? _bigger;
+
+  void _save() => _saver.save('terminal', () {
+        final s = _withLooks(), b = _bigger;
+        return b == null
+            ? s
+            : s.copyWith(
+                layout: b.layout, active: b.active, maximized: b.maximized);
+      });
 
   void _set(TerminalState s) {
     setState(() => _state = s);
@@ -403,26 +415,43 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   // Drawings.
 
-  Future<DrawingSet?> _readDrawings(String key) => _reading[key] ??=
+  /// Reads [key], once at a time, and shows what comes in all charts of [id].
+  Future<void> _readDrawings(
+          String key, String id, void Function(DrawingSet) add) =>
+      _reading[key] ??=
           _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
-              .whenComplete(() {
+              .then((all) {
+        if (all == null || !mounted) return;
+        add(all);
+        for (final c in _cells) {
+          if (c.drawn == id) c.controller.setDrawings(_drawingsOf(c.index, id));
+        }
+      }).whenComplete(() {
         _reading.remove(key); // not returned: it would wait for itself
       });
 
+  /// What is saved, and what was drawn before it could be read.
+  static DrawingSet _joined(DrawingSet saved, DrawingSet? drawn) =>
+      drawn == null ? saved : joinDrawings(saved, drawn);
+
   /// Reads what chart [c] shows of symbol [id], unless it is there.
-  Future<void> _needDrawings(ChartCell c, String id) => Future.wait([
-        if (!_price.containsKey(id))
-          _readDrawings('drawings/$id').then((all) {
-            if (all == null || _price.containsKey(id)) return;
-            final parts = splitDrawings(all);
-            _price[id] = parts.price;
-            _panes[(0, id)] ??= parts.panes;
-          }),
-        if (c.index > 0 && !_panes.containsKey((c.index, id)))
-          _readDrawings('paneDrawings/${c.index}/$id').then((all) {
-            if (all != null) _panes[(c.index, id)] ??= splitDrawings(all).panes;
-          }),
-      ]);
+  Future<void> _needDrawings(ChartCell c, String id) {
+    final key = 'drawings/$id', own = 'paneDrawings/${c.index}/$id';
+    return Future.wait([
+      if (!_price.containsKey(id) || _saver.isUnread(key))
+        _readDrawings(key, id, (all) {
+          final parts = splitDrawings(all);
+          _price[id] = _joined(parts.price, _price[id]);
+          _panes[(0, id)] = _joined(parts.panes, _panes[(0, id)]);
+        }),
+      if (c.index > 0 &&
+          (!_panes.containsKey((c.index, id)) || _saver.isUnread(own)))
+        _readDrawings(own, id, (all) {
+          final at = (c.index, id);
+          _panes[at] = _joined(splitDrawings(all).panes, _panes[at]);
+        }),
+    ]);
+  }
 
   DrawingSet _drawingsOf(int chart, String id) => joinDrawings(
       _price[id] ?? const DrawingSet(),

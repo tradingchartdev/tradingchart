@@ -268,6 +268,62 @@ void main() {
     }
   });
 
+  for (final early in [false, true]) {
+    testDesktop('old drawings that could be read later are kept, early: $early',
+        (tester) async {
+      t.save('c1,1', ['AAA', 'BBB']);
+      final s = KeyFlaky()..values.addAll(t.storage.values);
+      s.values['drawings/AAA'] = jsonEncode(const DrawingSet([
+        Drawing(
+            id: 'old', tool: 'horizontalLine', anchors: [(time: 0, price: 1)])
+      ]));
+      s.bad = 'drawings/AAA';
+      await t.open(tester, null, store: s);
+      await wait(tester, 2500);
+      expect(t.chart(tester, 0).bars.length, greaterThan(0));
+      expect(t.drawn(tester, 0), isEmpty);
+      await t.press(tester, 1);
+      if (!early) s.bad = null;
+      await tester.tap(find.byKey(const ValueKey('watch AAA')));
+      await settle(tester);
+      if (early) {
+        // chart 1 still tries to read
+        t.chart(tester, 0).addDrawing(line);
+        await tester.pump();
+        s.bad = null;
+        await wait(tester, 2000);
+      } else {
+        expect(t.drawn(tester, 1), ['old']);
+        t.chart(tester, 0).addDrawing(line);
+        await wait(tester, 1500);
+      }
+      await wait(tester, 600);
+      expect(
+          s.values['drawings/AAA'], allOf(contains('"old"'), contains('"x"')));
+      expect(t.drawn(tester, 0), ['old', 'x']);
+      expect(t.drawn(tester, 1), ['old', 'x']);
+    });
+  }
+
+  testDesktop('drawn while nothing could be read, then read', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    final s = KeyFlaky()..values.addAll(t.storage.values);
+    s.values['drawings/AAA'] = jsonEncode(const DrawingSet([
+      Drawing(id: 'x', tool: 'horizontalLine', anchors: [(time: 0, price: 1)])
+    ]));
+    s.bad = 'drawings/AAA';
+    await t.open(tester, null, store: s);
+    await wait(tester, 2500);
+    t.chart(tester, 0).addDrawing(line);
+    await wait(tester, 600);
+    s.bad = null;
+    await t.press(tester, 1);
+    await tester.tap(find.byKey(const ValueKey('watch AAA')));
+    await wait(tester, 600);
+    expect(t.drawn(tester, 0), ['x', 'x-2']);
+    expect(s.values['drawings/AAA'], contains('"x-2"'));
+  });
+
   testDesktop('everything is back after a restart', (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null);
@@ -433,6 +489,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect([for (final c in t.state().charts) c.symbol], five,
         reason: 'the others are kept');
+    expect(t.state().layout.text, 'r2,3', reason: 'for the computer');
+    expect(t.state().active, 1);
+    await t.layout(tester, 'c1,1');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(t.state().layout.text, 'c1,1');
     t.storage = MemoryStorage();
     await t.open(tester, 'r2,3', symbol: 'BBB');
     expect(find.byType(TradingChart), findsNWidgets(3));

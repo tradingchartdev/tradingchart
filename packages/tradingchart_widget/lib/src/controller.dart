@@ -350,12 +350,10 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final w = _plotWidth ?? width;
     if (_bars.isEmpty || w == null || w <= 0 || !(from < to)) return;
     final spacing = w / (indexAt(to) - indexAt(from));
-    _show(
-        spacing
-            .clamp(ChartViewport.minBarSpacing, ChartViewport.maxBarSpacing)
-            .toDouble(),
-        to,
-        w);
+    // At least 4 bars wide: fewer would push the right edge back.
+    final most = math.max(ChartViewport.minBarSpacing,
+        math.min(w / 4, ChartViewport.maxBarSpacing));
+    _show(spacing.clamp(ChartViewport.minBarSpacing, most).toDouble(), to, w);
   }
 
   void _show(double spacing, double to, double? width) {
