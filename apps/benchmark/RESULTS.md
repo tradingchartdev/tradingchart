@@ -11,6 +11,10 @@ Scenario: 5 s pan + 5 s zoom, EMA 20, 10 ticks/s. Profile mode. Times in ms (bui
 With 3 panes and 200 drawings of all 68 tools, inside the whole trading screen of tradingchart_ui
 (Apple M1, macOS, 2026-12-22, 50,000 bars, 947 frames): p50 2.58 / 1.28, p90 2.91 / 2.36, p99 3.32 / 2.54.
 
+With 8 indicators from tradingchart_indicators, `INDICATORS=8` (Apple M1, macOS, 2026-12-22, 50,000 bars):
+p50 1.23 / 2.49, p90 2.83 / 2.94, p99 4.01 / 3.20. Before indicator lines were drawn as one path, p90 raster was about 8 ms.
+Not measured on a phone yet.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

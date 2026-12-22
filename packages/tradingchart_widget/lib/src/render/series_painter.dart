@@ -29,6 +29,7 @@ class SeriesPainter extends CustomPainter {
   final _fill = Paint()..style = PaintingStyle.fill;
   final _stroke = Paint()
     ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.bevel
     ..strokeWidth = 1;
 
   @override
@@ -172,7 +173,11 @@ class SeriesPainter extends CustomPainter {
           _points(canvas, _buffer, color, width);
         case LinePlot(:final color, :final width, :final shift):
           buildLine(_buffer, values[p], scene, s, shift);
-          _segments(canvas, _buffer, color, width);
+          if (_buffer.isEmpty) continue;
+          _stroke
+            ..color = Color(color)
+            ..strokeWidth = width;
+          canvas.drawPath(linePath(_buffer), _stroke);
         case final HistogramPlot h:
           buildHistogram(_byColor, values[p], h, controller.bars, scene, s, t);
           _byColor.forEach((color, b) => _vertices(canvas, b, color));

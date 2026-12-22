@@ -259,4 +259,14 @@ void main() {
       expect(above.length, 12 + 12);
     }
   });
+
+  test('a line is one path, with a new part after each gap', () {
+    final b = FloatBuffer()
+      ..line(0, 0, 3, 4)
+      ..line(3, 4, 3, 10)
+      ..line(20, 0, 25, 0); // starts elsewhere
+    final parts = linePath(b).computeMetrics().toList();
+    expect([for (final m in parts) m.length], [11, 5]);
+    expect(linePath(FloatBuffer()).computeMetrics(), isEmpty);
+  });
 }
