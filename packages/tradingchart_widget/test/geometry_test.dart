@@ -234,4 +234,29 @@ void main() {
     // Second triangle starts at the crossing.
     expect(v[6], closeTo(xc, 1e-3));
   });
+
+  test('a shifted line starts further right', () {
+    final c = three();
+    final scene = ChartScene.compute(c, size);
+    final out = FloatBuffer();
+    buildLine(out, Float64List.fromList([1, 2, 1]), scene, scene.main.price, 2);
+    expect(out.length, 8);
+    expect(out.view[0], scene.xOf(2));
+    expect(out.view[6], scene.xOf(4));
+  });
+
+  test('a two-colour fill splits at the crossing, by value', () {
+    final c = three();
+    for (final inverted in [false, true]) {
+      c.setScale('main', PriceScaleSettings(inverted: inverted));
+      final scene = ChartScene.compute(c, size);
+      final above = FloatBuffer(), below = FloatBuffer();
+      final a = Float64List.fromList([2, 2, 1]);
+      final b = Float64List.fromList([1, 1, 2]);
+      buildFill(above, a, scene, scene.main.price, b: b, below: below);
+      expect((above.length, below.length), (12 + 6, 6), reason: '$inverted');
+      buildFill(above, a, scene, scene.main.price, b: b);
+      expect(above.length, 12 + 12);
+    }
+  });
 }

@@ -204,21 +204,25 @@ void buildHighLow(
   }
 }
 
-/// Segments between neighbouring finite values of one plot.
+/// Segments between neighbouring finite values of one plot, drawn [shift]
+/// bars to the right.
 void buildLine(
-        FloatBuffer out, Float64List values, ChartScene scene, PriceScale s) =>
-    buildPolyline(out, (i) => values[i], scene, s);
+        FloatBuffer out, Float64List values, ChartScene scene, PriceScale s,
+        [int shift = 0]) =>
+    buildPolyline(out, (i) => values[i], scene, s, shift);
 
 /// Segments between neighbouring finite values of [v].
 void buildPolyline(
-    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s) {
+    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s,
+    [int shift = 0]) {
   out.clear();
-  final range = scene.range;
+  final range = scene.rangeOf(shift);
   if (range == null) return;
   for (var i = range.first; i < range.last; i++) {
     final a = v(i), b = v(i + 1);
     if (a.isFinite && b.isFinite) {
-      out.line(scene.xOf(i), s.priceToY(a), scene.xOf(i + 1), s.priceToY(b));
+      out.line(scene.xOf(i + shift), s.priceToY(a), scene.xOf(i + shift + 1),
+          s.priceToY(b));
     }
   }
 }
@@ -242,13 +246,14 @@ void buildSteps(
 
 /// One (x, y) pair per finite value of [v].
 void buildPoints(
-    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s) {
+    FloatBuffer out, double Function(int i) v, ChartScene scene, PriceScale s,
+    [int shift = 0]) {
   out.clear();
-  final range = scene.range;
+  final range = scene.rangeOf(shift);
   if (range == null) return;
   for (var i = range.first; i <= range.last; i++) {
     final a = v(i);
-    if (a.isFinite) out.point(scene.xOf(i), s.priceToY(a));
+    if (a.isFinite) out.point(scene.xOf(i + shift), s.priceToY(a));
   }
 }
 
@@ -266,7 +271,7 @@ void buildHistogram(
   for (final b in out.values) {
     b.clear();
   }
-  final range = scene.range;
+  final range = scene.rangeOf(plot.shift);
   if (range == null) return;
   final base = s.priceToY(0).clamp(s.top, s.bottom).toDouble();
 
@@ -288,15 +293,15 @@ void buildHistogram(
   if (scene.viewport.barSpacing >= 2) {
     final half = barHalfWidth(scene);
     for (var i = range.first; i <= range.last; i++) {
-      final x = scene.xOf(i);
+      final x = scene.xOf(i + plot.shift);
       bar(i, x - half, x + half);
     }
     return;
   }
-  var col = scene.xOf(range.first).floor();
+  var col = scene.xOf(range.first + plot.shift).floor();
   var best = range.first;
   for (var i = range.first + 1; i <= range.last; i++) {
-    final c = scene.xOf(i).floor();
+    final c = scene.xOf(i + plot.shift).floor();
     if (c != col) {
       bar(best, col.toDouble(), col + 1.0);
       col = c;
@@ -310,20 +315,25 @@ void buildHistogram(
 
 /// Triangles shading between [a] and either [b] or a fixed [level].
 void buildFill(FloatBuffer out, Float64List a, ChartScene scene, PriceScale s,
-        {Float64List? b, double? level}) =>
+        {Float64List? b, double? level, FloatBuffer? below, int shift = 0}) =>
     buildBand(out, (i) => a[i],
-        b != null ? (i) => b[i] : (_) => level ?? double.nan, scene, s);
+        b != null ? (i) => b[i] : (_) => level ?? double.nan, scene, s,
+        below: below, shift: shift);
 
-/// Triangles shading between [a] and [b] wherever both are finite.
+/// Triangles shading between [a] and [b] wherever both are finite. With
+/// [below], the parts where [a] is the smaller value go there.
 void buildBand(FloatBuffer out, double Function(int i) a,
-    double Function(int i) b, ChartScene scene, PriceScale s) {
+    double Function(int i) b, ChartScene scene, PriceScale s,
+    {FloatBuffer? below, int shift = 0}) {
   out.clear();
-  final range = scene.range;
+  below?.clear();
+  final under = below ?? out;
+  final range = scene.rangeOf(shift);
   if (range == null) return;
   for (var i = range.first; i < range.last; i++) {
     final a0 = a(i), a1 = a(i + 1), b0 = b(i), b1 = b(i + 1);
     if (!(a0.isFinite && a1.isFinite && b0.isFinite && b1.isFinite)) continue;
-    final x0 = scene.xOf(i), x1 = scene.xOf(i + 1);
+    final x0 = scene.xOf(i + shift), x1 = scene.xOf(i + shift + 1);
     final ya0 = s.priceToY(a0), ya1 = s.priceToY(a1);
     final yb0 = s.priceToY(b0), yb1 = s.priceToY(b1);
     final d0 = ya0 - yb0, d1 = ya1 - yb1;
@@ -332,12 +342,11 @@ void buildBand(FloatBuffer out, double Function(int i) a,
       // so neither side's fill spills over into the other.
       final t = d0 / (d0 - d1);
       final xc = x0 + (x1 - x0) * t, yc = ya0 + (ya1 - ya0) * t;
-      out
-        ..triangle(x0, ya0, xc, yc, x0, yb0)
-        ..triangle(xc, yc, x1, ya1, x1, yb1);
+      (a0 > b0 ? out : under).triangle(x0, ya0, xc, yc, x0, yb0);
+      (a1 > b1 ? out : under).triangle(xc, yc, x1, ya1, x1, yb1);
       continue;
     }
-    out
+    (a0 + a1 >= b0 + b1 ? out : under)
       ..triangle(x0, ya0, x1, ya1, x1, yb1)
       ..triangle(x0, ya0, x1, yb1, x0, yb0);
   }

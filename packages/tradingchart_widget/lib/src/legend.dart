@@ -49,6 +49,14 @@ String formatCompact(double v) {
   return v.toStringAsFixed(2);
 }
 
+/// [v] as text in format [f]; [price] writes the chart's prices.
+String formatValue(ValueFormat f, double v, PriceFormatter price) =>
+    switch (f) {
+      ValueFormat.price => price(v),
+      ValueFormat.compact => formatCompact(v),
+      ValueFormat.fine => v.toStringAsFixed(5),
+    };
+
 /// A small text button used in legends.
 class LegendButton extends StatelessWidget {
   const LegendButton(this.glyph,
@@ -96,6 +104,14 @@ class IndicatorLegend extends StatelessWidget {
   final VoidCallback onRemove;
   final VoidCallback? onSettings;
 
+  /// What plot [p] shows at bar [i], or null.
+  double? _valueAt(int p, int i) {
+    final from = i - indicator.plots[p].shift;
+    if (from < 0 || from >= values[p].length) return null;
+    final v = values[p][from];
+    return v.isFinite ? v : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(color: Color(theme.text), fontSize: theme.textSize);
@@ -107,10 +123,10 @@ class IndicatorLegend extends StatelessWidget {
         Text(indicator.title, style: style),
         if (!hidden && i != null)
           for (var p = 0; p < indicator.plots.length; p++)
-            if (values[p][i].isFinite)
+            if (_valueAt(p, i) case final v?)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
-                child: Text(format(values[p][i]),
+                child: Text(format(v),
                     style: style.copyWith(
                         color: switch (indicator.plots[p]) {
                       LinePlot(:final color) => Color(color),

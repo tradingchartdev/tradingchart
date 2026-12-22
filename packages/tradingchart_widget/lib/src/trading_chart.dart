@@ -643,7 +643,7 @@ class TradingChartState extends State<TradingChart>
                   if (isMain) _mainLegend(i),
                   for (final id in pane.indicatorIds)
                     if (_c.indexOfIndicator(id) >= 0)
-                      _indicatorLegend(id, pane, isMain, i),
+                      _indicatorLegend(id, pane, i),
                 ],
               ),
             ));
@@ -676,7 +676,7 @@ class TradingChartState extends State<TradingChart>
     );
   }
 
-  Widget _indicatorLegend(String id, Pane pane, bool isMain, int? i) {
+  Widget _indicatorLegend(String id, Pane pane, int? i) {
     final k = _c.indexOfIndicator(id);
     final ind = _c.indicatorAt(k);
     final settings = widget.onIndicatorSettings;
@@ -687,7 +687,7 @@ class TradingChartState extends State<TradingChart>
       index: i,
       hidden: hidden,
       theme: _c.theme,
-      format: isMain && !ind.ownScale ? _formatPrice : formatCompact,
+      format: (v) => formatValue(ind.format, v, _formatPrice),
       onHide: () => _c.setIndicatorHidden(id, !hidden),
       onRemove: () => _c.removeIndicator(id),
       onSettings: settings == null ? null : () => settings(id),

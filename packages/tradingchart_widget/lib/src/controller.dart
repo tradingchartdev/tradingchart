@@ -119,7 +119,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Each list has one value per bar. Views, not copies: read them right
   /// away, the next data change can replace them.
   List<Float64List> plotValues(int k) => [
-        for (final values in _active[k].out)
+        for (final values
+            in _active[k].out.take(_active[k].indicator.plots.length))
           Float64List.sublistView(values, 0, _bars.length)
       ];
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
@@ -293,7 +294,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     notifyListeners();
   }
 
-  /// Throws [ArgumentError] if a fill names a plot or level that [x] lacks.
+  /// Throws [ArgumentError] if a fill names a plot or level that [x] lacks,
+  /// or two plots with different shifts.
   static void _checkOutputs(Indicator x) {
     bool plot(int? i) => i == null || (i >= 0 && i < x.plots.length);
     bool level(int? i) => i == null || (i >= 0 && i < x.levels.length);
@@ -301,6 +303,11 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       if (!plot(f.plotA) || !plot(f.plotB) || !level(f.levelB)) {
         throw ArgumentError(
             'indicator "${x.id}" has a fill outside its plots or levels');
+      }
+      final b = f.plotB;
+      if (b != null && x.plots[f.plotA].shift != x.plots[b].shift) {
+        throw ArgumentError(
+            'indicator "${x.id}" has a fill between plots of different shift');
       }
     }
   }
@@ -333,9 +340,10 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   void _recompute(_Active a) {
     final capacity = math.max(256, _bars.length * 2);
-    a.out = [for (final _ in a.indicator.plots) Float64List(capacity)];
+    final count = a.indicator.plots.length + a.indicator.hiddenCount;
+    a.out = [for (var p = 0; p < count; p++) Float64List(capacity)];
     a.indicator.compute(bars, 0, a.out);
-    for (var p = 0; p < a.out.length; p++) {
+    for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
       a.ranges[p].build(_bars.length, (i) => values[i], (i) => values[i]);
     }
@@ -344,7 +352,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void _update(_Active a, int i) {
     if (a.out.isNotEmpty && a.out.first.length <= i) return _recompute(a);
     a.indicator.compute(bars, i, a.out);
-    for (var p = 0; p < a.out.length; p++) {
+    for (var p = 0; p < a.ranges.length; p++) {
       a.ranges[p].set(i, a.out[p][i], a.out[p][i]);
     }
   }

@@ -1,3 +1,9 @@
+## 0.3.0
+
+- Draws shifted plots (also past the last bar), dots, and fills with a second colour where the lines cross.
+- Values are written in the indicator's `format`, in legends and on its pane's axis, so small values no longer show as 0.00. `formatValue`.
+- Hidden arrays for indicators (`Indicator.hiddenCount`). Needs tradingchart_core 0.3.0.
+
 ## 0.2.1
 
 - `drawingsEpoch`: tells a newly loaded set of drawings from an edit.

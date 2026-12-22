@@ -34,7 +34,7 @@ class SeriesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scene = ChartScene.compute(controller, size);
-    if (scene.range == null) return;
+    if (controller.bars.isEmpty) return;
     final t = controller.theme;
     _shapes.beginFrame();
     for (final pane in scene.panes) {
@@ -155,15 +155,23 @@ class SeriesPainter extends CustomPainter {
     for (final f in ind.fills) {
       final b = f.plotB;
       final l = f.levelB;
+      final below = f.colorBelow;
       buildFill(_buffer, values[f.plotA], scene, s,
           b: b == null ? null : values[b],
-          level: l == null ? null : ind.levels[l].value);
+          level: l == null ? null : ind.levels[l].value,
+          below: below == null ? null : _buffer2,
+          shift: ind.plots[f.plotA].shift);
       _vertices(canvas, _buffer, f.color);
+      if (below != null) _vertices(canvas, _buffer2, below);
     }
     for (var p = 0; p < ind.plots.length; p++) {
       switch (ind.plots[p]) {
-        case LinePlot(:final color, :final width):
-          buildLine(_buffer, values[p], scene, s);
+        case LinePlot(:final color, :final width, dots: true, :final shift):
+          final v = values[p];
+          buildPoints(_buffer, (i) => v[i], scene, s, shift);
+          _points(canvas, _buffer, color, width);
+        case LinePlot(:final color, :final width, :final shift):
+          buildLine(_buffer, values[p], scene, s, shift);
           _segments(canvas, _buffer, color, width);
         case final HistogramPlot h:
           buildHistogram(_byColor, values[p], h, controller.bars, scene, s, t);

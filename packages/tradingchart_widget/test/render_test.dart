@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/src/render/overlay_painter.dart';
@@ -281,5 +284,81 @@ void main() {
     await tester.pump();
     await expectLater(find.byType(TradingChart),
         matchesGoldenFile('goldens/drawing_overlay.png'));
+  });
+
+  test('formatValue', () {
+    String price(double v) => v.toStringAsFixed(5);
+    expect(formatValue(ValueFormat.price, 0.00012, price), '0.00012');
+    expect(formatValue(ValueFormat.compact, 1234, price), '1.23K');
+    expect(formatValue(ValueFormat.fine, 0.00012, (v) => '?'), '0.00012');
+  });
+
+  testWidgets('legend reads shifted values inside the data only',
+      (tester) async {
+    Future<void> legend(int shift, int index) =>
+        tester.pumpWidget(host(IndicatorLegend(
+            indicator: FakeIndicator(
+                [LinePlot(name: 'a', color: 1, shift: shift)],
+                values: (p, i) => 0),
+            values: [
+              Float64List.fromList([for (var i = 0; i < 40; i++) i + 0.5])
+            ],
+            index: index,
+            hidden: false,
+            theme: ChartTheme.dark,
+            format: formatCompact,
+            onHide: () {},
+            onRemove: () {})));
+    await legend(25, 30);
+    expect(find.text('5.50'), findsOneWidget);
+    await legend(25, 10);
+    expect(find.textContaining('.'), findsNothing);
+    await legend(-25, 39);
+    expect(find.textContaining('.'), findsNothing);
+  });
+
+  testWidgets('dots', (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(FakeIndicator(
+        const [LinePlot(name: 'Dots', color: 0xFFF2A93B, width: 4, dots: true)],
+        values: (p, i) => c.bars.low(i) - 0.5,
+        placement: IndicatorPlacement.overlay,
+        format: ValueFormat.price));
+    await tester.pump();
+    await expectLater(
+        find.byType(TradingChart), matchesGoldenFile('goldens/plot_dots.png'));
+  });
+
+  testWidgets('two-colour cloud past the last bar', (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(FakeIndicator(
+        const [
+          LinePlot(name: 'A', color: 0xFF1DB98A, shift: 10),
+          LinePlot(name: 'B', color: 0xFFE5484D, shift: 10),
+        ],
+        values: (p, i) => 100 + (p == 0 ? 2 : -2) * sin(i / 8),
+        fills: const [
+          PlotFill.plots(0, 1, color: 0x401DB98A, colorBelow: 0x40E5484D)
+        ],
+        placement: IndicatorPlacement.overlay,
+        format: ValueFormat.price));
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 132);
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/cloud_past_last_bar.png'));
+  });
+
+  testWidgets('histogram coloured by change', (tester) async {
+    final c = await pump(tester, size: const Size(600, 400));
+    c.addIndicator(FakeIndicator(const [
+      HistogramPlot(
+          name: 'Change',
+          up: 0xFF1DB98A,
+          down: 0xFFE5484D,
+          colorBy: HistogramColorBy.change)
+    ], values: (p, i) => sin(i / 6)));
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/histogram_change.png'));
   });
 }

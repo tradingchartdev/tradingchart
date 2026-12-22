@@ -116,4 +116,53 @@ void main() {
     final p = ChartScene.compute(c, size).main.price;
     expect((p.min, p.max), (50.0, 150.0));
   });
+
+  FakeIndicator shifted(int shift) =>
+      FakeIndicator([LinePlot(name: 'a', color: 1, shift: shift)],
+          values: (p, i) => i.toDouble());
+
+  test('autoscale follows shifted plots', () {
+    final c = TradingChartController()
+      ..setBars(sampleBars(100))
+      ..addIndicator(shifted(25));
+    c.viewport.value = const ChartViewport(barSpacing: 10, rightIndex: 104);
+    final p = ChartScene.compute(c, size).panes[1].price;
+    // Bars 79..106 on screen show values 54..81, plus 10% room.
+    expect(p.min, inInclusiveRange(48, 56));
+    expect(p.max, inInclusiveRange(79, 86));
+  });
+
+  test('no bar on screen: shifted plots still scale the pane', () {
+    final c = TradingChartController()
+      ..setBars(sampleBars(100))
+      ..addIndicator(shifted(60));
+    c.viewport.value = const ChartViewport(barSpacing: 10, rightIndex: 140);
+    final s = ChartScene.compute(c, size);
+    expect(s.range, isNull);
+    expect(s.rangeOf(60), isNotNull);
+    expect(s.panes[1].price.min, greaterThan(40));
+  });
+
+  test('pane format: the bottom-most visible one not on its own scale', () {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    FakeIndicator f(String id, ValueFormat format) =>
+        FakeIndicator(const [LinePlot(name: 'a', color: 1)],
+            values: (p, i) => 0.00012, id: id, format: format);
+    c
+      ..addIndicator(f('one', ValueFormat.fine))
+      ..addIndicator(f('two', ValueFormat.price), pane: c.panes.panes.last.id);
+    PaneScene pane() => ChartScene.compute(c, size).panes[1];
+    String price(double v) => v.toStringAsFixed(3);
+    expect(pane().format, ValueFormat.fine);
+    expect(pane().label(0.00012, price), '0.00012');
+    c.setIndicatorHidden('one', true);
+    expect(pane().format, ValueFormat.price);
+    expect(pane().label(0.00012, price), '0.000');
+    c
+      ..removeIndicator('one')
+      ..removeIndicator('two')
+      ..moveIndicator('volume', newPane: true);
+    expect(pane().format, ValueFormat.compact);
+    expect(ChartScene.compute(c, size).main.format, ValueFormat.price);
+  });
 }

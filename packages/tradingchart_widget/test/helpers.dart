@@ -106,6 +106,54 @@ final class Blank extends Indicator {
   Map<String, Object?> toJson() => {'type': 'blank'};
 }
 
+/// Plots with values from [values], in its own pane; hidden arrays count the
+/// bars computed so far.
+final class FakeIndicator extends Indicator {
+  FakeIndicator(this.plots,
+      {required this.values,
+      this.id = 'fake',
+      this.hiddenCount = 0,
+      this.fills = const [],
+      this.format = ValueFormat.compact,
+      this.placement = IndicatorPlacement.pane});
+
+  final double Function(int plot, int i) values;
+  @override
+  final String id;
+  @override
+  final List<PlotSpec> plots;
+  @override
+  final int hiddenCount;
+  @override
+  final List<PlotFill> fills;
+  @override
+  final ValueFormat format;
+  @override
+  final IndicatorPlacement placement;
+
+  /// The last value of each hidden array.
+  List<double> hidden = const [];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    if (out.length != plots.length + hiddenCount) {
+      throw StateError('got ${out.length} arrays');
+    }
+    for (var i = fromIndex; i < bars.length; i++) {
+      for (var p = 0; p < plots.length; p++) {
+        out[p][i] = values(p, i);
+      }
+      for (var h = plots.length; h < out.length; h++) {
+        out[h][i] = i == 0 ? 1 : out[h][i - 1] + 1;
+      }
+    }
+    hidden = [for (final o in out.skip(plots.length)) o[bars.length - 1]];
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': id};
+}
+
 /// One plot, but a fill that points at plot 3: invalid.
 final class BadFill extends Indicator {
   @override

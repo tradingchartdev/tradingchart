@@ -305,4 +305,36 @@ void main() {
     c.moveIndicator('sma_50_close', toPane: 'main', index: 0);
     expect(layout(c).first.first, 'sma_50_close');
   });
+
+  test('hidden arrays survive ticks, new bars and growth', () {
+    final all = sampleBars(700);
+    final x = FakeIndicator(const [LinePlot(name: 'a', color: 1)],
+        values: (p, i) => i.toDouble(), hiddenCount: 2);
+    final c = TradingChartController()
+      ..setBars(all.sublist(0, 100))
+      ..addIndicator(x);
+    expect(x.hidden, [100, 100]);
+    c.updateLast(all[99]);
+    expect(x.hidden, [100, 100]);
+    for (final b in all.skip(100)) {
+      c.updateLast(b);
+    }
+    expect(x.hidden, [700, 700]);
+    final k = c.indexOfIndicator('fake');
+    expect(c.plotValues(k).length, 1);
+    expect(c.plotRange(k, 0).query(0, 699), (low: 0, high: 699));
+  });
+
+  test('a fill between plots of different shift is refused', () {
+    final c = TradingChartController()..setBars(sampleBars(10));
+    final bad = FakeIndicator(
+        const [
+          LinePlot(name: 'a', color: 1, shift: 5),
+          LinePlot(name: 'b', color: 1),
+        ],
+        values: (p, i) => 1,
+        fills: const [PlotFill.plots(0, 1, color: 1)]);
+    expect(() => c.addIndicator(bad), throwsArgumentError);
+    expect(c.indexOfIndicator('fake'), -1);
+  });
 }

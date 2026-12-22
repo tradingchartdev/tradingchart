@@ -9,8 +9,8 @@ import '../legend.dart';
 
 /// One pane's rect, scale and visible indicators for one frame.
 final class PaneScene {
-  const PaneScene(
-      this.pane, this.plot, this.axis, this.price, this.indicators, this.own);
+  const PaneScene(this.pane, this.plot, this.axis, this.price, this.indicators,
+      this.own, this.format);
 
   final Pane pane;
   final Rect plot;
@@ -23,24 +23,28 @@ final class PaneScene {
   /// Own scales of own-scale indicators that share this pane.
   final Map<int, PriceScale> own;
 
+  /// How this pane's axis and labels write values.
+  final ValueFormat format;
+
   bool get isMain => pane.id == PaneLayout.mainId;
 
   PriceScale scaleOf(int k) => own[k] ?? price;
 
-  /// Axis text for [p]: percent or index for those modes, else [format] on
-  /// the main pane and a compact number elsewhere.
-  String label(double p, PriceFormatter format) => switch (price.mode) {
-        ScaleMode.percent when price.base > 0 =>
-          '${price.display(p).toStringAsFixed(2)}%',
-        ScaleMode.indexed when price.base > 0 =>
-          price.display(p).toStringAsFixed(2),
-        _ => isMain ? format(p) : formatCompact(p),
+  /// Axis text for [p]: percent or index for those modes, else in [format],
+  /// where [price] writes prices.
+  String label(double p, PriceFormatter price) => switch (this.price.mode) {
+        ScaleMode.percent when this.price.base > 0 =>
+          '${this.price.display(p).toStringAsFixed(2)}%',
+        ScaleMode.indexed when this.price.base > 0 =>
+          this.price.display(p).toStringAsFixed(2),
+        _ => formatValue(format, p, price),
       };
 }
 
 /// What the painters share for one frame: layout, visible bars and scales.
 final class ChartScene {
-  const ChartScene._(this.frame, this.viewport, this.range, this.panes);
+  const ChartScene._(
+      this.frame, this.viewport, this.range, this._length, this.panes);
 
   static ChartScene compute(TradingChartController c, Size size) {
     final layout = c.panes.panes;
@@ -54,14 +58,15 @@ final class ChartScene {
             .xToIndex(0, frame.plotWidth)
             .ceil()
             .clamp(range.first, range.last));
-    return ChartScene._(frame, v, range, [
+    return ChartScene._(frame, v, range, c.bars.length, [
       for (var j = 0; j < layout.length; j++)
-        _pane(c, layout[j], frame.panes[j], frame.axes[j], range, base),
+        _pane(c, layout[j], frame, j, range, base),
     ]);
   }
 
-  static PaneScene _pane(TradingChartController c, Pane pane, Rect plot,
-      Rect axis, ({int first, int last})? range, double base) {
+  static PaneScene _pane(TradingChartController c, Pane pane, ChartFrame frame,
+      int index, ({int first, int last})? range, double base) {
+    final plot = frame.panes[index];
     final ks = [
       for (final id in pane.indicatorIds)
         if (!pane.hidden.contains(id) && c.indexOfIndicator(id) >= 0)
@@ -79,26 +84,24 @@ final class ChartScene {
     // Own-scale indicators alone in a pane use the pane's scale.
     final alone = !isMain && rest.isEmpty;
     var low = double.infinity, high = double.negativeInfinity;
-    if (range != null) {
-      if (isMain) {
-        final r = c.priceRange.query(range.first, range.last);
-        low = r.low;
-        high = r.high;
-      }
-      for (final k in alone ? ks : rest) {
-        final r = _indicatorRange(c, k, range);
-        low = math.min(low, r.low);
-        high = math.max(high, r.high);
-      }
+    if (isMain && range != null) {
+      final r = c.priceRange.query(range.first, range.last);
+      low = r.low;
+      high = r.high;
+    }
+    for (final k in alone ? ks : rest) {
+      final r = _indicatorRange(c, k, frame.plotWidth);
+      low = math.min(low, r.low);
+      high = math.max(high, r.high);
     }
     if (!low.isFinite || !high.isFinite) {
       low = 0;
       high = 1;
     }
     final own = <int, PriceScale>{};
-    if (!alone && range != null) {
+    if (!alone) {
       for (final k in shared) {
-        final r = _indicatorRange(c, k, range);
+        final r = _indicatorRange(c, k, frame.plotWidth);
         final lo = r.low.isFinite ? math.min(0.0, r.low) : 0.0;
         final hi = r.high.isFinite && r.high > lo ? r.high : lo + 1;
         own[k] = PriceScale(
@@ -114,16 +117,31 @@ final class ChartScene {
         low: low,
         high: high,
         base: isMain ? base : double.nan);
-    return PaneScene(pane, plot, axis, price, ks, own);
+    final decides = alone ? ks : rest;
+    return PaneScene(
+        pane,
+        plot,
+        frame.axes[index],
+        price,
+        ks,
+        own,
+        isMain
+            ? ValueFormat.price
+            : decides.isEmpty
+                ? ValueFormat.compact
+                : c.indicatorAt(decides.first).format);
   }
 
-  /// Min/max of indicator [k] over [range], including 0 for histograms and
+  /// Min/max of what indicator [k] shows, including 0 for histograms and
   /// every level. Infinite when it has no finite value.
   static ({double low, double high}) _indicatorRange(
-      TradingChartController c, int k, ({int first, int last}) range) {
+      TradingChartController c, int k, double width) {
     final ind = c.indicatorAt(k);
     var low = double.infinity, high = double.negativeInfinity;
     for (var p = 0; p < ind.plots.length; p++) {
+      final range = c.viewport.value
+          .visibleRange(width, c.bars.length, shift: ind.plots[p].shift);
+      if (range == null) continue;
       final q = c.plotRange(k, p).query(range.first, range.last);
       low = math.min(low, q.low);
       high = math.max(high, q.high);
@@ -142,7 +160,13 @@ final class ChartScene {
   final ChartFrame frame;
   final ChartViewport viewport;
   final ({int first, int last})? range;
+  final int _length;
   final List<PaneScene> panes;
+
+  /// Bars whose values are on screen when drawn [shift] bars further right.
+  ({int first, int last})? rangeOf(int shift) => shift == 0
+      ? range
+      : viewport.visibleRange(frame.plotWidth, _length, shift: shift);
 
   PaneScene get main => panes.firstWhere((p) => p.isMain);
 
@@ -156,11 +180,13 @@ final class ChartScene {
   }
 
   /// Time/price to pixels in [pane]. [format]: the main pane's prices as
-  /// text; other panes use compact numbers.
+  /// text; other panes write values in their own format.
   PaneSpace space(TradingChartController c, PaneScene pane,
       [PriceFormatter? format]) {
     final interval = c.interval?.inMilliseconds.toDouble();
-    final text = pane.isMain ? format : formatCompact;
+    final text = pane.isMain
+        ? format
+        : (double v) => formatValue(pane.format, v, format ?? formatCompact);
     return text == null
         ? PaneSpace(
             bars: c.bars,
