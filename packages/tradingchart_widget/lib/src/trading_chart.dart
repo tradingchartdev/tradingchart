@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'controller.dart';
+import 'drawing_input.dart';
 import 'legend.dart';
 import 'render/background_painter.dart';
 import 'render/frame.dart';
@@ -97,6 +98,8 @@ class TradingChartState extends State<TradingChart>
   final _legendIndex = ValueNotifier<int?>(null);
   late Listenable _legendInputs;
   int? _resizing;
+  late DrawingInput _input;
+  int? _drawPointer;
   int? _resizePointer;
 
   /// Pane id whose price axis is being dragged, the pointer doing it and the
@@ -116,11 +119,13 @@ class TradingChartState extends State<TradingChart>
   bool _countdownShown = false;
 
   TradingChartController get _c => widget.controller;
+  ChartScene get _scene => ChartScene.compute(_c, _size);
 
   @override
   void initState() {
     super.initState();
     _makePainters();
+    _input = DrawingInput(_c);
     _listen(_c);
     _startClock();
   }
@@ -182,6 +187,8 @@ class TradingChartState extends State<TradingChart>
     final old = oldWidget;
     if (old.controller != widget.controller) {
       _unlisten(old.controller);
+      _input = DrawingInput(_c);
+      _drawPointer = null;
       _listen(_c);
     }
     if (old.controller != widget.controller ||
@@ -283,6 +290,7 @@ class TradingChartState extends State<TradingChart>
 
   void _hover(PointerHoverEvent e) {
     _c.crosshair.value = e.localPosition;
+    if (_c.placing.value != null) _input.hover(e.localPosition, _scene);
     final f = _frame;
     final cursor = f.dividerAt(e.localPosition.dy) != null
         ? SystemMouseCursors.resizeRow
@@ -331,7 +339,9 @@ class TradingChartState extends State<TradingChart>
     if (_legendPointers.contains(e.pointer)) return;
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
-    if (_resizing != null || _stretchPane != null) return;
+    if (_resizing != null || _stretchPane != null || _drawPointer != null) {
+      return;
+    }
     if (_pointers.length == 1) {
       final d = _frame.dividerAt(e.localPosition.dy);
       if (d != null) {
@@ -349,13 +359,17 @@ class TradingChartState extends State<TradingChart>
         _moved = false;
         return;
       }
+      if (_input.down(e, _scene)) {
+        _drawPointer = e.pointer;
+        return;
+      }
     }
     if (_pointers.length == 1) {
       _moved = false;
       _downPos = e.localPosition;
       _velocity = VelocityTracker.withKind(e.kind)
         ..addPosition(e.timeStamp, e.localPosition);
-      if (e.kind == PointerDeviceKind.touch) {
+      if (e.kind == PointerDeviceKind.touch && _c.activeTool == null) {
         _longPress = Timer(kLongPressTimeout, () {
           _scrubbing = true;
           _c.crosshair.value = _pointers.values.first;
@@ -377,6 +391,10 @@ class TradingChartState extends State<TradingChart>
     }
     if (_stretchPane != null) {
       if (e.pointer == _stretchPointer) _stretch(e.localPosition.dy);
+      return;
+    }
+    if (_drawPointer != null) {
+      if (e.pointer == _drawPointer) _input.move(e, _scene);
       return;
     }
     if (_pointers.length >= 2) {
@@ -414,6 +432,13 @@ class TradingChartState extends State<TradingChart>
       }
       return;
     }
+    if (_drawPointer != null) {
+      if (e.pointer == _drawPointer) {
+        _drawPointer = null;
+        if (_input.up(e) && e is PointerUpEvent) _tap(e);
+      }
+      return;
+    }
     _longPress?.cancel();
     if (_pointers.isNotEmpty) {
       _pinchDistance = _pointers.length >= 2 ? _spread() : null;
@@ -436,19 +461,21 @@ class TradingChartState extends State<TradingChart>
 
   void _tap(PointerUpEvent e) {
     final now = e.timeStamp.inMilliseconds;
-    if (now - _lastTapMs < 300 &&
-        (e.localPosition - _lastTapPos).distance < 20) {
-      final a = _frame.axisAt(e.localPosition);
-      if (a != null) {
-        final p = _c.panes.panes[a];
-        _c.setScale(p.id, p.scale.automatic);
-      } else {
-        _c.scrollToLast();
-      }
+    final isDouble =
+        now - _lastTapMs < 300 && (e.localPosition - _lastTapPos).distance < 20;
+    if (isDouble) {
       _lastTapMs = -1000;
     } else {
       _lastTapMs = now;
       _lastTapPos = e.localPosition;
+    }
+    if (_input.tap(e, _scene, isDouble: isDouble) || !isDouble) return;
+    final a = _frame.axisAt(e.localPosition);
+    if (a != null) {
+      final p = _c.panes.panes[a];
+      _c.setScale(p.id, p.scale.automatic);
+    } else {
+      _c.scrollToLast();
     }
   }
 
