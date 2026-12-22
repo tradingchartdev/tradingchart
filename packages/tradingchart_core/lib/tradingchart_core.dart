@@ -3,6 +3,7 @@ library;
 
 export 'src/bar.dart';
 export 'src/bar_series.dart';
+export 'src/heikin_ashi.dart';
 export 'src/scale/chart_viewport.dart';
 export 'src/scale/price_scale.dart';
 export 'src/scale/price_ticks.dart';
