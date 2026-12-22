@@ -12,6 +12,7 @@ import '../chart_area.dart';
 import '../icons.dart';
 import '../scaffold.dart';
 import '../tools.dart';
+import '../ui_select.dart';
 import '../ui_theme.dart';
 import 'cell.dart';
 import 'compare.dart';
@@ -19,6 +20,8 @@ import 'drawings.dart';
 import 'layout.dart';
 import 'layout_panel.dart';
 import 'loader.dart';
+import 'replay.dart';
+import 'replay_bar.dart';
 import 'split_view.dart';
 import 'state.dart';
 import 'storage.dart';
@@ -141,7 +144,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void initState() {
     super.initState();
     _app = AppLifecycleListener(
-        onHide: _saver.flush,
+        onHide: () {
+          _replay.pause();
+          _saver.flush();
+        },
         onDetach: _saver.flush,
         onShow: () {
           for (final c in _cells) {
@@ -150,6 +156,30 @@ class _TradingTerminalState extends State<TradingTerminal> {
           }
         });
     _read();
+  }
+
+  late final _replay = Replay(
+      cells: () => _cells,
+      active: () => _active,
+      clock: () => widget.clock(),
+      speed: const Duration(seconds: 1))
+    ..addListener(_replayChanged);
+
+  /// Whether its bar shows, and whether a press picks a bar.
+  (bool, bool) _replaying = (false, false);
+
+  /// Runs with every step, which must not build the charts again.
+  void _replayChanged() {
+    final ms = _replay.speed.inMilliseconds;
+    if (ms != _state?.replaySpeed) _set(_state!.copyWith(replaySpeed: ms));
+    final now = (_replay.on, _replay.picking);
+    if (now != _replaying) setState(() => _replaying = now);
+  }
+
+  void _toggleReplay() {
+    if (_replay.on) return _replay.stop();
+    _replay.pick();
+    _active.controller.focus(); // for Escape
   }
 
   @override
@@ -198,7 +228,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
     }
     if (_state != null) _sync.lead(_active);
     _afterBuild(() {
+      _replay.stop();
       for (final c in _cells) {
+        _replay
+          ..detach(c)
+          ..attach(c); // to its new loader
         c.controller
           ..setBars(const [])
           ..setDrawings(const DrawingSet());
@@ -211,6 +245,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void dispose() {
     _saver.flush();
     _app.dispose();
+    _replay
+      ..removeListener(_replayChanged)
+      ..dispose();
     for (final c in _cells) {
       _stop(c);
       if (c.controller != _c) c.controller.dispose();
@@ -251,6 +288,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     controller.addListener(_listeners[cell] = () => _lookChanged(cell));
     _cells.add(cell);
     _sync.attach(cell);
+    _replay.attach(cell);
     return ok;
   }
 
@@ -261,6 +299,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void _stop(ChartCell c) {
     c.run++;
     _sync.detach(c);
+    _replay.detach(c);
     c.feed.dispose();
     c.loader.dispose();
     c.controller.removeListener(_listeners.remove(c)!);
@@ -385,6 +424,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       if (!mounted) return;
     }
     setState(() => _state = state);
+    _replay.speed = Duration(milliseconds: state.replaySpeed);
     _sync.switchTo(state.sync, _active);
     _startShown();
   }
@@ -716,6 +756,13 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   /// A letter the chart has no use for starts a search.
   KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (_replay.picking) {
+      if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
+      _replay.cancelPick();
+      return KeyEventResult.handled;
+    }
     final typed = e.character;
     final keys = HardwareKeyboard.instance;
     if (e is! KeyDownEvent ||
@@ -756,6 +803,8 @@ class _TradingTerminalState extends State<TradingTerminal> {
             chartBuilder: (context, i) =>
                 _chart(context, _cells[i], header: many && !_phone)),
       ),
+      if (_replay.on)
+        ReplayBar(replay: _replay, timeZoneOffset: widget.timeZoneOffset),
     ]);
   }
 
@@ -784,16 +833,25 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onNeedHistory: (_) => c.loader.loadOlder(),
             priceFormatter: c.format,
             onComparedRetry: c.feed.retry,
+            onPickBar:
+                _replay.picking ? (time) => _replay.picked(c, time) : null,
             onDrawingsChanged: (set) => _drawingsChanged(c, set),
             clock: widget.clock,
-            overlay: _Status(
-                status: c.noSymbol ?? c.loader.status,
-                name: c.noSymbol == null
-                    ? c.loader.symbol?.name ?? ''
-                    : state.charts[c.index].symbol ?? '',
-                onRetry: () => c.noSymbol == null
-                    ? c.loader.open(c.loader.symbol!, c.loader.timeframe!)
-                    : _first([c])),
+            overlay: UiSelect(
+              listenable: _replay,
+              select: () => (_replay.isReaching(c), _replay.isOut(c)),
+              builder: (_, at) => _Status(
+                  status: at.$1
+                      ? LoadStatus.loading
+                      : c.noSymbol ?? c.loader.status,
+                  isOut: at.$2,
+                  name: c.noSymbol == null
+                      ? c.loader.symbol?.name ?? ''
+                      : state.charts[c.index].symbol ?? '',
+                  onRetry: () => c.noSymbol == null
+                      ? c.loader.open(c.loader.symbol!, c.loader.timeframe!)
+                      : _first([c])),
+            ),
           ),
         ),
         // On top: it hears a press before the chart, which then finds the
@@ -854,6 +912,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         title: loader.symbol?.name ?? '',
         onTitle: _find,
         onCompare: _compare,
+        onReplay: _toggleReplay,
         timeframeBuilder: (_) => TimeframeBar(
             source: widget.source,
             current: loader.timeframe,
@@ -1051,9 +1110,15 @@ class _ChartTabsState extends State<_ChartTabs> {
 /// Says over the chart why there are no bars.
 class _Status extends StatefulWidget {
   const _Status(
-      {required this.status, required this.name, required this.onRetry});
+      {required this.status,
+      required this.isOut,
+      required this.name,
+      required this.onRetry});
 
   final LoadStatus status;
+
+  /// A replay is at a moment before its first bar.
+  final bool isOut;
   final String name;
   final VoidCallback onRetry;
 
@@ -1100,6 +1165,8 @@ class _StatusState extends State<_Status> {
       LoadStatus.failed =>
         '${uiTr(context, 'Could not load')} ${widget.name}'.trim(),
       LoadStatus.empty => uiTr(context, 'No data'),
+      LoadStatus.ready when widget.isOut =>
+        uiTr(context, 'No bars at this moment'),
       _ => null,
     };
     if (text == null) return const SizedBox();

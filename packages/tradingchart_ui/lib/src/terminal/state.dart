@@ -2,6 +2,7 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../prefs.dart';
 import 'layout.dart';
+import 'replay.dart';
 
 /// What one chart of a terminal shows. Immutable.
 final class ChartSetup {
@@ -138,6 +139,7 @@ final class TerminalState {
     List<Timeframe>? favoriteTimeframes,
     this.customTimeframes = const [],
     this.prefs = const ChartUiPrefs(),
+    this.replaySpeed = 1000,
   })  : assert(watchlists.isNotEmpty),
         layout = layout ?? ChartLayout.single,
         active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
@@ -152,8 +154,8 @@ final class TerminalState {
             ];
 
   /// Missing keys take the defaults. Throws [FormatException] for another
-  /// version and for wrong types. Compared symbols that are broken are left
-  /// out, and [onError] hears of them.
+  /// version and for wrong types. What is broken of compared symbols and of
+  /// the replay speed is left out, and [onError] hears of it.
   factory TerminalState.fromJson(Object? json,
       {void Function(Object error, StackTrace stack)? onError}) {
     if (json is! Map<String, Object?> || json['version'] != version) {
@@ -183,7 +185,20 @@ final class TerminalState {
     } on FormatException {
       // Such as one of a later version: the charts are kept.
     }
+
+    /// A broken value costs only itself.
+    T own<T extends Object>(String key, T missing, bool Function(T) isValid) {
+      try {
+        final v = read<T>(key) ?? missing;
+        return isValid(v) ? v : throw FormatException('"$key": $v');
+      } on FormatException catch (e, s) {
+        onError?.call(e, s);
+        return missing;
+      }
+    }
+
     return TerminalState(
+      replaySpeed: own('replaySpeed', 1000, Replay.speeds.contains),
       watchlists: lists.isEmpty ? const [Watchlist('Watchlist')] : lists,
       openList: readOptInt(json, 'openList') ?? 0,
       charts: charts,
@@ -252,6 +267,9 @@ final class TerminalState {
 
   final ChartUiPrefs prefs;
 
+  /// Milliseconds for one bar of a replay, one of a fixed list.
+  final int replaySpeed;
+
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
@@ -264,6 +282,7 @@ final class TerminalState {
     List<Timeframe>? favoriteTimeframes,
     List<Timeframe>? customTimeframes,
     ChartUiPrefs? prefs,
+    int? replaySpeed,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
@@ -277,6 +296,7 @@ final class TerminalState {
         favoriteTimeframes: favoriteTimeframes ?? this.favoriteTimeframes,
         customTimeframes: customTimeframes ?? this.customTimeframes,
         prefs: prefs ?? this.prefs,
+        replaySpeed: replaySpeed ?? this.replaySpeed,
       );
 
   /// With [id] as the open symbol of [charts] (indexes). Default: of the
@@ -319,5 +339,6 @@ final class TerminalState {
         'favoriteTimeframes': [for (final t in favoriteTimeframes) t.text],
         'customTimeframes': [for (final t in customTimeframes) t.text],
         'prefs': prefs,
+        if (replaySpeed != 1000) 'replaySpeed': replaySpeed,
       };
 }

@@ -395,4 +395,21 @@ void main() {
       expect(storage.values['k'], '2');
     });
   });
+
+  test('replay speed: default, saved, broken', () {
+    expect(TerminalState().replaySpeed, 1000);
+    expect(TerminalState().toJson(), isNot(contains('replaySpeed')));
+    final state = TerminalState(replaySpeed: 200);
+    final json = jsonDecode(jsonEncode(state)) as Map<String, Object?>;
+    expect(TerminalState.fromJson(json).replaySpeed, 200);
+    expect(state.copyWith(active: 0).replaySpeed, 200);
+    for (final broken in [0, -5, 7, 'fast', 1.5]) {
+      final errors = <Object>[];
+      final read = TerminalState.fromJson({...json, 'replaySpeed': broken},
+          onError: (e, _) => errors.add(e));
+      expect(read.replaySpeed, 1000);
+      expect(errors, hasLength(1));
+      expect(jsonEncode(read.copyWith(replaySpeed: 200)), jsonEncode(state));
+    }
+  });
 }

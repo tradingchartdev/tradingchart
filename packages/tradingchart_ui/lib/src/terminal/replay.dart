@@ -59,6 +59,7 @@ final class Replay extends ChangeNotifier {
   Duration get speed => _speed;
   set speed(Duration value) {
     _speed = value;
+    _message = null;
     if (playing) _play();
     notifyListeners();
   }
@@ -76,8 +77,11 @@ final class Replay extends ChangeNotifier {
     final chart = _charts.remove(c);
     if (chart == null) return;
     chart.unlisten();
-    if (chart == _going?.chart) _going = null;
     c.controller.setReplayTime(null);
+    if (chart == _going?.chart) {
+      _going = null;
+      notifyListeners();
+    }
   }
 
   void _loaderChanged(ChartCell c) {

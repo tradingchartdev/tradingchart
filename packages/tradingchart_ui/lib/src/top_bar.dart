@@ -28,6 +28,7 @@ class ChartTopBar extends StatelessWidget {
     this.onTitle,
     this.onInstruments,
     this.onCompare,
+    this.onReplay,
     this.indicators,
     this.actions = const [],
   });
@@ -56,6 +57,10 @@ class ChartTopBar extends StatelessWidget {
   /// A button to compare symbols, after [title]; on phones in the menu.
   /// Null: none.
   final VoidCallback? onCompare;
+
+  /// A button for a bar replay, after the indicators; on phones in the menu.
+  /// Null: none.
+  final VoidCallback? onReplay;
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
@@ -106,6 +111,8 @@ class ChartTopBar extends StatelessWidget {
     showUiMenu(context, items: [
       if (onCompare != null && uiIsPhone(context))
         UiMenuItem('Compare', icon: UiIcons.plus, onTap: onCompare),
+      if (onReplay != null && uiIsPhone(context))
+        UiMenuItem('Replay', icon: UiIcons.replay, onTap: onReplay),
       if (uiIsPhone(context))
         UiMenuItem('Redo',
             icon: UiIcons.redo,
@@ -202,6 +209,8 @@ class ChartTopBar extends StatelessWidget {
           showLabel: !phone,
           onTap: () => showIndicatorPicker(context,
               controller: controller, prefs: prefs, entries: indicators)),
+      if (onReplay != null && !phone)
+        UiButton(label: 'Replay', icon: UiIcons.replay, onTap: onReplay),
       UiSelect(
         listenable: controller,
         select: () => (controller.canUndo, controller.canRedo),

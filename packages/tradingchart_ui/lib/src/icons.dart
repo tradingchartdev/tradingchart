@@ -72,6 +72,19 @@ abstract final class UiIcons {
   static const smile =
       UiIconData('O12 12 8.5O9 10 0.6O15 10 0.6M8 14Q12 18.5 16 14');
 
+  // Replay.
+  static const replay = UiIconData('M11 6L4 12L11 18ZM20 6L13 12L20 18Z');
+  static const pickBar = UiIconData(
+      'M12 3L12 21M5 9L9 9L9 16L5 16ZM15 12L19 12M19 12L17 10M19 12L17 14');
+  static const stepBack = UiIconData('M18 6L9 12L18 18ZM6 6L6 18');
+  static const stepForward = UiIconData('M6 6L15 12L6 18ZM18 6L18 18');
+  static const play = UiIconData('M7 5L18 12L7 19Z');
+  static const pause = UiIconData('M8 5L8 19M16 5L16 19');
+  static const speed = UiIconData(
+      'M4.5 18Q2.5 14 4.5 10.5Q7 6 12 6Q17 6 19.5 10.5Q21.5 14 19.5 18M12 15L16 10');
+  static const calendar =
+      UiIconData('M4 6L20 6L20 20L4 20ZM4 10.5L20 10.5M8 3.5L8 7M16 3.5L16 7');
+
   // Chart types.
   static const bars = UiIconData(
       'M8 4L8 18M5 8L8 8M8 15L11 15M16 6L16 20M13 17L16 17M16 9L19 9');
@@ -95,7 +108,8 @@ abstract final class UiIcons {
     gear, plus, close, check, left, right, down, search, star, starred, more,
     tree, sun, indicators, list, drag, front, back, scale, fill, text,
     anchoredText, flag, smile, bars,
-    candles, line, markers, steps, area, baseline, columns, highLow,
+    candles, line, markers, steps, area, baseline, columns, highLow, replay,
+    pickBar, stepBack, stepForward, play, pause, speed, calendar,
   ];
 }
 
