@@ -5,17 +5,32 @@ import 'layout.dart';
 
 /// What one chart of a terminal shows. Immutable.
 final class ChartSetup {
-  const ChartSetup({this.symbol, this.timeframe, this.template});
+  const ChartSetup(
+      {this.symbol,
+      this.timeframe,
+      this.template,
+      this.compare = const Comparison()});
 
-  /// Throws [FormatException] for wrong types.
-  factory ChartSetup.fromJson(Object? json) {
+  /// Throws [FormatException] for wrong types. What is broken in [compare] is
+  /// left out, and [onError] hears of it.
+  factory ChartSetup.fromJson(Object? json,
+      {void Function(Object error, StackTrace stack)? onError}) {
     if (json is! Map<String, Object?>) {
       throw const FormatException('chart must be a JSON object');
     }
     T? read<T>(String key) =>
         json[key] == null ? null : readField<T>(json, key);
     final timeframe = read<String>('timeframe');
+    var compare = const Comparison();
+    try {
+      if (json['compare'] case final saved?) {
+        compare = Comparison.fromJson(saved, onError: onError);
+      }
+    } on FormatException catch (e, s) {
+      onError?.call(e, s);
+    }
     return ChartSetup(
+        compare: compare,
         symbol: read<String>('symbol'),
         timeframe: timeframe == null ? null : Timeframe.parse(timeframe),
         template: read<Map<String, Object?>>('template'));
@@ -28,19 +43,25 @@ final class ChartSetup {
   /// The chart's look and indicators, as [ChartTemplate] JSON.
   final Map<String, Object?>? template;
 
+  /// The symbols compared with this one.
+  final Comparison compare;
+
   ChartSetup copyWith(
           {String? symbol,
           Timeframe? timeframe,
-          Map<String, Object?>? template}) =>
+          Map<String, Object?>? template,
+          Comparison? compare}) =>
       ChartSetup(
           symbol: symbol ?? this.symbol,
           timeframe: timeframe ?? this.timeframe,
-          template: template ?? this.template);
+          template: template ?? this.template,
+          compare: compare ?? this.compare);
 
   Map<String, Object?> toJson() => {
         'symbol': symbol,
         'timeframe': timeframe?.text,
         'template': template,
+        if (compare.series.isNotEmpty) 'compare': compare.toJson(),
       };
 }
 
@@ -131,8 +152,10 @@ final class TerminalState {
             ];
 
   /// Missing keys take the defaults. Throws [FormatException] for another
-  /// version and for wrong types.
-  factory TerminalState.fromJson(Object? json) {
+  /// version and for wrong types. Compared symbols that are broken are left
+  /// out, and [onError] hears of them.
+  factory TerminalState.fromJson(Object? json,
+      {void Function(Object error, StackTrace stack)? onError}) {
     if (json is! Map<String, Object?> || json['version'] != version) {
       throw const FormatException('not version $version of a terminal state');
     }
@@ -147,9 +170,10 @@ final class TerminalState {
     ];
     final charts = [
       if (read<List<Object?>>('charts') case final all?)
-        for (final c in all.take(ChartLayout.maxCharts)) ChartSetup.fromJson(c)
+        for (final c in all.take(ChartLayout.maxCharts))
+          ChartSetup.fromJson(c, onError: onError)
       else
-        ChartSetup.fromJson(json) // version 0.4: one chart
+        ChartSetup.fromJson(json, onError: onError) // version 0.4: one chart
     ];
     var layout = ChartLayout.single;
     try {

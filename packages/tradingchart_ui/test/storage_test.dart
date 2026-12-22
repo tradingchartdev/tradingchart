@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_ui/src/terminal/storage.dart';
@@ -79,6 +80,83 @@ void main() {
       expect(s.template, {'type': 'template'});
       expect(s.list.name, 'Main');
       expect(s.recent, ['AAA', 'BBB']);
+    });
+
+    test('a state of 0.5 opens and is written back as it was', () {
+      final text = File('test/state_0_5.json').readAsStringSync();
+      final errors = <Object>[];
+      final s = TerminalState.fromJson(jsonDecode(text),
+          onError: (e, _) => errors.add(e));
+      expect(errors, isEmpty);
+      expect([for (final c in s.charts) c.compare.series], [isEmpty, isEmpty]);
+      expect(jsonEncode(s), text);
+    });
+
+    Comparison comparing(List<String> ids, [ScaleMode? before]) => Comparison(
+        series: [for (final id in ids) ComparedSeries(id: id, color: 7)],
+        scaleBefore: before);
+    List<String> compared(TerminalState s) =>
+        [for (final c in s.charts) c.compare.series.map((s) => s.id).join()];
+
+    test('compared symbols', () {
+      final five = TerminalState(charts: [
+        for (final s in ['A', 'B', 'C', 'D', 'E'])
+          ChartSetup(symbol: s, compare: comparing(['x$s', 'y'], ScaleMode.log))
+      ], layout: ChartLayout.parse('r2,3'));
+      final back = TerminalState.fromJson(jsonDecode(jsonEncode(five)));
+      expect(jsonEncode(back), jsonEncode(five));
+      expect(compared(back), ['xAy', 'xBy', 'xCy', 'xDy', 'xEy']);
+      expect(back.charts.last.compare.scaleBefore, ScaleMode.log);
+
+      final one = TerminalState(charts: [
+        ChartSetup(symbol: 'A', compare: comparing(['x'], ScaleMode.log))
+      ]);
+      final three = one.withLayout(ChartLayout.parse('r1,2'));
+      expect(compared(three), ['x', 'x', 'x']);
+      final own = three
+          .withChart(1, three.charts[1].copyWith(compare: comparing(['z'])))
+          .withLayout(ChartLayout.single)
+          .withLayout(ChartLayout.parse('r1,2'));
+      expect(compared(own), ['x', 'z', 'x']);
+      expect(own.charts[1].compare.scaleBefore, isNull);
+      expect(compared(own.opened('Q', charts: {0, 1, 2})), ['x', 'z', 'x']);
+      final other = own.charts.first.copyWith(timeframe: Timeframe.minutes(5));
+      expect(other.compare, own.charts.first.compare);
+    });
+
+    test('broken compared symbols cost nothing else', () {
+      const good = {'symbol': 'B', 'color': 1, 'width': 2, 'hidden': false};
+      for (final (compare, left) in <(Object, String)>[
+        (3, ''),
+        ({'symbols': 'x', 'scaleBefore': 'log'}, ''),
+        (
+          {
+            'symbols': [
+              {...good, 'color': 'red'},
+              good
+            ]
+          },
+          'B'
+        ),
+        (
+          {
+            'symbols': [good],
+            'scaleBefore': 'odd'
+          },
+          'B'
+        ),
+      ]) {
+        final errors = <Object>[];
+        final s = TerminalState.fromJson({
+          'version': 1,
+          'charts': [
+            {'symbol': 'A', 'timeframe': '5', 'compare': compare}
+          ],
+        }, onError: (e, _) => errors.add(e));
+        expect((s.symbol, s.timeframe), ('A', Timeframe.minutes(5)));
+        expect(compared(s), [left]);
+        expect(errors, hasLength(1), reason: '$compare');
+      }
     });
 
     List<String?> symbols(TerminalState s) =>
