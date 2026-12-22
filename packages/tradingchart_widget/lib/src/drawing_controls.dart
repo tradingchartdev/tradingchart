@@ -26,6 +26,9 @@ mixin DrawingControls on ChangeNotifier {
   @internal
   PaneSpace? Function(Drawing d)? spaceOf;
 
+  /// Called when the user has placed a drawing, already added and selected.
+  void Function(Drawing d)? onDrawingPlaced;
+
   final _drawings = ValueNotifier(const DrawingSet());
   final _history = DrawingHistory();
   final _edits = ValueNotifier(0);
@@ -319,6 +322,7 @@ mixin DrawingControls on ChangeNotifier {
     if (!stayInDrawingMode) _activeTool = null;
     addDrawing(d);
     _selection.value = d.id;
+    onDrawingPlaced?.call(d);
   }
 
   void _commit(DrawingSet next) {

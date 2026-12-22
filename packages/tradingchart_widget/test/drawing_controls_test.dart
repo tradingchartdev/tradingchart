@@ -71,6 +71,18 @@ void main() {
     expect(c.drawings.value.byId('gone'), isNull);
   });
 
+  test('onDrawingPlaced fires for placed drawings only', () {
+    final placed = <String>[];
+    c.onDrawingPlaced = (d) => placed.add('${d.id} ${c.selectedDrawing}');
+    c.addDrawing(line('a'));
+    c.startDrawing('horizontalLine');
+    c.placeAnchor((time: 1, price: 2), 'main');
+    c
+      ..undo()
+      ..redo();
+    expect(placed, ['d1 d1']);
+  });
+
   test('drawingsEpoch counts loads only', () {
     c.addDrawing(line('a'));
     expect(c.drawingsEpoch, 0);

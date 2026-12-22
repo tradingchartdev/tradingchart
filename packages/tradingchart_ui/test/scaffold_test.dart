@@ -1,0 +1,375 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
+
+import 'drawing_helpers.dart';
+import 'helpers.dart';
+
+const timeframes = <ChartTimeframe>[
+  (label: '1m', interval: Duration(minutes: 1)),
+  (label: '1h', interval: Duration(hours: 1)),
+];
+
+/// The app's list, with a state of its own.
+class AppList extends StatefulWidget {
+  const AppList({super.key, required this.close});
+  final VoidCallback close;
+  @override
+  State<AppList> createState() => _AppListState();
+}
+
+class _AppListState extends State<AppList> {
+  int taps = 0;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        GestureDetector(
+            onTap: () => setState(() => taps++), child: Text('taps $taps')),
+        GestureDetector(onTap: widget.close, child: const Text('close list')),
+      ]);
+}
+
+void main() {
+  late TradingChartController c;
+  setUp(() => c = TradingChartController()..setBars(sampleBars(300)));
+
+  late List<ChartUiPrefs> saved;
+  late List<Duration> picked;
+  var lists = 0;
+  Future<void> pump(WidgetTester tester,
+      {Size size = wide,
+      bool list = true,
+      List<ChartTimeframe> frames = timeframes,
+      ChartUiPrefs prefs = const ChartUiPrefs(),
+      EdgeInsets padding = EdgeInsets.zero,
+      String Function(String)? translate}) async {
+    saved = [];
+    picked = [];
+    final insets = FakeViewPadding(
+        left: padding.left,
+        top: padding.top,
+        right: padding.right,
+        bottom: padding.bottom);
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1
+      ..padding = insets
+      ..viewPadding = insets;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(WidgetsApp(
+      color: const Color(0xFF000000),
+      debugShowCheckedModeBanner: false,
+      pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) =>
+          PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, __) => b(c)),
+      home: TradingChartScaffold(
+        controller: c,
+        title: 'EURUSD',
+        timeframes: frames,
+        timeframe: frames.isEmpty ? null : frames.first.interval,
+        onTimeframe: picked.add,
+        prefs: prefs,
+        onPrefsChanged: saved.add,
+        translate: translate,
+        leftBuilder: list
+            ? (_, close) {
+                lists++;
+                return AppList(close: close);
+              }
+            : null,
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Rect chart(WidgetTester tester) => tester.getRect(find.byType(TradingChart));
+  final list = find.text('close list').hitTestable();
+
+  testWidgets('wide: list left, tools right, the list collapses',
+      (tester) async {
+    await pump(tester);
+    final open = chart(tester);
+    expect(tester.getRect(find.byType(AppList)).right,
+        lessThanOrEqualTo(open.left));
+    expect(tester.getRect(find.byType(DrawingToolbar)).left,
+        greaterThanOrEqualTo(open.right));
+    await tester.tap(button('Instruments'));
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(chart(tester).left, 0);
+    expect(saved.last.leftOpen, isFalse);
+    await tester.tap(button('Instruments'));
+    await tester.pumpAndSettle();
+    await tester.tap(list); // does nothing on wide screens
+    await tester.pumpAndSettle();
+    expect(list, findsOneWidget);
+  });
+
+  testWidgets('phone: the list slides over the chart', (tester) async {
+    await pump(tester, size: phone);
+    expect(list, findsNothing);
+    final before = chart(tester);
+    expect(tester.getRect(find.byType(DrawingToolbar)).top,
+        greaterThanOrEqualTo(before.bottom));
+    Future<void> open() async {
+      await tester.tap(button('Instruments'));
+      await tester.pumpAndSettle();
+      expect(list, findsOneWidget);
+      expect(chart(tester), before);
+    }
+
+    await open();
+    await tester.tap(list);
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    await open();
+    await tester.tapAt(Offset(phone.width - 10, 300));
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    await open();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('crossing 600 px keeps the zoom and the list', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('taps 0'));
+    await tester.pump();
+    c.viewport.value = c.viewport.value.pan(300);
+    final view = c.viewport.value;
+    final state = tester.state(find.byType(TradingChart));
+    tester.view.physicalSize = phone;
+    await tester.pumpAndSettle();
+    expect(find.text('taps 1'), findsOneWidget);
+    expect(tester.state(find.byType(TradingChart)), same(state));
+    expect(c.viewport.value.barSpacing, view.barSpacing);
+    expect(c.viewport.value.rightIndex, closeTo(view.rightIndex, 0.01));
+    await tester.tap(button('Instruments')); // open while narrow
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = wide;
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = phone;
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(find.text('taps 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  Finder row(String label) =>
+      find.byWidgetPredicate((w) => w is UiRow && w.label == label);
+  Future<void> choose(WidgetTester tester, String menu, String item) async {
+    await tester.ensureVisible(button(menu).first);
+    await tester.tap(button(menu).first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(row(item));
+    await tester.tap(row(item));
+    await tester.pumpAndSettle();
+  }
+
+  for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+    testWidgets('top bar ($name)', (tester) async {
+      await pump(tester, size: size);
+      await choose(tester, 'Timeframe', '1h');
+      expect(picked, [const Duration(hours: 1)]);
+      await choose(tester, 'Chart type', 'Area');
+      expect(c.chartType, ChartType.area);
+      await choose(tester, 'Indicators', 'Exponential moving average');
+      expect(c.indexOfIndicator('ema_20_close'), isNonNegative);
+      await tester.tap(button('Close'));
+      await tester.pumpAndSettle();
+      c.addDrawing(sample(c, 'trendLine'));
+      await tester.pump();
+      await tester.ensureVisible(button('Undo'));
+      await tester.tap(button('Undo'));
+      await tester.pump();
+      expect(c.drawings.value.drawings, isEmpty);
+      if (size == phone) {
+        await choose(tester, 'More', 'Redo');
+      } else {
+        await tester.tap(button('Redo'));
+        await tester.pump();
+      }
+      expect(c.drawings.value.drawings, hasLength(1));
+      Future<void> scale(String item) async {
+        await choose(tester, 'More', 'Price scale');
+        await tester.tap(row(item));
+        await tester.pumpAndSettle();
+      }
+
+      await scale('Logarithmic');
+      await scale('Inverted');
+      expect((c.panes.main.scale.mode, c.panes.main.scale.inverted),
+          (ScaleMode.log, true));
+      await choose(tester, 'More', 'Light');
+      expect(c.theme, ChartTheme.light);
+      await choose(tester, 'More', 'Object tree');
+      expect(find.byType(ObjectTree), findsOneWidget);
+    });
+  }
+
+  testWidgets('no list, no timeframes', (tester) async {
+    await pump(tester, list: false, frames: const []);
+    expect(find.text('EURUSD'), findsOneWidget);
+    expect(button('Instruments'), findsNothing);
+    expect(button('Timeframe'), findsNothing);
+    expect(chart(tester).left, 0);
+  });
+
+  testWidgets('safe areas', (tester) async {
+    const pad = EdgeInsets.fromLTRB(40, 20, 30, 10);
+    await pump(tester, padding: pad);
+    expect(tester.getRect(find.byType(ChartTopBar)).top, 20);
+    expect(tester.getRect(find.byType(AppList)).left, 40);
+    final tools = tester.getRect(find.byType(DrawingToolbar));
+    expect((tools.right, tools.bottom), (wide.width - 30, wide.height - 10));
+  });
+
+  testWidgets('ticks, pans and drags rebuild nothing of ours', (tester) async {
+    var labels = 0;
+    c.addDrawing(sample(c, 'horizontalLine'));
+    await pump(tester, translate: (s) {
+      labels++;
+      return s;
+    });
+    c.select('a');
+    await tester.pumpAndSettle();
+    labels = 0;
+    lists = 0;
+    for (var i = 0; i < 100; i++) {
+      final last = c.bars[c.bars.length - 1];
+      c.updateLast(Bar(
+          time: last.time + (i.isEven ? 60000 : 0),
+          open: 100,
+          high: 101,
+          low: 99,
+          close: 100));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    for (var i = 0; i < 50; i++) {
+      c.viewport.value = c.viewport.value.pan(3);
+      await tester.pump();
+    }
+    c.beginDrag();
+    for (var i = 0; i < 50; i++) {
+      c.dragDrawing(c.drawings.value.byId('a')!.copyWith(
+          anchors: [(time: c.bars.time(250), price: 100.0 + i / 50)]));
+      await tester.pump();
+    }
+    expect((labels, lists), (0, 0));
+    c.endDrag();
+  });
+
+  testWidgets('a placed text opens its settings on Text', (tester) async {
+    await pump(tester);
+    c.startDrawing('text');
+    await tester.pump();
+    await tester.tapAt(chart(tester).center);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Hello');
+    await tester.tap(button('OK'));
+    await tester.pumpAndSettle();
+    expect(c.drawings.value.drawings.single.props['text'], 'Hello');
+    c.startDrawing('horizontalLine');
+    await tester.pump();
+    await tester.tapAt(chart(tester).center);
+    await tester.pumpAndSettle();
+    expect(find.byType(UiPanelBody), findsNothing);
+  });
+
+  testWidgets('the keys still reach the chart after a button', (tester) async {
+    await pump(tester);
+    await tester.tapAt(chart(tester).center);
+    await tester.pump(const Duration(milliseconds: 400));
+    c.addDrawing(sample(c, 'horizontalLine'));
+    c.select('a');
+    await tester.pump();
+    await tester.tap(button('Keep drawing'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    expect(c.drawings.value.drawings, isEmpty);
+  });
+
+  testWidgets('translate reaches every label', (tester) async {
+    c
+      ..addIndicator(Ema(20))
+      ..addDrawing(sample(c, 'fibRetracement'))
+      ..addDrawing(sample(c, 'longPosition', id: 'p'));
+    await pump(tester, translate: (s) => '[$s]');
+    // Names of the app's or the user's, codes and numbers.
+    final free = RegExp(
+        r'^(\[.*\].*|EURUSD|1[mh]|taps \d|close list|EMA 20|Vol|[-\d.: ]*|open|high|low|close|hl2|hlc3|Text)$',
+        dotAll: true);
+    void check(String where) {
+      for (final t in tester.widgetList<Text>(find.descendant(
+          of: find.byType(UiTheme), matching: find.byType(Text)))) {
+        if (find
+            .ancestor(of: find.byWidget(t), matching: find.byType(TradingChart))
+            .evaluate()
+            .isNotEmpty) {
+          continue;
+        }
+        expect(t.data ?? '', matches(free), reason: where);
+      }
+      expect(tester.takeException(), isNull, reason: where);
+    }
+
+    Future<void> panel(String where, Future<void> Function() open) async {
+      await open();
+      await tester.pumpAndSettle();
+      expect(find.byType(UiTheme), findsAtLeast(2), reason: where);
+      check(where);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    check('scaffold');
+    for (final b in [
+      'Timeframe', 'Chart type', 'Indicators', 'More', 'Object tree', //
+      'Delete all drawings'
+    ]) {
+      await panel(b, () => tester.tap(button(b)));
+    }
+    await panel('family', () => tester.longPress(button('Lines')));
+    final page = tester.element(find.byType(TradingChart));
+    for (final id in ['a', 'p']) {
+      for (final tab in SettingsTab.values) {
+        await panel('$id ${tab.name}', () async {
+          showDrawingSettings(page, controller: c, id: id, tab: tab);
+        });
+      }
+    }
+    await panel('indicator', () async {
+      showIndicatorSettings(page, controller: c, id: 'ema_20_close');
+    });
+    await panel('chart menu', () async {
+      showChartMenu(page, controller: c, at: const Offset(400, 300));
+    });
+    await panel('drawing menu', () async {
+      showChartMenu(page,
+          controller: c, at: const Offset(400, 300), drawingId: 'a');
+    });
+    c.startDrawing('polyline');
+    await tester.pump();
+    check('placing');
+  });
+
+  for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+    for (final (look, theme) in [
+      ('dark', ChartTheme.dark),
+      ('light', ChartTheme.light)
+    ]) {
+      testWidgets('golden: scaffold $name $look', (tester) async {
+        c
+          ..theme = theme
+          ..addIndicator(Ema(20))
+          ..addDrawing(sample(c, 'rectangle'));
+        await pump(tester, size: size);
+        c.select('a');
+        await tester.pump();
+        await expectLater(find.byType(WidgetsApp),
+            matchesGoldenFile('goldens/scaffold_${name}_$look.png'));
+      });
+    }
+  }
+}

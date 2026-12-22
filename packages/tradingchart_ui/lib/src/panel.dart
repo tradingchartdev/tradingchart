@@ -201,9 +201,16 @@ class UiPanelBody extends StatelessWidget {
 /// One row of a menu.
 final class UiMenuItem {
   const UiMenuItem(this.label,
-      {this.icon, this.leading, this.checked, required this.onTap});
+      {this.icon,
+      this.leading,
+      this.checked,
+      this.translated = false,
+      required this.onTap});
 
   final String label;
+
+  /// [label] is a name of the app's: do not translate it.
+  final bool translated;
   final UiIconData? icon;
 
   /// Shown in place of [icon].
@@ -243,6 +250,7 @@ class UiMenu extends StatelessWidget {
           for (final i in items)
             UiRow(
               label: i.label,
+              translated: i.translated,
               leading: i.leading ??
                   (i.icon == null
                       ? null
