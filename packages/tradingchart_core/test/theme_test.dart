@@ -1,0 +1,67 @@
+import 'package:test/test.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+/// Every switch: its key, its default, how to set and how to read it.
+final switches =
+    <(String, bool, ChartTheme Function(bool), bool Function(ChartTheme))>[
+  (
+    'showGrid',
+    true,
+    (v) => ChartTheme.dark.copyWith(showGrid: v),
+    (t) => t.showGrid
+  ),
+  (
+    'showPriceLine',
+    true,
+    (v) => ChartTheme.dark.copyWith(showPriceLine: v),
+    (t) => t.showPriceLine
+  ),
+  (
+    'showCountdown',
+    true,
+    (v) => ChartTheme.dark.copyWith(showCountdown: v),
+    (t) => t.showCountdown
+  ),
+  (
+    'showOhlc',
+    true,
+    (v) => ChartTheme.dark.copyWith(showOhlc: v),
+    (t) => t.showOhlc
+  ),
+  (
+    'showChange',
+    false,
+    (v) => ChartTheme.dark.copyWith(showChange: v),
+    (t) => t.showChange
+  ),
+  (
+    'showIndicatorValues',
+    true,
+    (v) => ChartTheme.dark.copyWith(showIndicatorValues: v),
+    (t) => t.showIndicatorValues
+  ),
+];
+
+void main() {
+  for (final (key, byDefault, make, read) in switches) {
+    test('$key: default, copy, equality and JSON', () {
+      expect(read(ChartTheme.dark), byDefault);
+      expect(read(ChartTheme.light), byDefault);
+      expect(ChartTheme.dark.toJson(), isNot(contains(key)));
+
+      final other = make(!byDefault);
+      expect(read(other), !byDefault);
+      expect(other, isNot(ChartTheme.dark));
+      expect(other.copyWith(), other);
+      expect(make(byDefault), ChartTheme.dark);
+      expect(ChartTheme.fromJson(other.toJson()), other);
+      for (final (key2, _, _, read2) in switches) {
+        if (key2 != key) expect(read2(other), read2(ChartTheme.dark));
+      }
+      expect(ChartTheme.fromJson({...other.toJson(), key: byDefault}),
+          ChartTheme.dark);
+      expect(() => ChartTheme.fromJson({...other.toJson(), key: 1}),
+          throwsFormatException);
+    });
+  }
+}

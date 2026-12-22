@@ -153,7 +153,16 @@ class TradingChartState extends State<TradingChart>
     _input = DrawingInput(_c, formatPrice: (p) => _formatPrice(p));
     _listen(_c);
     PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
-    _startClock();
+  }
+
+  /// Runs only while the look has a countdown.
+  void _syncClock() {
+    if (!_c.theme.showCountdown) {
+      _clock?.cancel();
+      _clock = null;
+    } else if (_clock == null) {
+      _startClock();
+    }
   }
 
   /// Fires on the next whole second, then every second.
@@ -180,6 +189,8 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.addListener(_updateLegendIndex);
     }
+    c.addListener(_syncClock);
+    _syncClock();
     c.drawingEdits.addListener(_drawingsEdited);
     c.selection.addListener(_selectionChanged);
     _legendInputs = Listenable.merge([c, _legendIndex]);
@@ -193,6 +204,7 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.removeListener(_updateLegendIndex);
     }
+    c.removeListener(_syncClock);
     c.drawingEdits.removeListener(_drawingsEdited);
     c.selection.removeListener(_selectionChanged);
     if (c.spaceOf == _spaceOf) c.spaceOf = null;
@@ -711,7 +723,12 @@ class TradingChartState extends State<TradingChart>
     return IgnorePointer(
       child: builder != null
           ? builder(context, bar)
-          : DefaultLegend(bar: bar, theme: _c.theme, formatPrice: _formatPrice),
+          : DefaultLegend(
+              bar: bar,
+              theme: _c.theme,
+              formatPrice: _formatPrice,
+              previousClose:
+                  i == null || i == 0 ? null : _c.seriesBars.close(i - 1)),
     );
   }
 
@@ -766,6 +783,7 @@ class TradingChartState extends State<TradingChart>
       onHide: () => _c.setIndicatorHidden(id, !hidden),
       onRemove: () => _c.removeIndicator(id),
       onSettings: settings == null ? null : () => settings(id),
+      showValues: _c.theme.showIndicatorValues,
     );
   }
 }

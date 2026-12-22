@@ -1,0 +1,188 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+import 'helpers.dart';
+
+const _grid = 0xFF112233, _up = 0xFF00FF01, _down = 0xFFFF0002;
+const _size = Size(800, 400);
+
+/// No text on the chart, so every pixel is a line or a box.
+final _theme =
+    ChartTheme.dark.copyWith(grid: _grid, upColor: _up, downColor: _down);
+
+DateTime _now(TradingChartController c) => DateTime.fromMillisecondsSinceEpoch(
+    c.bars.time(c.bars.length - 1).toInt() + 15000,
+    isUtc: true);
+
+Future<ByteData> _pixels(WidgetTester tester) async {
+  final box =
+      tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('all')));
+  return (await tester.runAsync(() async {
+    final image = await box.toImage();
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    return data!;
+  }))!;
+}
+
+int _at(ByteData d, int x, int y) {
+  final v = d.getUint32((y * _size.width.toInt() + x) * 4);
+  return 0xFF000000 | v >> 8;
+}
+
+/// Rows with a line from edge to edge. Lines are smoothed, so one can take two.
+int _lines(ByteData d) => [
+      for (var y = 0; y < 400; y++)
+        if ([
+              for (var x = 0; x < 700; x++)
+                if (_at(d, x, y) != ChartTheme.dark.background) x
+            ].length >
+            650)
+          y
+    ].length;
+
+/// Rows of the axis in the colour of the last bar.
+int _label(ByteData d) => [
+      for (var y = 0; y < 400; y++)
+        if (_at(d, 798, y) == _up || _at(d, 798, y) == _down) y
+    ].length;
+
+void main() {
+  late TradingChartController c;
+
+  Future<void> show(WidgetTester tester, ChartTheme theme,
+      {List<Bar>? bars, DateTime Function()? clock}) async {
+    c = TradingChartController(theme: theme, volume: false)
+      ..setBars(bars ?? sampleBars(60));
+    addTearDown(c.dispose);
+    await tester.pumpWidget(host(RepaintBoundary(
+        key: const Key('all'),
+        child: TradingChart(controller: c, clock: clock ?? () => _now(c)))));
+  }
+
+  testWidgets('grid off: no lines, but the borders of the axes',
+      (tester) async {
+    final theme = _theme.copyWith(showPriceLine: false);
+    await show(tester, theme);
+    expect(_lines(await _pixels(tester)), greaterThan(5));
+    c.theme = theme.copyWith(showGrid: false);
+    await tester.pump();
+    expect(_lines(await _pixels(tester)), inInclusiveRange(1, 2),
+        reason: 'the border above the times');
+  });
+
+  testWidgets('price line off: only its label on the axis', (tester) async {
+    final theme = _theme.copyWith(showGrid: false);
+    await show(tester, theme);
+    final before = await _pixels(tester);
+    c.theme = theme.copyWith(showPriceLine: false);
+    await tester.pump();
+    final after = await _pixels(tester);
+    expect(_lines(before), greaterThan(_lines(after)));
+    expect(_label(after), _label(before));
+    expect(_label(after), greaterThan(10));
+  });
+
+  testWidgets('countdown off: a smaller label and no timer', (tester) async {
+    await show(tester, _theme.copyWith(showCountdown: false));
+    final one = _label(await _pixels(tester));
+    var asked = 0;
+    final base = _now(c);
+    await tester.pumpWidget(host(RepaintBoundary(
+        key: const Key('all'),
+        child: TradingChart(
+            controller: c,
+            clock: () {
+              asked++;
+              return base;
+            }))));
+    asked = 0;
+    await tester.pump(const Duration(seconds: 5));
+    expect(asked, 0, reason: 'nothing asks for the time');
+
+    c.theme = _theme;
+    await tester.pump();
+    expect(_label(await _pixels(tester)), greaterThan(one + 8));
+    asked = 0;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, greaterThan(0), reason: 'and on again');
+  });
+
+  Bar bar(int i, double open, double close) => Bar(
+      time: i * 60000,
+      open: open,
+      high: open > close ? open : close,
+      low: open > close ? close : open,
+      close: close,
+      volume: 1);
+
+  testWidgets('change: from the bar before, in price and percent',
+      (tester) async {
+    await show(tester, _theme.copyWith(showChange: true),
+        bars: [bar(0, 90, 100), bar(1, 100, 101), bar(2, 101, 99.99)]);
+    expect(find.text('O 101.00  H 101.00  L 99.99  C 99.99  -1.01 (-1.00%)'),
+        findsOneWidget);
+    // The second bar, then the first, which has none before.
+    c.crosshair.value = Offset(c.viewport.value.indexToX(1, 736), 100);
+    await tester.pump();
+    expect(find.text('O 100.00  H 101.00  L 100.00  C 101.00  +1.00 (+1.00%)'),
+        findsOneWidget);
+    c.crosshair.value = Offset(c.viewport.value.indexToX(0, 736), 100);
+    await tester.pump();
+    expect(find.text('O 90.00  H 100.00  L 90.00  C 100.00'), findsOneWidget);
+
+    c.crosshair.value = null;
+    c.theme = _theme.copyWith(showChange: true, showOhlc: false);
+    await tester.pump();
+    expect(find.text('-1.01 (-1.00%)'), findsOneWidget);
+    // An unchanged price has no sign.
+    c.updateLast(bar(3, 99, 99.99));
+    await tester.pump();
+    expect(find.text('0.00 (0.00%)'), findsOneWidget);
+  });
+
+  testWidgets('change: none from a close of zero or less', (tester) async {
+    await show(tester, _theme.copyWith(showChange: true),
+        bars: [bar(0, 1, 0), bar(1, 0, 1)]);
+    expect(find.text('O 0.00  H 1.00  L 0.00  C 1.00'), findsOneWidget);
+  });
+
+  testWidgets('change: Heikin Ashi bars are compared with their own',
+      (tester) async {
+    await show(tester, _theme.copyWith(showChange: true, showOhlc: false),
+        bars: [bar(0, 90, 100), bar(1, 100, 110)]);
+    c.chartType = ChartType.heikinAshi;
+    await tester.pump();
+    // Closes: 95 and 105.
+    expect(find.text('+10.00 (+10.53%)'), findsOneWidget);
+  });
+
+  testWidgets('legend parts off: the row takes no height', (tester) async {
+    await show(tester, _theme.copyWith(showOhlc: false));
+    expect(tester.getSize(find.byType(DefaultLegend)).height, 0);
+    c.theme = _theme;
+    await tester.pump();
+    expect(tester.getSize(find.byType(DefaultLegend)).height, greaterThan(5));
+  });
+
+  testWidgets('indicator values off: title and buttons stay', (tester) async {
+    await show(tester, _theme);
+    c.addIndicator(Sma(5));
+    await tester.pump();
+    final row = find.byType(IndicatorLegend);
+    int texts() =>
+        find.descendant(of: row, matching: find.byType(Text)).evaluate().length;
+    final before = texts();
+    c.theme = _theme.copyWith(showIndicatorValues: false);
+    await tester.pump();
+    expect(texts(), before - 1);
+    expect(find.text(c.indicatorAt(0).title), findsOneWidget);
+    expect(find.text('✕'), findsOneWidget);
+  });
+}

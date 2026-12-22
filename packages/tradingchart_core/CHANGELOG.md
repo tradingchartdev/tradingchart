@@ -1,3 +1,7 @@
+## 0.3.2
+
+- `ChartTheme` switches: `showGrid`, `showPriceLine`, `showCountdown`, `showOhlc`, `showChange`, `showIndicatorValues`.
+
 ## 0.3.1
 
 - `Timeframe` (1 second to 12 months, as `30S`, `15`, `1D`, `3M`), `joinBars` builds bigger bars from smaller ones, `firstBar`, `addTick` and `barEnd` build them from live prices, also for servers whose days or hours do not start on the UTC grid.

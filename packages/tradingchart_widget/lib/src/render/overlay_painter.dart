@@ -68,15 +68,17 @@ class OverlayPainter extends CustomPainter {
     final ly = main.price.priceToY(lastClose);
     final shown =
         main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom;
-    final left = shown
+    final left = shown && t.showCountdown
         ? countdownText(c.bars.time(n - 1).toInt(), c.interval,
             clock().millisecondsSinceEpoch)
         : null;
     _tags(canvas, scene, shown ? ly : null, left == null ? 1 : 2);
     if (shown) {
       _line.color = Color(lastColor);
-      canvas.drawLine(
-          Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
+      if (t.showPriceLine) {
+        canvas.drawLine(
+            Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
+      }
       final h = _priceLabel(
           canvas, main.axis, ly, main.label(lastClose, formatPrice), lastColor);
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);

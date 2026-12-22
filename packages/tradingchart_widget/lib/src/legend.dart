@@ -14,26 +14,51 @@ typedef TimeFormatter = String Function(int utcMs);
 /// when there are no bars).
 typedef LegendBuilder = Widget Function(BuildContext context, Bar? bar);
 
-/// `O 1.10  H 1.20  L 1.00  C 1.15`, coloured by the bar's direction.
+/// `O 1.10  H 1.20  L 1.00  C 1.15  +0.05 (+4.55%)`, coloured by the bar's
+/// direction. [ChartTheme.showOhlc] and [ChartTheme.showChange] choose the
+/// parts.
 class DefaultLegend extends StatelessWidget {
   const DefaultLegend({
     super.key,
     required this.bar,
     required this.theme,
     required this.formatPrice,
+    this.previousClose,
   });
 
   final Bar? bar;
   final ChartTheme theme;
   final PriceFormatter formatPrice;
 
+  /// Close of the bar before, for the change. Null: no change is shown.
+  final double? previousClose;
+
+  /// The change with its sign, or null when there is none to show.
+  String? _change(double close) {
+    final before = previousClose;
+    if (before == null || !(before > 0)) return null;
+    final d = close - before, text = formatPrice(d.abs());
+    final sign = text == formatPrice(0)
+        ? ''
+        : d > 0
+            ? '+'
+            : '-';
+    return '$sign$text (${changeText(d / before * 100)})';
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = bar;
     if (b == null) return const SizedBox.shrink();
+    final change = theme.showChange ? _change(b.close) : null;
+    if (!theme.showOhlc && change == null) return const SizedBox.shrink();
     return Text(
-      'O ${formatPrice(b.open)}  H ${formatPrice(b.high)}  '
-      'L ${formatPrice(b.low)}  C ${formatPrice(b.close)}',
+      [
+        if (theme.showOhlc)
+          'O ${formatPrice(b.open)}  H ${formatPrice(b.high)}  '
+              'L ${formatPrice(b.low)}  C ${formatPrice(b.close)}',
+        if (change != null) change,
+      ].join('  '),
       style: TextStyle(
         color: Color(b.close >= b.open ? theme.upColor : theme.downColor),
         fontSize: theme.textSize,
@@ -94,6 +119,7 @@ class IndicatorLegend extends StatelessWidget {
     required this.onHide,
     required this.onRemove,
     this.onSettings,
+    this.showValues = true,
   });
 
   final Indicator indicator;
@@ -105,6 +131,7 @@ class IndicatorLegend extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onRemove;
   final VoidCallback? onSettings;
+  final bool showValues;
 
   /// What plot [p] shows at bar [i], or null.
   double? _valueAt(int p, int i) {
@@ -123,7 +150,7 @@ class IndicatorLegend extends StatelessWidget {
       opacity: hidden ? 0.5 : 1,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(indicator.title, style: style),
-        if (!hidden && i != null)
+        if (showValues && !hidden && i != null)
           for (var p = 0; p < indicator.plots.length; p++)
             if (_valueAt(p, i) case final v?)
               Padding(

@@ -1,6 +1,7 @@
 import '../json.dart';
 
-/// Colours (ARGB ints), text size and line styles of a chart. Immutable.
+/// Colours (ARGB ints), text size, line styles and switches of a chart.
+/// Immutable.
 final class ChartTheme {
   const ChartTheme({
     required this.background,
@@ -27,6 +28,12 @@ final class ChartTheme {
     this.baselineDownFillColor = 0x33E5484D,
     this.hlcUpFillColor = 0x331DB98A,
     this.hlcDownFillColor = 0x33E5484D,
+    this.showGrid = true,
+    this.showPriceLine = true,
+    this.showCountdown = true,
+    this.showOhlc = true,
+    this.showChange = false,
+    this.showIndicatorValues = true,
   });
 
   static const dark = ChartTheme(
@@ -103,6 +110,24 @@ final class ChartTheme {
   final int hlcUpFillColor;
   final int hlcDownFillColor;
 
+  /// Grid lines. The borders of the axes stay.
+  final bool showGrid;
+
+  /// The line at the last price. Its label on the axis stays.
+  final bool showPriceLine;
+
+  /// Time left in the last bar, under the last price.
+  final bool showCountdown;
+
+  /// Open, high, low and close in the legend.
+  final bool showOhlc;
+
+  /// Change from the bar before in the legend, in price and percent.
+  final bool showChange;
+
+  /// The indicators' values in their legends.
+  final bool showIndicatorValues;
+
   ChartTheme copyWith({
     int? background,
     int? grid,
@@ -128,6 +153,12 @@ final class ChartTheme {
     int? baselineDownFillColor,
     int? hlcUpFillColor,
     int? hlcDownFillColor,
+    bool? showGrid,
+    bool? showPriceLine,
+    bool? showCountdown,
+    bool? showOhlc,
+    bool? showChange,
+    bool? showIndicatorValues,
   }) =>
       ChartTheme(
         background: background ?? this.background,
@@ -156,8 +187,15 @@ final class ChartTheme {
             baselineDownFillColor ?? this.baselineDownFillColor,
         hlcUpFillColor: hlcUpFillColor ?? this.hlcUpFillColor,
         hlcDownFillColor: hlcDownFillColor ?? this.hlcDownFillColor,
+        showGrid: showGrid ?? this.showGrid,
+        showPriceLine: showPriceLine ?? this.showPriceLine,
+        showCountdown: showCountdown ?? this.showCountdown,
+        showOhlc: showOhlc ?? this.showOhlc,
+        showChange: showChange ?? this.showChange,
+        showIndicatorValues: showIndicatorValues ?? this.showIndicatorValues,
       );
 
+  /// Switches are left out at their defaults.
   Map<String, Object?> toJson() => {
         'background': background,
         'grid': grid,
@@ -183,11 +221,18 @@ final class ChartTheme {
         'baselineDownFillColor': baselineDownFillColor,
         'hlcUpFillColor': hlcUpFillColor,
         'hlcDownFillColor': hlcDownFillColor,
+        if (!showGrid) 'showGrid': showGrid,
+        if (!showPriceLine) 'showPriceLine': showPriceLine,
+        if (!showCountdown) 'showCountdown': showCountdown,
+        if (!showOhlc) 'showOhlc': showOhlc,
+        if (showChange) 'showChange': showChange,
+        if (!showIndicatorValues) 'showIndicatorValues': showIndicatorValues,
       };
 
   /// Throws [FormatException] for missing keys, bad colours or sizes. Keys
   /// added in v0.2 may be missing (v0.1 themes): they then come from [light]
-  /// or [dark], whichever matches the background's brightness.
+  /// or [dark], whichever matches the background's brightness. Missing
+  /// switches have their defaults.
   factory ChartTheme.fromJson(Map<String, Object?> j) {
     int color(String key) {
       final v = readInt(j, key);
@@ -209,6 +254,9 @@ final class ChartTheme {
       }
       return v;
     }
+
+    bool flag(String key, bool fallback) =>
+        j[key] == null ? fallback : readField<bool>(j, key);
 
     final size = readNum(j, 'textSize');
     if (size < 6 || size > 40) {
@@ -243,6 +291,12 @@ final class ChartTheme {
           colorOr('baselineDownFillColor', base.baselineDownFillColor),
       hlcUpFillColor: colorOr('hlcUpFillColor', base.hlcUpFillColor),
       hlcDownFillColor: colorOr('hlcDownFillColor', base.hlcDownFillColor),
+      showGrid: flag('showGrid', true),
+      showPriceLine: flag('showPriceLine', true),
+      showCountdown: flag('showCountdown', true),
+      showOhlc: flag('showOhlc', true),
+      showChange: flag('showChange', false),
+      showIndicatorValues: flag('showIndicatorValues', true),
     );
   }
 
@@ -271,6 +325,12 @@ final class ChartTheme {
         baselineDownFillColor,
         hlcUpFillColor,
         hlcDownFillColor,
+        showGrid,
+        showPriceLine,
+        showCountdown,
+        showOhlc,
+        showChange,
+        showIndicatorValues,
       ];
 
   @override

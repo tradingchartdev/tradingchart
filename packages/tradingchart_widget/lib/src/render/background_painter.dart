@@ -42,7 +42,7 @@ class BackgroundPainter extends CustomPainter {
       for (final p in scaleTicks(pane.price, math.max(2, plot.height ~/ 40))) {
         final y = pane.price.priceToY(p);
         if (y < plot.top || y > plot.bottom) continue;
-        _grid.line(plot.left, y, plot.right, y);
+        if (t.showGrid) _grid.line(plot.left, y, plot.right, y);
         final label = labels.get(pane.label(p, formatPrice));
         label.paint(canvas, Offset(pane.axis.left + 6, y - label.height / 2));
       }
@@ -64,8 +64,10 @@ class BackgroundPainter extends CustomPainter {
         final x = scene.xOf(i);
         if (x < 0 || x > width || x - lastX < 60) continue;
         lastX = x;
-        for (final pane in scene.panes) {
-          _grid.line(x, pane.plot.top, x, pane.plot.bottom);
+        if (t.showGrid) {
+          for (final pane in scene.panes) {
+            _grid.line(x, pane.plot.top, x, pane.plot.bottom);
+          }
         }
         final label =
             labels.get(formatTimeLabel(bars.time(i).toInt() + offset, step));
