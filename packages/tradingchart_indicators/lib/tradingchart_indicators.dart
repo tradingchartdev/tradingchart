@@ -6,3 +6,5 @@ export 'src/base.dart' show CatalogIndicator;
 export 'src/catalog.dart';
 export 'src/oscillators.dart';
 export 'src/trend.dart';
+export 'src/volatility.dart';
+export 'src/volume.dart';

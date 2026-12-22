@@ -3,6 +3,8 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 import 'averages.dart';
 import 'oscillators.dart';
 import 'trend.dart';
+import 'volatility.dart';
+import 'volume.dart';
 
 /// A row of an indicator picker. [id] is stable, for favourites; [create]
 /// makes the indicator with its first settings.
@@ -42,6 +44,14 @@ final Map<String, IndicatorFactory> catalogFactories = Map.unmodifiable({
   'mom': Momentum.fromJson,
   'ao': AwesomeOscillator.fromJson,
   'trix': Trix.fromJson,
+  'atr': Atr.fromJson,
+  'bollb': BollingerPercentB.fromJson,
+  'bollw': BollingerWidth.fromJson,
+  'obv': Obv.fromJson,
+  'mfi': Mfi.fromJson,
+  'cmf': ChaikinMoneyFlow.fromJson,
+  'pvt': Pvt.fromJson,
+  'ad': AccumulationDistribution.fromJson,
 });
 
 /// Every indicator: this package's and the three in tradingchart_core.
@@ -73,7 +83,15 @@ final List<IndicatorEntry> indicatorCatalog = List.unmodifiable([
   _own('mom', 'Momentum', 'Oscillators'),
   _own('ao', 'Awesome oscillator', 'Oscillators'),
   _own('trix', 'TRIX', 'Oscillators'),
+  _own('atr', 'Average true range (ATR)', 'Volatility'),
+  _own('bollb', 'Bollinger %B', 'Volatility'),
+  _own('bollw', 'Bollinger band width', 'Volatility'),
   _entry('volume', 'Volume', 'Volume', Volume.new),
+  _own('obv', 'On balance volume (OBV)', 'Volume'),
+  _own('mfi', 'Money flow index (MFI)', 'Volume'),
+  _own('cmf', 'Chaikin money flow', 'Volume'),
+  _own('pvt', 'Price volume trend', 'Volume'),
+  _own('ad', 'Accumulation/distribution', 'Volume'),
 ]);
 
 IndicatorEntry _entry(
