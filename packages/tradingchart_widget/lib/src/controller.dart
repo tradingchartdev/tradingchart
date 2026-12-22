@@ -6,6 +6,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'compare.dart';
 import 'drawing_controls.dart';
+import 'replay.dart';
 
 /// One chart's data, indicators, theme and view.
 ///
@@ -27,10 +28,49 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   final int pricePrecision;
-  final _bars = BarSeries();
+  final _all = BarSeries();
+
+  /// The first [_shown] of [_all].
+  late final _cut = CutBars(_all, 0);
+  int _shown = 0;
+  int? _replay;
 
   /// The bars, oldest first. Change them through the controller's methods.
-  BarData get bars => _bars;
+  /// In a replay only those that ended by [replayTime].
+  BarData get bars => _replay == null ? _all : _cut;
+
+  /// All bars that were given, also those a replay hides.
+  BarData get loadedBars => _all;
+
+  /// The moment this chart shows (UTC ms); null: live.
+  int? get replayTime => _replay;
+
+  /// Where the bar that starts at a time ends (both UTC ms), for bars that
+  /// are not all [interval] long, such as months. Set it before the bars.
+  int Function(int start)? barEnd;
+
+  /// The end of the bar that starts at [start] (both UTC ms).
+  int endOf(int start) => barEnd?.call(start) ?? start + _step;
+
+  /// The moment that shows one bar more; null: there is none.
+  int? get nextReplayTime =>
+      _shown < _all.length ? endOf(_all.time(_shown).toInt()) : null;
+
+  /// The moment that shows one bar less; null: there is at most one.
+  int? get previousReplayTime =>
+      _shown < 2 ? null : endOf(_all.time(_shown - 2).toInt());
+
+  /// Shows only the bars that ended by [time], as if it were that moment;
+  /// null: all of them. Bars that are given meanwhile are kept, and show when
+  /// their time comes. The view follows when the last bar is on the screen;
+  /// [keepView]: never.
+  void setReplayTime(int? time, {bool keepView = false}) {
+    if (time == _replay) return;
+    _replay = time;
+    _reshape(_shown, keepView: keepView);
+    notifyListeners();
+  }
+
   final ValueNotifier<ChartViewport> viewport =
       ValueNotifier(const ChartViewport());
 
@@ -74,7 +114,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// The bars the main pane draws: [bars], or Heikin Ashi bars for
   /// [ChartType.heikinAshi]. Indicators always read [bars].
-  BarData get seriesBars => _ha?.bars ?? _bars;
+  BarData get seriesBars => _ha?.bars ?? bars;
 
   ChartType get chartType => _chartType;
   set chartType(ChartType value) {
@@ -93,6 +133,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       throw ArgumentError.value(value, 'interval', 'must be > 0');
     }
     _interval = value;
+    if (_replay != null) _reshape(_shown);
     notifyListeners();
   }
 
@@ -142,59 +183,95 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   List<Float64List> plotValues(int k) => [
         for (final values
             in _active[k].out.take(_active[k].indicator.plots.length))
-          Float64List.sublistView(values, 0, _bars.length)
+          Float64List.sublistView(values, 0, bars.length)
       ];
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
 
   /// Replaces all bars and scrolls to the last one.
   void setBars(List<Bar> list) {
-    _bars.setAll(list);
+    _all.setAll(list);
     _epoch++;
+    _cut.length = _shown = _cutOf(_all);
     _rebuildAll();
-    viewport.value = viewport.value.followLast(_bars.length);
+    viewport.value = viewport.value.followLast(bars.length);
     notifyListeners();
   }
 
   /// Adds older bars at the front; the view stays on the same bars.
   void prependBars(List<Bar> list) {
     if (list.isEmpty) return;
-    _bars.prepend(list);
+    _all.prepend(list);
+    final before = _shown, v = viewport.value;
+    _cut.length = _shown = _cutOf(_all);
     _rebuildAll();
-    final v = viewport.value;
-    viewport.value = ChartViewport(
-        barSpacing: v.barSpacing, rightIndex: v.rightIndex + list.length);
+    viewport.value = _replay != null && before == 0
+        ? v.followLast(_shown)
+        : ChartViewport(
+            barSpacing: v.barSpacing,
+            rightIndex: v.rightIndex + _shown - before);
     notifyListeners();
   }
 
   /// Live update: a bar with the last bar's time replaces it, a newer one is
   /// appended. Throws [ArgumentError] for an older time.
   void updateLast(Bar bar) {
-    final n = _bars.length;
-    if (n > 0 && bar.time == _bars.time(n - 1)) {
-      _bars.updateLast(bar);
-    } else {
-      final v = viewport.value;
-      final following = n == 0 || v.rightIndex >= n - 1;
-      _bars.append(bar);
-      if (following) {
-        viewport.value = n == 0
-            ? v.followLast(1)
-            : ChartViewport(
-                barSpacing: v.barSpacing, rightIndex: v.rightIndex + 1);
+    final n = _all.length;
+    final replaces = n > 0 && bar.time == _all.time(n - 1);
+    replaces ? _all.updateLast(bar) : _all.append(bar);
+    final from = replaces ? n - 1 : n;
+    // Nothing that shows has changed.
+    if (_replay != null && _shown <= from && _cutOf(_all) == _shown) return;
+    _reshape(from);
+    notifyListeners();
+  }
+
+  /// How many of [all] ended by the moment.
+  int _cutOf(BarData all) {
+    final t = _replay;
+    if (t == null) return all.length;
+    var lo = 0, hi = all.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      endOf(all.time(mid).toInt()) <= t ? lo = mid + 1 : hi = mid;
+    }
+    return lo;
+  }
+
+  /// After a change of the moment or of the bars from [from] on.
+  void _reshape(int from, {bool keepView = false}) {
+    final before = _shown, now = _cutOf(_all);
+    _cut.length = _shown = now;
+    now >= before && from >= before - 1
+        ? _advance(math.min(from, before))
+        : _rebuildAll();
+    if (keepView || now == before) return;
+    final v = viewport.value;
+    if (before > 0 && v.rightIndex >= before - 1) {
+      viewport.value = ChartViewport(
+          barSpacing: v.barSpacing, rightIndex: v.rightIndex + now - before);
+    } else if (before == 0 || v.rightIndex > now - 1) {
+      viewport.value = v.followLast(now);
+    }
+  }
+
+  /// Computes the shown bars from [from] on, which is at most one before the
+  /// first new one.
+  void _advance(int from) {
+    if (from >= _shown) return;
+    final ha = _ha;
+    for (var i = from; i < _shown; i++) {
+      _priceRange.set(i, _all.low(i), _all.high(i));
+      _closeRange.set(i, _all.close(i), _all.close(i));
+      if (ha != null) {
+        // It takes one new bar at a time.
+        _cut.length = i + 1;
+        ha.bars.update();
+        ha.range.set(i, ha.bars.low(i), ha.bars.high(i));
       }
     }
-    final i = _bars.length - 1;
-    _priceRange.set(i, bar.low, bar.high);
-    _closeRange.set(i, bar.close, bar.close);
-    final ha = _ha;
-    if (ha != null) {
-      ha.bars.update();
-      ha.range.set(i, ha.bars.low(i), ha.bars.high(i));
-    }
     for (final a in _active) {
-      _update(a, i);
+      _update(a, from);
     }
-    notifyListeners();
   }
 
   /// Adds [indicator] on top of [pane], or in a new pane at the bottom when
@@ -384,9 +461,13 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     }
   }
 
-  /// The bars of compared series [id]. Throws [ArgumentError] for an unknown
-  /// one, as all methods below.
-  BarData comparedBars(String id) => _barsOf(id);
+  /// The bars of compared series [id], in a replay those that ended by
+  /// [replayTime]. Throws [ArgumentError] for an unknown one, as all methods
+  /// below.
+  BarData comparedBars(String id) {
+    final own = _barsOf(id);
+    return _replay == null ? own : CutBars(own, _cutOf(own));
+  }
 
   BarSeries _barsOf(String id) =>
       _compared[id] ?? (throw ArgumentError('"$id" is not compared'));
@@ -403,6 +484,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     n > 0 && bar.time == own.time(n - 1)
         ? own.updateLast(bar)
         : own.append(bar);
+    // Its time has not come.
+    if (_replay != null && _cutOf(own) < own.length) return;
     notifyListeners();
   }
 
@@ -410,14 +493,14 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// painters; see [closesAt].
   @internal
   double Function(int i) comparedCloses(String id, int first) =>
-      closesAt(_bars, _barsOf(id), _step.toDouble(), first);
+      closesAt(bars, comparedBars(id), _step.toDouble(), first);
 
   /// Index of the last bar that starts at or before [time]; -1: none.
   int barBefore(num time) {
-    var lo = 0, hi = _bars.length;
+    var lo = 0, hi = bars.length;
     while (lo < hi) {
       final mid = (lo + hi) >> 1;
-      _bars.time(mid) <= time ? lo = mid + 1 : hi = mid;
+      bars.time(mid) <= time ? lo = mid + 1 : hi = mid;
     }
     return lo - 1;
   }
@@ -426,10 +509,10 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// over the bars.
   int? get crosshairBar {
     final x = crosshair.value?.dx, width = _plotWidth;
-    if (x == null || width == null || x < 0 || x >= width || _bars.isEmpty) {
+    if (x == null || width == null || x < 0 || x >= width || bars.isEmpty) {
       return null;
     }
-    return viewport.value.xToIndex(x, width).round().clamp(0, _bars.length - 1);
+    return viewport.value.xToIndex(x, width).round().clamp(0, bars.length - 1);
   }
 
   int get _step => (interval ?? const Duration(minutes: 1)).inMilliseconds;
@@ -438,29 +521,29 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Between two bars in proportion, outside them in steps of [interval].
   /// Throws [StateError] without bars.
   double timeAt(double index) {
-    if (_bars.isEmpty) throw StateError('no bars');
-    final last = _bars.length - 1;
-    if (index <= 0) return _bars.time(0) + index * _step;
-    if (index >= last) return _bars.time(last) + (index - last) * _step;
-    final i = index.floor(), from = _bars.time(i);
-    return from + (index - i) * (_bars.time(i + 1) - from);
+    if (bars.isEmpty) throw StateError('no bars');
+    final last = bars.length - 1;
+    if (index <= 0) return bars.time(0) + index * _step;
+    if (index >= last) return bars.time(last) + (index - last) * _step;
+    final i = index.floor(), from = bars.time(i);
+    return from + (index - i) * (bars.time(i + 1) - from);
   }
 
   /// The inverse of [timeAt].
   double indexAt(double time) {
-    if (_bars.isEmpty) throw StateError('no bars');
-    final i = barBefore(time), last = _bars.length - 1;
-    if (i < 0) return (time - _bars.time(0)) / _step;
-    final from = _bars.time(i);
+    if (bars.isEmpty) throw StateError('no bars');
+    final i = barBefore(time), last = bars.length - 1;
+    if (i < 0) return (time - bars.time(0)) / _step;
+    final from = bars.time(i);
     if (i == last) return i + (time - from) / _step;
-    return i + (time - from) / (_bars.time(i + 1) - from);
+    return i + (time - from) / (bars.time(i + 1) - from);
   }
 
   /// The times (UTC ms) at the edges of the plot. Null without bars and while
   /// no chart shows them.
   ({double from, double to})? get visibleTimes {
     final width = _plotWidth, v = viewport.value;
-    if (_bars.isEmpty || width == null || width <= 0) return null;
+    if (bars.isEmpty || width == null || width <= 0) return null;
     // A bar's index is its centre: its own time is at its left border.
     return (
       from: timeAt(v.rightIndex + 1 - width / v.barSpacing),
@@ -477,7 +560,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// thinner or wider than possible, the right edge is right.
   void showTimes(double from, double to, {double? width}) {
     final w = _plotWidth ?? width;
-    if (_bars.isEmpty || w == null || w <= 0 || !(from < to)) return;
+    if (bars.isEmpty || w == null || w <= 0 || !(from < to)) return;
     final spacing = w / (indexAt(to) - indexAt(from));
     // At least 4 bars wide: fewer would push the right edge back.
     final most = math.max(ChartViewport.minBarSpacing,
@@ -486,14 +569,14 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   void _show(double spacing, double to, double? width) {
-    if (_bars.isEmpty) return;
+    if (bars.isEmpty) return;
     final v = ChartViewport(barSpacing: spacing, rightIndex: indexAt(to) - 1);
     final w = _plotWidth ?? width;
-    viewport.value = w == null ? v : v.clamp(_bars.length, w);
+    viewport.value = w == null ? v : v.clamp(bars.length, w);
   }
 
   void scrollToLast() =>
-      viewport.value = viewport.value.followLast(_bars.length);
+      viewport.value = viewport.value.followLast(bars.length);
 
   ChartTemplate get template => ChartTemplate(
       theme: _theme,
@@ -543,8 +626,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   void _rebuildAll() {
-    _priceRange.build(_bars.length, bars.low, bars.high);
-    _closeRange.build(_bars.length, bars.close, bars.close);
+    _priceRange.build(bars.length, bars.low, bars.high);
+    _closeRange.build(bars.length, bars.close, bars.close);
     _syncHeikinAshi();
     _active.forEach(_recompute);
   }
@@ -554,36 +637,40 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       _ha = null;
       return;
     }
-    final ha = HeikinAshi(_bars);
+    final ha = HeikinAshi(_cut);
     _ha = (bars: ha, range: RangeMinMax()..build(ha.length, ha.low, ha.high));
   }
 
   Duration? _guessInterval() {
-    final n = _bars.length;
+    final n = _all.length;
     if (n < 2) return null;
     var gap = double.infinity;
     for (var i = math.max(1, n - 50); i < n; i++) {
-      gap = math.min(gap, _bars.time(i) - _bars.time(i - 1));
+      gap = math.min(gap, _all.time(i) - _all.time(i - 1));
     }
     return Duration(milliseconds: gap.toInt());
   }
 
   void _recompute(_Active a) {
-    final capacity = math.max(256, _bars.length * 2);
+    final capacity = math.max(256, bars.length * 2);
     final count = a.indicator.plots.length + a.indicator.hiddenCount;
     a.out = [for (var p = 0; p < count; p++) Float64List(capacity)];
     a.indicator.compute(bars, 0, a.out);
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
-      a.ranges[p].build(_bars.length, (i) => values[i], (i) => values[i]);
+      a.ranges[p].build(bars.length, (i) => values[i], (i) => values[i]);
     }
   }
 
-  void _update(_Active a, int i) {
-    if (a.out.isNotEmpty && a.out.first.length <= i) return _recompute(a);
-    a.indicator.compute(bars, i, a.out);
+  /// Computes [a] from bar [from] on.
+  void _update(_Active a, int from) {
+    if (a.out.isNotEmpty && a.out.first.length < _shown) return _recompute(a);
+    a.indicator.compute(bars, from, a.out);
     for (var p = 0; p < a.ranges.length; p++) {
-      a.ranges[p].set(i, a.out[p][i], a.out[p][i]);
+      final values = a.out[p];
+      for (var i = from; i < _shown; i++) {
+        a.ranges[p].set(i, values[i], values[i]);
+      }
     }
   }
 

@@ -68,7 +68,7 @@ class OverlayPainter extends CustomPainter {
     final ly = main.price.priceToY(lastClose);
     final shown =
         main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom;
-    final left = shown && t.showCountdown
+    final left = shown && t.showCountdown && c.replayTime == null
         ? countdownText(c.bars.time(n - 1).toInt(), c.interval,
             clock().millisecondsSinceEpoch)
         : null;

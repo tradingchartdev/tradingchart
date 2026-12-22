@@ -147,6 +147,7 @@ final class FakeIndicator extends Indicator {
         out[h][i] = i == 0 ? 1 : out[h][i - 1] + 1;
       }
     }
+    if (bars.isEmpty) return;
     hidden = [for (final o in out.skip(plots.length)) o[bars.length - 1]];
   }
 

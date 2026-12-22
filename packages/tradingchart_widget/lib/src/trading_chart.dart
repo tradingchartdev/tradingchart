@@ -155,9 +155,9 @@ class TradingChartState extends State<TradingChart>
     PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
   }
 
-  /// Runs only while the look has a countdown.
+  /// Runs only while there can be a countdown.
   void _syncClock() {
-    if (!_c.theme.showCountdown) {
+    if (!_c.theme.showCountdown || _c.replayTime != null) {
       _clock?.cancel();
       _clock = null;
     } else if (_clock == null) {
