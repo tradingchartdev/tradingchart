@@ -3,6 +3,12 @@ import '../drawing_tool.dart';
 import '../pane_space.dart';
 import '../shape.dart';
 
+/// Boxes, curves and strokes.
+const shapeTools = <DrawingTool>[
+  RectangleTool(),
+  PolylineTool(),
+];
+
 /// A box between two opposite corners, filled and outlined.
 final class RectangleTool extends DrawingTool {
   const RectangleTool();

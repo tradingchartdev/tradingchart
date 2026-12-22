@@ -1,7 +1,10 @@
 import 'drawing.dart';
 import 'pane_space.dart';
+import 'props.dart';
 import 'shape.dart';
+import 'tools/channels.dart';
 import 'tools/lines.dart';
+import 'tools/pitchforks.dart';
 import 'tools/shapes.dart';
 
 /// How a tool's anchors are placed: one per click or tap, or many along one
@@ -43,6 +46,61 @@ abstract class DrawingTool {
   List<Shape> build(Drawing d, PaneSpace space);
 }
 
+/// A [DrawingTool] made of values and one drawing function.
+final class FunctionTool extends DrawingTool {
+  const FunctionTool(
+    this.type,
+    this.anchorCount,
+    this._build, {
+    int? minAnchors,
+    this.defaultStyle = const DrawingStyle(),
+    this.placement = Placement.clicks,
+    this.paneFixed = false,
+    this.hasHandles = true,
+    List<(double, bool)>? levels,
+    Map<String, Object?> props = const {},
+    List<Anchor> Function(List<Anchor> placed, PaneSpace space)? complete,
+  })  : _minAnchors = minAnchors,
+        _levels = levels,
+        _props = props,
+        _complete = complete;
+
+  @override
+  final String type;
+  @override
+  final int anchorCount;
+  @override
+  final DrawingStyle defaultStyle;
+  @override
+  final Placement placement;
+  @override
+  final bool paneFixed;
+  @override
+  final bool hasHandles;
+
+  final List<Shape> Function(Drawing d, PaneSpace space) _build;
+  final int? _minAnchors;
+  final List<(double, bool)>? _levels;
+  final Map<String, Object?> _props;
+  final List<Anchor> Function(List<Anchor>, PaneSpace)? _complete;
+
+  @override
+  int get minAnchors => _minAnchors ?? super.minAnchors;
+
+  @override
+  Map<String, Object?> get defaultProps => {
+        ..._props,
+        if (_levels != null) 'levels': levelRows(_levels),
+      };
+
+  @override
+  List<Anchor> complete(List<Anchor> placed, PaneSpace space) =>
+      _complete?.call(placed, space) ?? placed;
+
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => _build(d, space);
+}
+
 /// Tool types to tools. Apps add their own with [register].
 final class DrawingToolRegistry {
   DrawingToolRegistry([Iterable<DrawingTool> tools = const []]) {
@@ -51,10 +109,10 @@ final class DrawingToolRegistry {
 
   /// The tools this package ships.
   factory DrawingToolRegistry.standard() => DrawingToolRegistry(const [
-        TrendLineTool(),
-        HorizontalLineTool(),
-        RectangleTool(),
-        PolylineTool(),
+        ...lineTools,
+        ...channelTools,
+        ...pitchforkTools,
+        ...shapeTools,
       ]);
 
   final _tools = <String, DrawingTool>{};

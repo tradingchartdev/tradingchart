@@ -38,3 +38,19 @@ Drawing drawingOf(DrawingTool tool, List<Anchor> anchors,
 List<Shape> buildOf(DrawingTool tool, List<Anchor> anchors,
         {PaneSpace? space, Map<String, Object?>? props}) =>
     tool.build(drawingOf(tool, anchors, props: props), space ?? gridSpace());
+
+/// The standard tool of [type].
+DrawingTool toolOf(String type) => DrawingToolRegistry.standard()[type]!;
+
+List<Shape> shapesOf(String type, List<Anchor> anchors,
+        {PaneSpace? space, Map<String, Object?>? props}) =>
+    buildOf(toolOf(type), anchors, space: space, props: props);
+
+List<String> textsOf(List<Shape> shapes) =>
+    [for (final s in shapes.whereType<TextShape>()) s.text];
+
+/// Whether an outline of [shapes] passes through ([x], [y]).
+bool passes(List<Shape> shapes, double x, double y) => hitTest(
+    [...shapes.where((s) => s is! TextShape && s is! FillShape)],
+    (x: x, y: y),
+    0.01);
