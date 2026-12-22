@@ -1,0 +1,290 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+import 'retry.dart';
+
+enum LoadStatus { idle, loading, ready, empty, failed }
+
+/// Puts one symbol's bars and live prices on one chart: switching, older
+/// history, bigger timeframes, broken connections. Tells its listeners about
+/// [symbol], [timeframe] and [status].
+class ChartLoader extends ChangeNotifier {
+  ChartLoader(
+      {required this.source, required this.controller, required this.onError});
+
+  final SymbolSource source;
+  final TradingChartController controller;
+  final void Function(Object e, StackTrace s) onError;
+
+  /// Pages a first load or a filled gap may take.
+  static const _maxPages = 10;
+
+  /// Built timeframes start with this many bars, if the pages allow.
+  static const _firstBars = 150;
+
+  /// Smaller bars that one built bar may need.
+  static const _maxJoined = 1440;
+
+  SymbolInfo? _symbol;
+  Timeframe? _timeframe;
+  LoadStatus _status = LoadStatus.idle;
+  SymbolInfo? get symbol => _symbol;
+  Timeframe? get timeframe => _timeframe;
+  LoadStatus get status => _status;
+
+  /// The timeframe asked of the source.
+  late Timeframe _from;
+
+  /// Counts up with every [open] and at the end: older answers are dropped.
+  int _run = 0;
+  Completer<void> _switched = Completer();
+
+  /// The time of the oldest bar the source gave, and whether there are more.
+  int? _oldest;
+  bool _ended = false;
+
+  /// The source's bars before the first whole built one.
+  List<Bar> _rest = [];
+  Future<void>? _firstLoad;
+
+  RetryStream<PriceTick>? _live;
+
+  /// Prices that wait for the bars before them; null: none need to.
+  List<PriceTick>? _held;
+  Timer? _again;
+  int _fills = 0;
+
+  bool get _built => _from != _timeframe;
+
+  /// Those of [wanted] that [source] can serve.
+  static List<Timeframe> offered(
+          SymbolSource source, Iterable<Timeframe> wanted) =>
+      [
+        for (final t in wanted)
+          if (_best(source, t) != null) t
+      ];
+
+  static Timeframe? _best(SymbolSource source, Timeframe t) {
+    final has = source.timeframes;
+    if (has.contains(t)) return t;
+    Timeframe? best;
+    for (final s in has) {
+      if (t.canBuildFrom(s) &&
+          t.duration.inSeconds / s.duration.inSeconds <= _maxJoined &&
+          (best == null || s.compareTo(best) > 0)) {
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  /// Shows [s] with bars of [t]; also to try again. Completes when the first
+  /// bars are there or could not be loaded. Throws [ArgumentError] for a
+  /// timeframe the source cannot serve.
+  Future<void> open(SymbolInfo s, Timeframe t) {
+    final from = _best(source, t);
+    if (from == null) throw ArgumentError.value(t, 't', 'cannot be served');
+    _stop();
+    _switched = Completer();
+    _symbol = s;
+    _timeframe = t;
+    _from = from;
+    _oldest = null;
+    _ended = false;
+    _rest = [];
+    _held = [];
+    _fills = 0;
+    controller
+      ..interval = t.duration
+      ..setBars(const []);
+    _set(LoadStatus.loading);
+    _live = RetryStream(() => source.ticks(s),
+        onData: _tick, onReopened: refresh, onError: onError);
+    return _firstLoad = _load(_run);
+  }
+
+  void _set(LoadStatus s) {
+    _status = s;
+    notifyListeners();
+  }
+
+  Future<void> _load(int run) async {
+    try {
+      for (var page = 0; page < _maxPages && !_ended; page++) {
+        await _older(run);
+        if (run != _run) return;
+        final n = controller.bars.length;
+        if (n > 0 && _status == LoadStatus.loading) {
+          _release();
+          _set(LoadStatus.ready);
+        }
+        if (n > 0 && (!_built || n >= _firstBars)) break;
+      }
+      if (_status == LoadStatus.loading) {
+        _set(LoadStatus.empty);
+        _release();
+      }
+    } catch (e, stack) {
+      if (run != _run) return;
+      onError(e, stack);
+      if (_status == LoadStatus.loading) _set(LoadStatus.failed);
+    } finally {
+      if (run == _run) _firstLoad = null;
+    }
+  }
+
+  /// The source's bars before [before], in order, once each. Empty: no more.
+  Future<List<Bar>> _page(int? before) async {
+    final page = await source.bars(_symbol!, _from, before: before);
+    final byTime = {
+      for (final b in page)
+        if (before == null || b.time < before) b.time: b
+    };
+    return [for (final t in byTime.keys.toList()..sort()) byTime[t]!];
+  }
+
+  /// Loads one more page to the left.
+  Future<void> _older(int run) async {
+    final page = await _page(_oldest);
+    if (run != _run) return;
+    if (page.isEmpty) {
+      _ended = true;
+      _prepend(joinBars(_rest, _from, _timeframe!, complete: true));
+      _rest = [];
+      return;
+    }
+    if (!_built) {
+      _prepend(page);
+    } else {
+      final all = [...page, ..._rest];
+      final joined = joinBars(all, _from, _timeframe!);
+      _prepend(joined);
+      _rest = joined.isEmpty
+          ? all
+          : [
+              for (final b in all)
+                if (b.time < joined.first.time) b
+            ];
+    }
+    _oldest = page.first.time;
+  }
+
+  void _prepend(List<Bar> bars) {
+    if (bars.isEmpty) return;
+    if (controller.bars.isEmpty) {
+      controller.setBars(bars);
+      _syncInterval();
+    } else {
+      controller.prependBars(bars);
+    }
+  }
+
+  /// For [TradingChart.onNeedHistory]: at least one more bar on the left, if
+  /// there is one. Errors go through, so the chart asks again later.
+  Future<void> loadOlder() => Future.any([_loadOlder(_run), _switched.future]);
+
+  Future<void> _loadOlder(int run) async {
+    await _firstLoad;
+    final n = controller.bars.length;
+    while (run == _run && !_ended && controller.bars.length == n) {
+      await _older(run);
+    }
+  }
+
+  void _tick(PriceTick tick) {
+    if (_status == LoadStatus.failed) return; // there is no chart to go on
+    if (_held case final held?) {
+      held.add(tick);
+      return;
+    }
+    try {
+      final bars = controller.bars, n = bars.length;
+      if (n == 0) {
+        controller.setBars([firstBar(tick, _timeframe!)]);
+        _syncInterval();
+        _set(LoadStatus.ready);
+        return;
+      }
+      final next = addTick(bars[n - 1], tick, _timeframe!);
+      if (next == null) return;
+      controller.updateLast(next);
+      if (controller.bars.length != n) _syncInterval();
+    } catch (e, stack) {
+      onError(e, stack); // such as a price that is not a number
+    }
+  }
+
+  void _release() {
+    final held = _held;
+    _held = null;
+    held?.forEach(_tick);
+  }
+
+  /// The last bar's real length: months differ.
+  void _syncInterval() {
+    final last = controller.bars.time(controller.bars.length - 1).toInt();
+    controller.interval =
+        Duration(milliseconds: barEnd(last, _timeframe!) - last);
+  }
+
+  /// Loads the bars that are missing since the last one, such as after a
+  /// broken connection. The view does not move.
+  Future<void> refresh() async {
+    final symbol = _symbol;
+    if (symbol == null || _status == LoadStatus.loading) return;
+    if (controller.bars.isEmpty) return open(symbol, _timeframe!);
+    if (_firstLoad != null || (_held != null && _again == null)) return;
+    _again?.cancel();
+    _again = null;
+    _held ??= [];
+    final run = _run;
+    final last = controller.bars.time(controller.bars.length - 1).toInt();
+    try {
+      var found = await _page(null);
+      for (var page = 1;
+          run == _run && found.isNotEmpty && found.first.time > last;
+          page++) {
+        final older =
+            page < _maxPages ? await _page(found.first.time) : const <Bar>[];
+        if (run != _run) return;
+        if (older.isEmpty) return await open(symbol, _timeframe!);
+        found = [...older, ...found];
+      }
+      if (run != _run) return;
+      final bars = _built ? joinBars(found, _from, _timeframe!) : found;
+      for (final b in bars) {
+        if (b.time >= last) controller.updateLast(b);
+      }
+      _syncInterval();
+      _fills = 0;
+      _release();
+    } catch (e, stack) {
+      if (run != _run) return;
+      onError(e, stack);
+      // Prices wait: after them the gap could not be filled. Not for ever.
+      if (++_fills < 3) {
+        _again = Timer(const Duration(seconds: 5), refresh);
+      } else {
+        _fills = 0;
+        _release();
+      }
+    }
+  }
+
+  void _stop() {
+    _run++;
+    if (!_switched.isCompleted) _switched.complete();
+    _live?.close();
+    _again?.cancel();
+    _again = null;
+    _firstLoad = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+}

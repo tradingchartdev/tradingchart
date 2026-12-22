@@ -1,0 +1,413 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/src/terminal/loader.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
+
+import 'terminal_helpers.dart';
+
+void main() {
+  final m1 = Timeframe.minutes(1), h1 = Timeframe.minutes(60);
+  late TestSource source;
+  late TradingChartController c;
+  late ChartLoader loader;
+  late List<Object> errors;
+
+  void make(TestSource s) {
+    source = s;
+    c = TradingChartController();
+    errors = [];
+    loader =
+        ChartLoader(source: s, controller: c, onError: (e, _) => errors.add(e));
+  }
+
+  SymbolInfo sym(String id) => source.symbols.firstWhere((s) => s.id == id);
+  void end() {
+    loader.dispose();
+    c.dispose();
+  }
+
+  List<Bar> bars() => [for (var i = 0; i < c.bars.length; i++) c.bars[i]];
+
+  testWidgets('a late answer for an earlier symbol is dropped', (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    loader.open(sym('BBB'), m1);
+    expect(loader.status, LoadStatus.loading);
+    source.calls[1].answer.complete(run(5, price: 200));
+    await settle(tester);
+    expect((loader.status, c.bars.length), (LoadStatus.ready, 5));
+    source.calls[0].answer.complete(run(9));
+    await settle(tester);
+    expect(bars(), run(5, price: 200));
+    loader.open(sym('CCC'), m1);
+    loader.open(sym('AAA'), m1);
+    source.calls[2].answer.completeError('late');
+    source.calls[3].answer.complete(run(3));
+    await settle(tester);
+    expect(errors, isEmpty);
+    expect(c.bars.length, 3);
+    end();
+  });
+
+  testWidgets('a new timeframe keeps drawings and indicators', (tester) async {
+    make(TestSource(timeframesText: ['1', '5']));
+    c
+      ..addIndicator(Rsi(14))
+      ..addDrawing(const Drawing(
+          id: 'x', tool: 'horizontalLine', anchors: [(time: 0, price: 1)]));
+    loader.open(sym('AAA'), m1);
+    source.calls.last.answer.complete(run(30));
+    await settle(tester);
+    loader.open(sym('AAA'), Timeframe.minutes(5));
+    expect(c.bars.isEmpty, isTrue);
+    source.calls.last.answer.complete(run(30, step: 5 * minute));
+    await settle(tester);
+    expect(c.drawings.value.drawings, hasLength(1));
+    expect(c.indexOfIndicator(Rsi(14).id), isNonNegative);
+    expect(c.interval, const Duration(minutes: 5));
+    end();
+  });
+
+  testWidgets('live prices', (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    source.tick(t0 + 4 * minute + 1, 150); // before the bars
+    source.calls.last.answer.complete(run(5));
+    await settle(tester);
+    expect(c.bars.close(4), 150);
+    source.tick(t0 + 5 * minute, 160, volume: 3);
+    expect(c.bars.length, 6);
+    expect(c.bars.volume(5), 3);
+    source.tick(t0, 1); // much too late
+    source.tick(t0 + 6 * minute, double.nan);
+    expect(c.bars.length, 6);
+    expect(errors, hasLength(1));
+    final old = source.live.last.$2;
+    loader.open(sym('BBB'), m1);
+    expect(old.hasListener, isFalse);
+    end();
+  });
+
+  testWidgets('failure, retry, empty', (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    source.calls.last.answer.completeError('no network');
+    await settle(tester);
+    expect(loader.status, LoadStatus.failed);
+    expect(errors, ['no network']);
+    source.tick(t0, 5);
+    expect(c.bars.isEmpty, isTrue); // not a chart of one bar
+    loader.open(sym('AAA'), m1);
+    expect(loader.status, LoadStatus.loading);
+    source.calls.last.answer.complete([]);
+    await settle(tester);
+    expect(loader.status, LoadStatus.empty);
+    source.tick(t0 + 30000, 5);
+    expect((loader.status, c.bars.length, c.bars.time(0)),
+        (LoadStatus.ready, 1, t0));
+    end();
+  });
+
+  testWidgets('bars that are not valid fail the load', (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    source.calls.last.answer
+        .complete([Bar(time: t0, open: 1, high: 1, low: 2, close: 1)]);
+    await settle(tester);
+    expect((loader.status, errors.length), (LoadStatus.failed, 1));
+    end();
+  });
+
+  testWidgets('built timeframes', (tester) async {
+    final all = run(40000, start: t0 + 17 * minute);
+    make(TestSource(data: (_, __) => all, page: 5000));
+    await loader.open(sym('AAA'), h1);
+    expect(source.calls, hasLength(2)); // 150 bars are there
+    expect(c.bars.length, inInclusiveRange(165, 167));
+    source.page = 500;
+    source.calls.clear();
+    await loader.open(sym('AAA'), h1);
+    expect(source.calls.every((k) => k.t == m1), isTrue);
+    expect(source.calls, hasLength(10)); // 10 pages come first
+    expect(c.bars.length, inInclusiveRange(82, 84));
+    var before = c.bars.length;
+    while (true) {
+      await loader.loadOlder();
+      if (c.bars.length == before) break;
+      before = c.bars.length;
+    }
+    expect(bars(), joinBars(all, m1, h1, complete: true));
+    expect(errors, isEmpty);
+    end();
+  });
+
+  testWidgets('small pages: each call gives a whole bar', (tester) async {
+    final all = run(3000);
+    make(TestSource(data: (_, __) => all, page: 25));
+    await loader.open(sym('AAA'), h1);
+    expect(source.calls, hasLength(10));
+    final before = c.bars.length;
+    await loader.loadOlder();
+    expect(c.bars.length, before + 1);
+    end();
+  });
+
+  testWidgets('older bars of a timeframe of the source', (tester) async {
+    final all = run(250);
+    make(TestSource(data: (_, __) => all));
+    await loader.open(sym('AAA'), m1);
+    expect(c.bars.length, 100);
+    await loader.loadOlder();
+    expect(c.bars.length, 200);
+    await loader.loadOlder();
+    expect(bars(), all);
+    await loader.loadOlder();
+    final asked = source.calls.length;
+    await loader.loadOlder(); // the end is known
+    expect(source.calls.length, asked);
+    end();
+  });
+
+  testWidgets('older bars that fail can be asked for again', (tester) async {
+    make(TestSource(data: (_, __) => run(250)));
+    await loader.open(sym('AAA'), m1);
+    source.barsError = 'no network';
+    await expectLater(loader.loadOlder(), throwsA('no network'));
+    source.barsError = null;
+    await loader.loadOlder();
+    expect(c.bars.length, 200);
+    end();
+  });
+
+  testWidgets('switching frees a chart that waits for older bars',
+      (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    source.calls.last.answer.complete(run(5));
+    await settle(tester);
+    var done = false;
+    loader.loadOlder().then((_) => done = true);
+    await settle(tester);
+    expect(done, isFalse);
+    loader.open(sym('BBB'), m1);
+    await settle(tester);
+    expect(done, isTrue);
+    end();
+  });
+
+  test('what a source can serve', () {
+    List<String> offered(List<String> has, List<String> want) => [
+          for (final t in ChartLoader.offered(TestSource(timeframesText: has),
+              [for (final w in want) Timeframe.parse(w)]))
+            t.text
+        ];
+    const want = ['30S', '1', '5', '240', '1D', '1W', '1M'];
+    expect(offered(['1'], want), ['1', '5', '240', '1D']);
+    expect(offered(['1', '1D'], want), ['1', '5', '240', '1D', '1W', '1M']);
+    expect(offered(['1S'], want), ['30S', '1', '5']); // 4h: 14400 bars
+    expect(offered([], want), isEmpty);
+  });
+
+  testWidgets('the biggest usable timeframe is asked for', (tester) async {
+    make(TestSource(timeframesText: ['1', '15', '30', '1D']));
+    for (final (want, asked) in [
+      ('45', '15'),
+      ('60', '30'),
+      ('1W', '1D'),
+      ('7', '1')
+    ]) {
+      loader.open(sym('AAA'), Timeframe.parse(want));
+      expect(source.calls.last.t.text, asked);
+    }
+    expect(() => loader.open(sym('AAA'), Timeframe.seconds(5)),
+        throwsArgumentError);
+    end();
+  });
+
+  testWidgets('a broken stream: retry times, gap filled, view stays',
+      (tester) async {
+    var all = run(300);
+    make(TestSource(data: (_, __) => all));
+    await loader.open(sym('AAA'), m1);
+    c.viewport.value = const ChartViewport(barSpacing: 10, rightIndex: 60);
+    for (final wait in [1, 2, 4, 8, 16, 30, 30]) {
+      final n = source.live.length;
+      source.live.last.$2.addError('gone');
+      await tester.pump(Duration(seconds: wait, milliseconds: -10));
+      expect(source.live.length, n, reason: '$wait s');
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(source.live.length, n + 1, reason: '$wait s');
+    }
+    expect(errors, ['gone']); // told once
+    all = run(320);
+    source.tick(all.last.time + 1, 77);
+    source.tick(all.last.time + 2, 78);
+    await settle(tester);
+    expect(c.bars.length, 120);
+    expect(bars().sublist(0, 119), all.sublist(200, 319));
+    expect(c.bars.close(119), 78);
+    expect(
+        c.viewport.value, const ChartViewport(barSpacing: 10, rightIndex: 60));
+    // A price came: the times start again.
+    source.live.last.$2.close();
+    await tester.pump(const Duration(seconds: 1));
+    expect(source.live, hasLength(9));
+    end();
+  });
+
+  testWidgets('a long gap takes more pages, a very long one a new load',
+      (tester) async {
+    var all = run(300);
+    make(TestSource(data: (_, __) => all));
+    await loader.open(sym('AAA'), m1);
+    all = run(750);
+    await loader.refresh();
+    expect(bars(), all.sublist(200));
+    final epoch = c.epoch;
+    all = run(5000);
+    await loader.refresh();
+    expect(c.epoch, greaterThan(epoch));
+    expect(bars(), all.sublist(4900));
+    end();
+  });
+
+  testWidgets('a gap in a built timeframe', (tester) async {
+    var all = run(6000);
+    make(TestSource(data: (_, __) => all, page: 700));
+    await loader.open(sym('AAA'), h1);
+    all = run(9100);
+    await loader.refresh();
+    final want = joinBars(all, m1, h1);
+    expect(bars(), want.sublist(want.length - c.bars.length));
+    end();
+  });
+
+  testWidgets('filling fails: prices wait, then go on', (tester) async {
+    make(TestSource(data: (_, __) => run(100)));
+    await loader.open(sym('AAA'), m1);
+    source.barsError = 'no network';
+    loader.refresh();
+    await settle(tester);
+    source.tick(t0 + 200 * minute, 50);
+    expect(c.bars.length, 100);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(c.bars.length, 101);
+    expect(errors, hasLength(3));
+    end();
+  });
+
+  testWidgets('refresh while loading does nothing; after a failure it loads',
+      (tester) async {
+    make(TestSource());
+    loader.open(sym('AAA'), m1);
+    loader.refresh();
+    expect(source.calls, hasLength(1));
+    source.calls.last.answer.completeError('x');
+    await settle(tester);
+    loader.refresh();
+    expect((loader.status, source.calls.length), (LoadStatus.loading, 2));
+    end();
+  });
+
+  testWidgets('the interval of a month is its real length', (tester) async {
+    int month(int y, int m) => DateTime.utc(y, m).millisecondsSinceEpoch;
+    make(TestSource(timeframesText: ['1M']));
+    loader.open(sym('AAA'), Timeframe.parse('1M'));
+    source.calls.last.answer
+        .complete([bar(month(2026, 12)), bar(month(2027, 1))]);
+    await settle(tester);
+    expect(c.interval, const Duration(days: 31));
+    source.tick(month(2027, 2) + 5, 1);
+    expect(c.interval, const Duration(days: 28));
+    end();
+  });
+
+  group('a source that behaves badly', () {
+    testWidgets('overlapping, repeated and unordered pages', (tester) async {
+      make(TestSource());
+      loader.open(sym('AAA'), m1);
+      final all = run(30);
+      source.calls.last.answer.complete([...all.sublist(20).reversed, all[25]]);
+      await settle(tester);
+      expect(bars(), all.sublist(20));
+      loader.loadOlder();
+      await settle(tester);
+      source.calls.last.answer.complete(all.sublist(10, 28));
+      await settle(tester);
+      expect(bars(), all.sublist(10));
+      loader.loadOlder();
+      await settle(tester);
+      source.calls.last.answer.complete(all.sublist(10)); // nothing older
+      await settle(tester);
+      final asked = source.calls.length;
+      await loader.loadOlder();
+      expect(source.calls.length, asked);
+      expect(errors, isEmpty);
+      end();
+    });
+
+    testWidgets('methods that throw at once', (tester) async {
+      make(_Throwing());
+      await loader.open(sym('AAA'), m1);
+      expect(loader.status, LoadStatus.failed);
+      expect(errors, isNotEmpty);
+      end();
+    });
+
+    testWidgets('a stream that ends at once', (tester) async {
+      make(_Ending());
+      await loader.open(sym('AAA'), m1);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect((source as _Ending).opened, 3);
+      end();
+    });
+  });
+
+  testWidgets('closing during every kind of wait', (tester) async {
+    make(TestSource()); // first load
+    loader.open(sym('AAA'), m1);
+    end();
+    source.calls.last.answer.complete(run(5));
+    await settle(tester);
+
+    make(TestSource()); // older bars
+    loader.open(sym('AAA'), m1);
+    source.calls.last.answer.complete(run(5));
+    await settle(tester);
+    loader.loadOlder();
+    await settle(tester);
+    end();
+    source.calls.last.answer.completeError('late');
+    await settle(tester);
+
+    make(TestSource(data: (_, __) => run(9))); // gap, then the retry
+    await loader.open(sym('AAA'), m1);
+    source.barsError = 'x';
+    loader.refresh();
+    await settle(tester);
+    source.live.last.$2.close();
+    end();
+    await tester.pump(const Duration(minutes: 1));
+    expect(source.live, hasLength(1));
+  });
+}
+
+class _Throwing extends TestSource {
+  @override
+  Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) =>
+      throw StateError('bars');
+  @override
+  Stream<PriceTick> ticks(SymbolInfo s) => throw StateError('ticks');
+}
+
+class _Ending extends TestSource {
+  _Ending() : super(data: (_, __) => run(5));
+  int opened = 0;
+  @override
+  Stream<PriceTick> ticks(SymbolInfo s) {
+    opened++;
+    return const Stream.empty();
+  }
+}
