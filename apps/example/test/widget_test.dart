@@ -66,6 +66,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('compare', (tester) async {
+    await start(tester);
+    await tester.tap(button('Compare'));
+    await settle(tester);
+    await tester.enterText(find.byType(EditableText), 'falcon');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('symbol FALCON')));
+    await settle(tester);
+    await tester.tap(button('Close').last);
+    await settle(tester);
+    final c = chart(tester);
+    expect(c.comparison.series.single.id, 'FALCON');
+    expect(c.comparedBars('FALCON').length, greaterThan(100));
+    expect(c.panes.main.scale.mode, ScaleMode.percent);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('built timeframes', (tester) async {
     await start(tester);
     await tester.tap(button('1h'));

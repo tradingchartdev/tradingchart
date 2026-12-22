@@ -23,6 +23,9 @@ With 5 live charts in one terminal, `CHARTS=5 BARS=5000`: 5 prices a second in e
 (Apple M1, macOS, 2026-12-22, 730 frames): p50 1.10 / 2.53, p90 1.76 / 3.03, p99 2.37 / 3.33. One chart with 50,000 bars
 on the same day: p90 1.91 / 2.41.
 
+With 5 compared symbols of 50,000 bars each, `COMPARE=5`: 10 prices a second for all (Apple M1, macOS, 2026-12-22,
+714 frames): p50 2.24 / 1.29, p90 3.27 / 1.71, p99 4.02 / 1.95. The same chart without them: p90 1.73 / 2.11.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

@@ -96,6 +96,18 @@ void main() {
     expect(t.errors, isEmpty);
   });
 
+  testDesktop('Enter adds and the keyboard stays in the field', (tester) async {
+    await t.open(tester, null, symbol: 'AAA');
+    await openSearch(tester);
+    for (final id in ['BBB', 'CCC']) {
+      tester.testTextInput.enterText(id); // only into the focused field
+      await wait(tester, 300);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+    }
+    expect(shown(tester), 'BBB CCC');
+  });
+
   testDesktop('the sixth', (tester) async {
     t.source = live(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG']);
     await t.open(tester, null, symbol: 'AAA');

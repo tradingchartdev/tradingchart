@@ -22,6 +22,9 @@ const watchCount = int.fromEnvironment('WATCHLIST');
 /// crosshair and the date range.
 const chartCount = int.fromEnvironment('CHARTS');
 
+/// Compared symbols, each with [barCount] bars and 10 prices a second.
+const compareCount = int.fromEnvironment('COMPARE');
+
 final List<Indicator> catalogMix = [
   Bollinger(20),
   Ichimoku(),
@@ -153,6 +156,11 @@ class _BenchPageState extends State<BenchPage>
     super.initState();
     if (chartCount < 2) _controller.setBars(randomWalk(barCount));
     _controller.addIndicator(Ema(20));
+    for (var i = 0; i < compareCount; i++) {
+      _controller
+        ..addCompared(ComparedSeries(id: 'C$i', color: 0xFFE8710A + i * 60))
+        ..setComparedBars('C$i', randomWalk(barCount, seed: i));
+    }
     catalogMix.take(indicatorCount).forEach(_controller.addIndicator);
     if (drawingCount > 0) {
       _controller
@@ -176,6 +184,20 @@ class _BenchPageState extends State<BenchPage>
           volume: last.volume + 1,
         ),
       );
+      for (var i = 0; i < compareCount; i++) {
+        final b = _controller.comparedBars('C$i');
+        final close = b.close(b.length - 1) + 0.00001;
+        _controller.updateCompared(
+          'C$i',
+          Bar(
+            time: last.time,
+            open: close,
+            high: close,
+            low: close,
+            close: close,
+          ),
+        );
+      }
     });
     _ticker = createTicker(_frame)..start();
   }
@@ -261,6 +283,7 @@ class _BenchPageState extends State<BenchPage>
       'drawings': drawingCount,
       'ui': withUi || watchCount > 0,
       'watchlist': watchCount,
+      'compared': compareCount,
       'charts': max(1, chartCount),
       'frames': _timings.length,
       for (final p in [50, 90, 99]) ...{

@@ -6,6 +6,7 @@ Bring your prices; it does the rest.
 
 - Up to 5 charts side by side in 29 layouts (3 on phones and tablets), sharing symbol, interval,
   crosshair, time or date range
+- Compare up to 5 symbols with each chart, as lines in percent
 - Watchlists with live prices, sections, sorting and drag to move
 - Symbol search, and timeframes from 1 second to 12 months with favourites
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
@@ -72,6 +73,14 @@ which then fills in the missing bars.
 
 It needs a `Navigator` above it, which any app widget with routes has. The package never contacts a
 server itself.
+
+### Comparing symbols
+
+The + button next to the symbol lays up to 5 other symbols over the active chart. All lines meet at the
+left edge of the screen, and the price scale changes to percent until the last one is removed. Your
+source needs nothing new: the terminal asks it for one page of bars and one price stream per compared
+symbol, and for older pages when the user scrolls back. One that fails to load says so in the legend,
+with a button to try again; the chart itself goes on.
 
 ### Several charts
 

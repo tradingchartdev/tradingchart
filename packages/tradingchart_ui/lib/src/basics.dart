@@ -467,7 +467,8 @@ class UiTextField extends StatefulWidget {
   final bool autofocus;
   final bool selectAll;
 
-  /// The user is already typing [initial]: the next letter goes after it.
+  /// The user is already typing [initial]: the next letter goes after it, and
+  /// Enter keeps the focus.
   final bool typing;
   final int lines;
   final TextInputType? keyboardType;
@@ -619,6 +620,8 @@ class _UiTextFieldState extends State<UiTextField>
                 keyboardType: widget.keyboardType ??
                     (single ? TextInputType.text : TextInputType.multiline),
                 maxLines: widget.lines,
+                // By default Enter takes the focus away.
+                onEditingComplete: widget.typing ? _text.clearComposing : null,
                 onSubmitted: (s) {
                   widget.onSubmitted?.call(s);
                   widget.onDone?.call(s);
