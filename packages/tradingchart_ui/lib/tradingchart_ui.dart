@@ -19,6 +19,7 @@ export 'src/prefs.dart' hide toggled;
 export 'src/scaffold.dart';
 export 'src/style_bar.dart' show DrawingStyleBar;
 export 'src/style_parts.dart';
+export 'src/terminal/layout.dart';
 export 'src/terminal/state.dart';
 export 'src/terminal/storage.dart' hide StateSaver;
 export 'src/terminal/symbol_search.dart' hide scrollToRow;

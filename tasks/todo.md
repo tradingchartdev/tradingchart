@@ -1,6 +1,6 @@
 # tradingchart v0.5 - split layouts (1 to 5 charts)
 - [x] 1 Times on the controller, widget 0.3.1
-- [ ] 2 Layout model
+- [x] 2 Layout model
 - [ ] 3 State with several charts
 - [ ] 4 Drawings of several charts
 - [ ] 5 Chart area, split view, layout menu
