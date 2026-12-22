@@ -2,7 +2,7 @@
 - [x] 1 Times on the controller, widget 0.3.1
 - [x] 2 Layout model
 - [x] 3 State with several charts
-- [ ] 4 Drawings of several charts
+- [x] 4 Drawings of several charts
 - [ ] 5 Chart area, split view, layout menu
 - [ ] 6 Several charts in the terminal
 - [ ] 7 Sync of crosshair, time and date range, ui 0.5.0
