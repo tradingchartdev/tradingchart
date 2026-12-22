@@ -40,6 +40,25 @@ void main() {
     ]);
   });
 
+  test('oscillator entries', () {
+    expect([
+      for (final e in indicatorCatalog)
+        if (e.category == 'Oscillators') e.id
+    ], [
+      'rsi',
+      'macd',
+      'stoch',
+      'stochrsi',
+      'kdj',
+      'cci',
+      'willr',
+      'roc',
+      'mom',
+      'ao',
+      'trix'
+    ]);
+  });
+
   test('the list and the factories cannot be changed', () {
     expect(() => indicatorCatalog.clear(), throwsUnsupportedError);
     expect(() => catalogFactories.clear(), throwsUnsupportedError);

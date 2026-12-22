@@ -1,0 +1,688 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+import 'base.dart';
+import 'math.dart' as m;
+
+const _blue = 0xFF4C8DF6, _orange = 0xFFF2A93B, _purple = 0xFFB07CF0;
+const _up = 0xFF1DB98A, _down = 0xFFE5484D;
+
+/// Opens in its own pane.
+sealed class _Oscillator extends CatalogIndicator {
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+}
+
+/// Relative strength index: 0 to 100, high after rises, low after falls.
+final class Rsi extends _Oscillator {
+  Rsi(this.period,
+      {this.source = PriceSource.close,
+      this.upper = 70,
+      this.lower = 30,
+      this.color = _purple}) {
+    checkPeriod(period, 'period');
+    finite(upper, 'upper');
+    finite(lower, 'lower');
+  }
+
+  Rsi.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 14),
+            source: sourceOf(j),
+            upper: numOf(j, 'upper', 70),
+            lower: numOf(j, 'lower', 30),
+            color: intOf(j, 'color', _purple));
+
+  final int period;
+  final PriceSource source;
+  final double upper;
+  final double lower;
+  final int color;
+
+  @override
+  String get type => 'rsi';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'upper': upper,
+        'lower': lower,
+        'color': color,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'RSI $period', color: color),
+  ];
+
+  @override
+  late final List<Level> levels = levelsAt([upper, lower]);
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [o, gains, losses] = out;
+    _rsi((i) => source.of(bars, i), o, gains, losses, fromIndex, bars.length,
+        period);
+  }
+}
+
+void _rsi(m.Values v, Float64List o, Float64List gains, Float64List losses,
+    int from, int n, int p) {
+  m.rma((i) => math.max(0, v(i) - v(i - 1)), gains, from, n, p, 1);
+  m.rma((i) => math.max(0, v(i - 1) - v(i)), losses, from, n, p, 1);
+  for (var i = from; i < n; i++) {
+    o[i] = losses[i] == 0 ? 100 : 100 - 100 / (1 + gains[i] / losses[i]);
+  }
+}
+
+/// Moving average convergence divergence: a fast average less a slow one,
+/// its own average, and the difference of both as a histogram.
+final class Macd extends _Oscillator {
+  Macd(
+      {this.fast = 12,
+      this.slow = 26,
+      this.signal = 9,
+      this.source = PriceSource.close,
+      this.macdColor = _blue,
+      this.signalColor = _orange,
+      this.upColor = _up,
+      this.downColor = _down}) {
+    checkPeriod(fast, 'fast');
+    checkPeriod(slow, 'slow');
+    checkPeriod(signal, 'signal');
+  }
+
+  Macd.fromJson(Map<String, Object?> j)
+      : this(
+            fast: intOf(j, 'fast', 12),
+            slow: intOf(j, 'slow', 26),
+            signal: intOf(j, 'signal', 9),
+            source: sourceOf(j),
+            macdColor: intOf(j, 'macdColor', _blue),
+            signalColor: intOf(j, 'signalColor', _orange),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int fast;
+  final int slow;
+  final int signal;
+  final PriceSource source;
+  final int macdColor;
+  final int signalColor;
+  final int upColor;
+  final int downColor;
+
+  @override
+  String get type => 'macd';
+
+  @override
+  String get title => 'MACD $fast $slow $signal';
+
+  @override
+  ValueFormat get format => ValueFormat.price;
+
+  @override
+  Map<String, Object> get inputs => {
+        'fast': fast,
+        'slow': slow,
+        'signal': signal,
+        'source': source.name,
+        'macdColor': macdColor,
+        'signalColor': signalColor,
+        'upColor': upColor,
+        'downColor': downColor,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    HistogramPlot(
+        name: 'Histogram',
+        up: upColor,
+        down: downColor,
+        upFading: argbWithAlpha(upColor, 0x80),
+        downFading: argbWithAlpha(downColor, 0x80)),
+    LinePlot(name: 'MACD', color: macdColor),
+    LinePlot(name: 'Signal', color: signalColor),
+  ];
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [histogram, macd, average, quick, calm] = out;
+    double v(int i) => source.of(bars, i);
+    m.ema(v, quick, fromIndex, n, fast);
+    m.ema(v, calm, fromIndex, n, slow);
+    for (var i = fromIndex; i < n; i++) {
+      macd[i] = quick[i] - calm[i];
+    }
+    m.ema((i) => macd[i], average, fromIndex, n, signal,
+        math.max(fast, slow) - 1);
+    for (var i = fromIndex; i < n; i++) {
+      histogram[i] = macd[i] - average[i];
+    }
+  }
+}
+
+/// Two lines from 0 to 100 with an upper and a lower level.
+sealed class _TwoLines extends _Oscillator {
+  _TwoLines(this.upper, this.lower, this.kColor, this.dColor) {
+    finite(upper, 'upper');
+    finite(lower, 'lower');
+  }
+
+  final double upper;
+  final double lower;
+  final int kColor;
+  final int dColor;
+
+  /// The settings all of them share.
+  Map<String, Object> get _shared => {
+        'upper': upper,
+        'lower': lower,
+        'kColor': kColor,
+        'dColor': dColor,
+      };
+
+  @override
+  List<PlotSpec> get plots => _lines;
+  late final List<PlotSpec> _lines = [
+    LinePlot(name: '%K', color: kColor),
+    LinePlot(name: '%D', color: dColor),
+  ];
+
+  @override
+  late final List<Level> levels = levelsAt([upper, lower]);
+}
+
+/// Stochastic: where the close is in the range of the last bars.
+final class Stochastic extends _TwoLines {
+  Stochastic(
+      {this.period = 14,
+      this.smooth = 3,
+      this.dPeriod = 3,
+      double upper = 80,
+      double lower = 20,
+      int kColor = _blue,
+      int dColor = _orange})
+      : super(upper, lower, kColor, dColor) {
+    checkPeriod(period, 'period');
+    checkPeriod(smooth, 'smooth');
+    checkPeriod(dPeriod, 'dPeriod');
+  }
+
+  Stochastic.fromJson(Map<String, Object?> j)
+      : this(
+            period: intOf(j, 'period', 14),
+            smooth: intOf(j, 'smooth', 3),
+            dPeriod: intOf(j, 'dPeriod', 3),
+            upper: numOf(j, 'upper', 80),
+            lower: numOf(j, 'lower', 20),
+            kColor: intOf(j, 'kColor', _blue),
+            dColor: intOf(j, 'dColor', _orange));
+
+  final int period;
+  final int smooth;
+  final int dPeriod;
+
+  @override
+  String get type => 'stoch';
+
+  @override
+  String get title => 'Stoch $period $smooth $dPeriod';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'smooth': smooth,
+        'dPeriod': dPeriod,
+        ..._shared,
+      };
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [k, d, high, low, raw] = out;
+    m.extreme(bars.high, high, fromIndex, n, period, 1);
+    m.extreme(bars.low, low, fromIndex, n, period, -1);
+    for (var i = fromIndex; i < n; i++) {
+      raw[i] = 100 * m.place(bars.close(i), low[i], high[i]);
+    }
+    m.average((i) => raw[i], k, fromIndex, n, smooth, period - 1);
+    m.average((i) => k[i], d, fromIndex, n, dPeriod, period + smooth - 2);
+  }
+}
+
+/// Stochastic RSI: where the RSI is in its own range of the last bars.
+final class StochRsi extends _TwoLines {
+  StochRsi(
+      {this.rsiPeriod = 14,
+      this.stochPeriod = 14,
+      this.smooth = 3,
+      this.dPeriod = 3,
+      this.source = PriceSource.close,
+      double upper = 80,
+      double lower = 20,
+      int kColor = _blue,
+      int dColor = _orange})
+      : super(upper, lower, kColor, dColor) {
+    checkPeriod(rsiPeriod, 'rsiPeriod');
+    checkPeriod(stochPeriod, 'stochPeriod');
+    checkPeriod(smooth, 'smooth');
+    checkPeriod(dPeriod, 'dPeriod');
+  }
+
+  StochRsi.fromJson(Map<String, Object?> j)
+      : this(
+            rsiPeriod: intOf(j, 'rsiPeriod', 14),
+            stochPeriod: intOf(j, 'stochPeriod', 14),
+            smooth: intOf(j, 'smooth', 3),
+            dPeriod: intOf(j, 'dPeriod', 3),
+            source: sourceOf(j),
+            upper: numOf(j, 'upper', 80),
+            lower: numOf(j, 'lower', 20),
+            kColor: intOf(j, 'kColor', _blue),
+            dColor: intOf(j, 'dColor', _orange));
+
+  final int rsiPeriod;
+  final int stochPeriod;
+  final int smooth;
+  final int dPeriod;
+  final PriceSource source;
+
+  @override
+  String get type => 'stochrsi';
+
+  @override
+  String get title => 'Stoch RSI $rsiPeriod $stochPeriod $smooth $dPeriod';
+
+  @override
+  Map<String, Object> get inputs => {
+        'rsiPeriod': rsiPeriod,
+        'stochPeriod': stochPeriod,
+        'smooth': smooth,
+        'dPeriod': dPeriod,
+        'source': source.name,
+        ..._shared,
+      };
+
+  @override
+  int get hiddenCount => 6;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [k, d, gains, losses, rsi, high, low, raw] = out;
+    _rsi(
+        (i) => source.of(bars, i), rsi, gains, losses, fromIndex, n, rsiPeriod);
+    final first = rsiPeriod + stochPeriod - 1;
+    m.extreme((i) => rsi[i], high, fromIndex, n, stochPeriod, 1, rsiPeriod);
+    m.extreme((i) => rsi[i], low, fromIndex, n, stochPeriod, -1, rsiPeriod);
+    for (var i = fromIndex; i < n; i++) {
+      raw[i] = 100 * m.place(rsi[i], low[i], high[i]);
+    }
+    m.average((i) => raw[i], k, fromIndex, n, smooth, first);
+    m.average((i) => k[i], d, fromIndex, n, dPeriod, first + smooth - 1);
+  }
+}
+
+/// KDJ: a stochastic with exponential smoothing and a faster third line, J.
+final class Kdj extends _TwoLines {
+  Kdj(
+      {this.period = 9,
+      this.kPeriod = 3,
+      this.dPeriod = 3,
+      double upper = 80,
+      double lower = 20,
+      int kColor = _blue,
+      int dColor = _orange,
+      this.jColor = _purple})
+      : super(upper, lower, kColor, dColor) {
+    checkPeriod(period, 'period');
+    checkPeriod(kPeriod, 'kPeriod');
+    checkPeriod(dPeriod, 'dPeriod');
+  }
+
+  Kdj.fromJson(Map<String, Object?> j)
+      : this(
+            period: intOf(j, 'period', 9),
+            kPeriod: intOf(j, 'kPeriod', 3),
+            dPeriod: intOf(j, 'dPeriod', 3),
+            upper: numOf(j, 'upper', 80),
+            lower: numOf(j, 'lower', 20),
+            kColor: intOf(j, 'kColor', _blue),
+            dColor: intOf(j, 'dColor', _orange),
+            jColor: intOf(j, 'jColor', _purple));
+
+  final int period;
+  final int kPeriod;
+  final int dPeriod;
+  final int jColor;
+
+  @override
+  String get type => 'kdj';
+
+  @override
+  String get title => 'KDJ $period $kPeriod $dPeriod';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'kPeriod': kPeriod,
+        'dPeriod': dPeriod,
+        ..._shared,
+        'jColor': jColor,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'K', color: kColor),
+    LinePlot(name: 'D', color: dColor),
+    LinePlot(name: 'J', color: jColor),
+  ];
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [k, d, j, high, low] = out;
+    m.extreme(bars.high, high, fromIndex, n, period, 1);
+    m.extreme(bars.low, low, fromIndex, n, period, -1);
+    for (var i = fromIndex; i < n; i++) {
+      if (i < period - 1) {
+        k[i] = d[i] = j[i] = double.nan;
+        continue;
+      }
+      // Both lines start from 50.
+      final starts = i == period - 1;
+      final raw = 100 * m.place(bars.close(i), low[i], high[i]);
+      k[i] = ((kPeriod - 1) * (starts ? 50 : k[i - 1]) + raw) / kPeriod;
+      d[i] = ((dPeriod - 1) * (starts ? 50 : d[i - 1]) + k[i]) / dPeriod;
+      j[i] = 3 * k[i] - 2 * d[i];
+    }
+  }
+}
+
+/// Commodity channel index: how far the price is from its average, compared
+/// with its usual distance.
+final class Cci extends _Oscillator {
+  Cci(this.period,
+      {this.source = PriceSource.hlc3,
+      this.upper = 100,
+      this.lower = -100,
+      this.color = _blue}) {
+    checkPeriod(period, 'period');
+    finite(upper, 'upper');
+    finite(lower, 'lower');
+  }
+
+  Cci.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 20),
+            source: sourceOf(j, PriceSource.hlc3),
+            upper: numOf(j, 'upper', 100),
+            lower: numOf(j, 'lower', -100),
+            color: intOf(j, 'color', _blue));
+
+  final int period;
+  final PriceSource source;
+  final double upper;
+  final double lower;
+  final int color;
+
+  @override
+  String get type => 'cci';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'upper': upper,
+        'lower': lower,
+        'color': color,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'CCI $period', color: color),
+  ];
+
+  @override
+  late final List<Level> levels = levelsAt([upper, lower]);
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    double v(int i) => source.of(bars, i);
+    m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
+      final mean = m.windowSum(v, i, period) / period;
+      final usual = m.windowSum((j) => (v(j) - mean).abs(), i, period) / period;
+      return m.negligible(usual, mean) ? 0 : (v(i) - mean) / (0.015 * usual);
+    });
+  }
+}
+
+/// Williams %R: how far the close is below the highest high, 0 to -100.
+final class WilliamsR extends _Oscillator {
+  WilliamsR(this.period,
+      {this.upper = -20, this.lower = -80, this.color = _blue}) {
+    checkPeriod(period, 'period');
+    finite(upper, 'upper');
+    finite(lower, 'lower');
+  }
+
+  WilliamsR.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 14),
+            upper: numOf(j, 'upper', -20),
+            lower: numOf(j, 'lower', -80),
+            color: intOf(j, 'color', _blue));
+
+  final int period;
+  final double upper;
+  final double lower;
+  final int color;
+
+  @override
+  String get type => 'willr';
+
+  @override
+  Map<String, Object> get inputs =>
+      {'period': period, 'upper': upper, 'lower': lower, 'color': color};
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: '%R $period', color: color),
+  ];
+
+  @override
+  late final List<Level> levels = levelsAt([upper, lower]);
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [o, high, low] = out;
+    m.extreme(bars.high, high, fromIndex, n, period, 1);
+    m.extreme(bars.low, low, fromIndex, n, period, -1);
+    for (var i = fromIndex; i < n; i++) {
+      o[i] = 100 * (m.place(bars.close(i), low[i], high[i]) - 1);
+    }
+  }
+}
+
+/// One line around 0 with a period and a price source.
+sealed class _AroundZero extends _Oscillator {
+  _AroundZero(this.period, this.source, this.color) {
+    checkPeriod(period, 'period');
+  }
+
+  final int period;
+  final PriceSource source;
+  final int color;
+
+  @override
+  Map<String, Object> get inputs =>
+      {'period': period, 'source': source.name, 'color': color};
+
+  @override
+  late final List<Level> levels = levelsAt([0]);
+}
+
+/// Rate of change: percent from the price [period] bars ago.
+final class Roc extends _AroundZero {
+  Roc(int period, {PriceSource source = PriceSource.close, int color = _blue})
+      : super(period, source, color);
+
+  Roc.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 9),
+            source: sourceOf(j), color: intOf(j, 'color', _blue));
+
+  @override
+  String get type => 'roc';
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'ROC $period', color: color),
+  ];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) =>
+      m.eachWindow(out[0], fromIndex, bars.length, period + 1, 0, (i) {
+        final before = source.of(bars, i - period);
+        return before == 0 ? 0 : (source.of(bars, i) - before) / before * 100;
+      });
+}
+
+/// Momentum: the price less the price [period] bars ago.
+final class Momentum extends _AroundZero {
+  Momentum(int period,
+      {PriceSource source = PriceSource.close, int color = _blue})
+      : super(period, source, color);
+
+  Momentum.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 10),
+            source: sourceOf(j), color: intOf(j, 'color', _blue));
+
+  @override
+  String get type => 'mom';
+
+  @override
+  ValueFormat get format => ValueFormat.price;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'Mom $period', color: color),
+  ];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) =>
+      m.eachWindow(out[0], fromIndex, bars.length, period + 1, 0,
+          (i) => source.of(bars, i) - source.of(bars, i - period));
+}
+
+/// Awesome oscillator: a fast average of the bar middles less a slow one,
+/// coloured by whether it rises or falls.
+final class AwesomeOscillator extends _Oscillator {
+  AwesomeOscillator(
+      {this.fast = 5,
+      this.slow = 34,
+      this.upColor = _up,
+      this.downColor = _down}) {
+    checkPeriod(fast, 'fast');
+    checkPeriod(slow, 'slow');
+  }
+
+  AwesomeOscillator.fromJson(Map<String, Object?> j)
+      : this(
+            fast: intOf(j, 'fast', 5),
+            slow: intOf(j, 'slow', 34),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int fast;
+  final int slow;
+  final int upColor;
+  final int downColor;
+
+  @override
+  String get type => 'ao';
+
+  @override
+  String get title => 'AO $fast $slow';
+
+  @override
+  ValueFormat get format => ValueFormat.price;
+
+  @override
+  Map<String, Object> get inputs => {
+        'fast': fast,
+        'slow': slow,
+        'upColor': upColor,
+        'downColor': downColor,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    HistogramPlot(
+        name: 'AO',
+        up: upColor,
+        down: downColor,
+        colorBy: HistogramColorBy.change),
+  ];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    double v(int i) => PriceSource.hl2.of(bars, i);
+    m.eachWindow(out[0], fromIndex, bars.length, math.max(fast, slow), 0,
+        (i) => m.windowSum(v, i, fast) / fast - m.windowSum(v, i, slow) / slow);
+  }
+}
+
+/// TRIX: percent change per bar of a price smoothed three times.
+final class Trix extends _AroundZero {
+  Trix(int period, {PriceSource source = PriceSource.close, int color = _blue})
+      : super(period, source, color);
+
+  Trix.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 18),
+            source: sourceOf(j), color: intOf(j, 'color', _blue));
+
+  @override
+  String get type => 'trix';
+
+  @override
+  ValueFormat get format => ValueFormat.fine;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'TRIX $period', color: color),
+  ];
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [o, e1, e2, e3] = out;
+    m.ema((i) => source.of(bars, i), e1, fromIndex, n, period);
+    m.ema((i) => e1[i], e2, fromIndex, n, period, period - 1);
+    m.ema((i) => e2[i], e3, fromIndex, n, period, 2 * period - 2);
+    m.eachWindow(o, fromIndex, n, 2, 3 * period - 3, (i) {
+      final before = e3[i - 1];
+      return before == 0 ? 0 : (e3[i] - before) / before * 100;
+    });
+  }
+}

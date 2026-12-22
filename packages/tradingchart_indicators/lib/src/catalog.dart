@@ -1,6 +1,7 @@
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'averages.dart';
+import 'oscillators.dart';
 import 'trend.dart';
 
 /// A row of an indicator picker. [id] is stable, for favourites; [create]
@@ -30,6 +31,17 @@ final Map<String, IndicatorFactory> catalogFactories = Map.unmodifiable({
   'ichimoku': Ichimoku.fromJson,
   'vwap': Vwap.fromJson,
   'adx': Adx.fromJson,
+  'rsi': Rsi.fromJson,
+  'macd': Macd.fromJson,
+  'stoch': Stochastic.fromJson,
+  'stochrsi': StochRsi.fromJson,
+  'kdj': Kdj.fromJson,
+  'cci': Cci.fromJson,
+  'willr': WilliamsR.fromJson,
+  'roc': Roc.fromJson,
+  'mom': Momentum.fromJson,
+  'ao': AwesomeOscillator.fromJson,
+  'trix': Trix.fromJson,
 });
 
 /// Every indicator: this package's and the three in tradingchart_core.
@@ -50,6 +62,17 @@ final List<IndicatorEntry> indicatorCatalog = List.unmodifiable([
   _own('ichimoku', 'Ichimoku cloud', 'Trend'),
   _own('vwap', 'VWAP', 'Trend'),
   _own('adx', 'ADX and DMI', 'Trend'),
+  _own('rsi', 'Relative strength index (RSI)', 'Oscillators'),
+  _own('macd', 'MACD', 'Oscillators'),
+  _own('stoch', 'Stochastic', 'Oscillators'),
+  _own('stochrsi', 'Stochastic RSI', 'Oscillators'),
+  _own('kdj', 'KDJ', 'Oscillators'),
+  _own('cci', 'Commodity channel index (CCI)', 'Oscillators'),
+  _own('willr', 'Williams %R', 'Oscillators'),
+  _own('roc', 'Rate of change (ROC)', 'Oscillators'),
+  _own('mom', 'Momentum', 'Oscillators'),
+  _own('ao', 'Awesome oscillator', 'Oscillators'),
+  _own('trix', 'TRIX', 'Oscillators'),
   _entry('volume', 'Volume', 'Volume', Volume.new),
 ]);
 

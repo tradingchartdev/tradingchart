@@ -6,31 +6,31 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 import 'base.dart';
 import 'math.dart' as m;
 
-/// One line on the chart: an average of [source] over [length] bars.
+/// One line on the chart: an average of [source] over [period] bars.
 sealed class MovingAverage extends CatalogIndicator {
-  MovingAverage(this.length,
+  MovingAverage(this.period,
       {this.source = PriceSource.close, required this.color}) {
-    period(length, 'period');
+    checkPeriod(period, 'period');
   }
 
-  MovingAverage._json(Map<String, Object?> j, int length, int color)
-      : this(intOf(j, 'period', length),
+  MovingAverage._json(Map<String, Object?> j, int period, int color)
+      : this(intOf(j, 'period', period),
             source: sourceOf(j), color: intOf(j, 'color', color));
 
-  final int length;
+  final int period;
   final PriceSource source;
   final int color;
 
   @override
   Map<String, Object> get inputs =>
-      {'period': length, 'source': source.name, 'color': color};
+      {'period': period, 'source': source.name, 'color': color};
 
   @override
   IndicatorPlacement get placement => IndicatorPlacement.overlay;
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: '${type.toUpperCase()} $length', color: color),
+    LinePlot(name: '${type.toUpperCase()} $period', color: color),
   ];
 
   /// [source] of [bars].
@@ -39,7 +39,7 @@ sealed class MovingAverage extends CatalogIndicator {
 
 /// Weighted moving average: the newer a bar, the more it counts.
 final class Wma extends MovingAverage {
-  Wma(super.length, {super.source, super.color = 0xFFB07CF0});
+  Wma(super.period, {super.source, super.color = 0xFFB07CF0});
   Wma.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFFB07CF0);
 
   @override
@@ -47,12 +47,12 @@ final class Wma extends MovingAverage {
 
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) =>
-      m.weighted(prices(bars), out[0], fromIndex, bars.length, length);
+      m.weighted(prices(bars), out[0], fromIndex, bars.length, period);
 }
 
 /// Hull moving average: smooth, with little delay.
 final class Hma extends MovingAverage {
-  Hma(super.length, {super.source, super.color = 0xFF26C6DA});
+  Hma(super.period, {super.source, super.color = 0xFF26C6DA});
   Hma.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFF26C6DA);
 
   @override
@@ -65,16 +65,16 @@ final class Hma extends MovingAverage {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length, v = prices(bars);
     final [o, half, full] = out;
-    m.weighted(v, half, fromIndex, n, math.max(1, length ~/ 2));
-    m.weighted(v, full, fromIndex, n, length);
+    m.weighted(v, half, fromIndex, n, math.max(1, period ~/ 2));
+    m.weighted(v, full, fromIndex, n, period);
     m.weighted((i) => 2 * half[i] - full[i], o, fromIndex, n,
-        math.sqrt(length).floor(), length - 1);
+        math.sqrt(period).floor(), period - 1);
   }
 }
 
 /// Wilder's moving average, also called smoothed or SMMA.
 final class Rma extends MovingAverage {
-  Rma(super.length, {super.source, super.color = 0xFFEC6FA9});
+  Rma(super.period, {super.source, super.color = 0xFFEC6FA9});
   Rma.fromJson(Map<String, Object?> j) : super._json(j, 7, 0xFFEC6FA9);
 
   @override
@@ -82,12 +82,12 @@ final class Rma extends MovingAverage {
 
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) =>
-      m.rma(prices(bars), out[0], fromIndex, bars.length, length);
+      m.rma(prices(bars), out[0], fromIndex, bars.length, period);
 }
 
 /// Double exponential moving average.
 final class Dema extends MovingAverage {
-  Dema(super.length, {super.source, super.color = 0xFF66BB6A});
+  Dema(super.period, {super.source, super.color = 0xFF66BB6A});
   Dema.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFF66BB6A);
 
   @override
@@ -100,8 +100,8 @@ final class Dema extends MovingAverage {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length;
     final [o, e1, e2] = out;
-    m.ema(prices(bars), e1, fromIndex, n, length);
-    m.ema((i) => e1[i], e2, fromIndex, n, length, length - 1);
+    m.ema(prices(bars), e1, fromIndex, n, period);
+    m.ema((i) => e1[i], e2, fromIndex, n, period, period - 1);
     for (var i = fromIndex; i < n; i++) {
       o[i] = 2 * e1[i] - e2[i];
     }
@@ -110,7 +110,7 @@ final class Dema extends MovingAverage {
 
 /// Triple exponential moving average.
 final class Tema extends MovingAverage {
-  Tema(super.length, {super.source, super.color = 0xFFFF8A65});
+  Tema(super.period, {super.source, super.color = 0xFFFF8A65});
   Tema.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFFFF8A65);
 
   @override
@@ -123,9 +123,9 @@ final class Tema extends MovingAverage {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length;
     final [o, e1, e2, e3] = out;
-    m.ema(prices(bars), e1, fromIndex, n, length);
-    m.ema((i) => e1[i], e2, fromIndex, n, length, length - 1);
-    m.ema((i) => e2[i], e3, fromIndex, n, length, 2 * length - 2);
+    m.ema(prices(bars), e1, fromIndex, n, period);
+    m.ema((i) => e1[i], e2, fromIndex, n, period, period - 1);
+    m.ema((i) => e2[i], e3, fromIndex, n, period, 2 * period - 2);
     for (var i = fromIndex; i < n; i++) {
       o[i] = 3 * (e1[i] - e2[i]) + e3[i];
     }
@@ -134,7 +134,7 @@ final class Tema extends MovingAverage {
 
 /// Volume weighted moving average. No value where the bars have no volume.
 final class Vwma extends MovingAverage {
-  Vwma(super.length, {super.source, super.color = 0xFFFFD54F});
+  Vwma(super.period, {super.source, super.color = 0xFFFFD54F});
   Vwma.fromJson(Map<String, Object?> j) : super._json(j, 20, 0xFFFFD54F);
 
   @override
@@ -143,10 +143,10 @@ final class Vwma extends MovingAverage {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final v = prices(bars);
-    m.eachWindow(out[0], fromIndex, bars.length, length, 0, (i) {
-      final volume = m.windowSum(bars.volume, i, length);
+    m.eachWindow(out[0], fromIndex, bars.length, period, 0, (i) {
+      final volume = m.windowSum(bars.volume, i, period);
       return volume > 0
-          ? m.windowSum((j) => v(j) * bars.volume(j), i, length) / volume
+          ? m.windowSum((j) => v(j) * bars.volume(j), i, period) / volume
           : double.nan;
     });
   }

@@ -66,9 +66,9 @@ void main() {
   });
 
   test('checked settings', () {
-    expect(() => period(0, 'p'), throwsArgumentError);
-    expect(() => period(5001, 'p'), throwsArgumentError);
-    expect(period(5000, 'p'), 5000);
+    expect(() => checkPeriod(0, 'p'), throwsArgumentError);
+    expect(() => checkPeriod(5001, 'p'), throwsArgumentError);
+    expect(checkPeriod(5000, 'p'), 5000);
     for (final bad in [0.0, -1.0, double.nan, double.infinity]) {
       expect(() => positive(bad, 'm'), throwsArgumentError);
     }

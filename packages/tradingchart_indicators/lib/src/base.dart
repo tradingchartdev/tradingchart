@@ -26,7 +26,7 @@ abstract class CatalogIndicator extends Indicator {
 String idText(Object v) =>
     v is num && v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
-int period(int v, String name) => v >= 1 && v <= 5000
+int checkPeriod(int v, String name) => v >= 1 && v <= 5000
     ? v
     : throw ArgumentError.value(v, name, 'must be 1 to 5000');
 
@@ -52,3 +52,10 @@ E enumOf<E extends Enum>(
 PriceSource sourceOf(Map<String, Object?> j,
         [PriceSource or = PriceSource.close]) =>
     enumOf(j, 'source', PriceSource.values, or);
+
+/// Colours of levels, readable on dark and light charts.
+const int levelColor = 0x80888888;
+
+/// Dashed lines at [values].
+List<Level> levelsAt(List<double> values) =>
+    [for (final v in values) Level(v, color: levelColor)];

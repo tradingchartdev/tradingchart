@@ -95,6 +95,14 @@ double deviation(Values v, int i, int p, double mean) {
   return math.sqrt(sum / p);
 }
 
+/// Whether [part] is nothing but rounding next to [whole]: twenty times 1.1
+/// divided by 20 is not exactly 1.1.
+bool negligible(double part, double whole) => part <= 1e-12 * whole.abs();
+
+/// Where [v] is from [low] (0) to [high] (1); 0.5 when they are the same.
+double place(double v, double low, double high) =>
+    high == low ? 0.5 : (v - low) / (high - low);
+
 /// High to low, including the gap from the close before.
 double trueRange(BarData b, int i) => i == 0
     ? b.high(0) - b.low(0)

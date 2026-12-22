@@ -38,13 +38,13 @@ sealed class _Channel extends CatalogIndicator {
 /// Bollinger bands: an average with lines [multiplier] standard deviations
 /// above and below.
 final class Bollinger extends _Channel {
-  Bollinger(this.length,
+  Bollinger(this.period,
       {this.multiplier = 2,
       this.source = PriceSource.close,
       int bandColor = _band,
       int middleColor = _middle})
       : super(bandColor, middleColor) {
-    period(length, 'period');
+    checkPeriod(period, 'period');
     positive(multiplier, 'multiplier');
   }
 
@@ -55,7 +55,7 @@ final class Bollinger extends _Channel {
             bandColor: intOf(j, 'bandColor', _band),
             middleColor: intOf(j, 'middleColor', _middle));
 
-  final int length;
+  final int period;
   final double multiplier;
   final PriceSource source;
 
@@ -63,11 +63,11 @@ final class Bollinger extends _Channel {
   String get type => 'boll';
 
   @override
-  String get title => 'BB $length ${idText(multiplier)}';
+  String get title => 'BB $period ${idText(multiplier)}';
 
   @override
   Map<String, Object> get inputs => {
-        'period': length,
+        'period': period,
         'multiplier': multiplier,
         'source': source.name,
         'bandColor': bandColor,
@@ -78,11 +78,11 @@ final class Bollinger extends _Channel {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     double v(int i) => source.of(bars, i);
     final [up, mid, down] = out;
-    m.average(v, mid, fromIndex, bars.length, length);
+    m.average(v, mid, fromIndex, bars.length, period);
     for (var i = fromIndex; i < bars.length; i++) {
       final d = mid[i].isNaN
           ? double.nan
-          : multiplier * m.deviation(v, i, length, mid[i]);
+          : multiplier * m.deviation(v, i, period, mid[i]);
       up[i] = mid[i] + d;
       down[i] = mid[i] - d;
     }
@@ -92,15 +92,15 @@ final class Bollinger extends _Channel {
 /// Keltner channels: an exponential average with lines [multiplier] average
 /// true ranges above and below.
 final class Keltner extends _Channel {
-  Keltner(this.length,
+  Keltner(this.period,
       {this.multiplier = 2,
       this.atrPeriod = 10,
       this.source = PriceSource.close,
       int bandColor = _band,
       int middleColor = _middle})
       : super(bandColor, middleColor) {
-    period(length, 'period');
-    period(atrPeriod, 'atrPeriod');
+    checkPeriod(period, 'period');
+    checkPeriod(atrPeriod, 'atrPeriod');
     positive(multiplier, 'multiplier');
   }
 
@@ -112,7 +112,7 @@ final class Keltner extends _Channel {
             bandColor: intOf(j, 'bandColor', _band),
             middleColor: intOf(j, 'middleColor', _middle));
 
-  final int length;
+  final int period;
   final double multiplier;
   final int atrPeriod;
   final PriceSource source;
@@ -121,11 +121,11 @@ final class Keltner extends _Channel {
   String get type => 'keltner';
 
   @override
-  String get title => 'KC $length ${idText(multiplier)}';
+  String get title => 'KC $period ${idText(multiplier)}';
 
   @override
   Map<String, Object> get inputs => {
-        'period': length,
+        'period': period,
         'multiplier': multiplier,
         'atrPeriod': atrPeriod,
         'source': source.name,
@@ -140,7 +140,7 @@ final class Keltner extends _Channel {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length;
     final [up, mid, down, average, atr] = out;
-    m.ema((i) => source.of(bars, i), average, fromIndex, n, length);
+    m.ema((i) => source.of(bars, i), average, fromIndex, n, period);
     m.rma((i) => m.trueRange(bars, i), atr, fromIndex, n, atrPeriod);
     for (var i = fromIndex; i < n; i++) {
       up[i] = average[i] + multiplier * atr[i];
@@ -152,9 +152,9 @@ final class Keltner extends _Channel {
 
 /// Donchian channels: the highest high, the lowest low and their middle.
 final class Donchian extends _Channel {
-  Donchian(this.length, {int bandColor = _band, int middleColor = _middle})
+  Donchian(this.period, {int bandColor = _band, int middleColor = _middle})
       : super(bandColor, middleColor) {
-    period(length, 'period');
+    checkPeriod(period, 'period');
   }
 
   Donchian.fromJson(Map<String, Object?> j)
@@ -162,17 +162,17 @@ final class Donchian extends _Channel {
             bandColor: intOf(j, 'bandColor', _band),
             middleColor: intOf(j, 'middleColor', _middle));
 
-  final int length;
+  final int period;
 
   @override
   String get type => 'donchian';
 
   @override
-  String get title => 'DC $length';
+  String get title => 'DC $period';
 
   @override
   Map<String, Object> get inputs => {
-        'period': length,
+        'period': period,
         'bandColor': bandColor,
         'middleColor': middleColor,
       };
@@ -181,8 +181,8 @@ final class Donchian extends _Channel {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length;
     final [up, mid, down] = out;
-    m.extreme(bars.high, up, fromIndex, n, length, 1);
-    m.extreme(bars.low, down, fromIndex, n, length, -1);
+    m.extreme(bars.high, up, fromIndex, n, period, 1);
+    m.extreme(bars.low, down, fromIndex, n, period, -1);
     for (var i = fromIndex; i < n; i++) {
       mid[i] = (up[i] + down[i]) / 2;
     }
@@ -272,9 +272,9 @@ final class ParabolicSar extends CatalogIndicator {
 /// Supertrend: a line under the bars in an up-trend, above them in a
 /// down-trend, [multiplier] average true ranges away.
 final class Supertrend extends CatalogIndicator {
-  Supertrend(this.length,
+  Supertrend(this.period,
       {this.multiplier = 3, this.upColor = _up, this.downColor = _down}) {
-    period(length, 'atrPeriod');
+    checkPeriod(period, 'atrPeriod');
     positive(multiplier, 'multiplier');
   }
 
@@ -284,7 +284,7 @@ final class Supertrend extends CatalogIndicator {
             upColor: intOf(j, 'upColor', _up),
             downColor: intOf(j, 'downColor', _down));
 
-  final int length;
+  final int period;
   final double multiplier;
   final int upColor;
   final int downColor;
@@ -293,11 +293,11 @@ final class Supertrend extends CatalogIndicator {
   String get type => 'supertrend';
 
   @override
-  String get title => 'Supertrend $length ${idText(multiplier)}';
+  String get title => 'Supertrend $period ${idText(multiplier)}';
 
   @override
   Map<String, Object> get inputs => {
-        'atrPeriod': length,
+        'atrPeriod': period,
         'multiplier': multiplier,
         'upColor': upColor,
         'downColor': downColor,
@@ -318,7 +318,7 @@ final class Supertrend extends CatalogIndicator {
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final [up, down, atr, upper, lower] = out;
-    m.rma((i) => m.trueRange(bars, i), atr, fromIndex, bars.length, length);
+    m.rma((i) => m.trueRange(bars, i), atr, fromIndex, bars.length, period);
     for (var i = fromIndex; i < bars.length; i++) {
       final mid = (bars.high(i) + bars.low(i)) / 2;
       var hi = mid + multiplier * atr[i], lo = mid - multiplier * atr[i];
@@ -352,10 +352,10 @@ final class Ichimoku extends CatalogIndicator {
       this.laggingColor = 0xFFB07CF0,
       this.upColor = _up,
       this.downColor = _down}) {
-    period(conversionPeriod, 'conversionPeriod');
-    period(basePeriod, 'basePeriod');
-    period(spanPeriod, 'spanPeriod');
-    period(displacement, 'displacement');
+    checkPeriod(conversionPeriod, 'conversionPeriod');
+    checkPeriod(basePeriod, 'basePeriod');
+    checkPeriod(spanPeriod, 'spanPeriod');
+    checkPeriod(displacement, 'displacement');
   }
 
   Ichimoku.fromJson(Map<String, Object?> j)
@@ -428,14 +428,14 @@ final class Ichimoku extends CatalogIndicator {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final n = bars.length;
     final [conversion, base, spanA, spanB, lagging, ...hidden] = out;
-    for (final (k, (line, length)) in [
+    for (final (k, (line, period)) in [
       (conversion, conversionPeriod),
       (base, basePeriod),
       (spanB, spanPeriod),
     ].indexed) {
       final high = hidden[2 * k], low = hidden[2 * k + 1];
-      m.extreme(bars.high, high, fromIndex, n, length, 1);
-      m.extreme(bars.low, low, fromIndex, n, length, -1);
+      m.extreme(bars.high, high, fromIndex, n, period, 1);
+      m.extreme(bars.low, low, fromIndex, n, period, -1);
       for (var i = fromIndex; i < n; i++) {
         line[i] = (high[i] + low[i]) / 2;
       }
@@ -543,8 +543,8 @@ final class Adx extends CatalogIndicator {
       this.plusColor = _up,
       this.minusColor = _down,
       this.adxColor = _middle}) {
-    period(diPeriod, 'diPeriod');
-    period(adxPeriod, 'adxPeriod');
+    checkPeriod(diPeriod, 'diPeriod');
+    checkPeriod(adxPeriod, 'adxPeriod');
   }
 
   Adx.fromJson(Map<String, Object?> j)
