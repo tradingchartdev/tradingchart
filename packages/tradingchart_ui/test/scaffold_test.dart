@@ -333,7 +333,7 @@ void main() {
     await panel('family', () => tester.longPress(button('Lines')));
     final page = tester.element(find.byType(TradingChart));
     for (final id in ['a', 'p']) {
-      for (final tab in SettingsTab.values) {
+      for (final tab in DrawingSettingsTab.values) {
         await panel('$id ${tab.name}', () async {
           showDrawingSettings(page, controller: c, id: id, tab: tab);
         });

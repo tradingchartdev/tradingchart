@@ -23,7 +23,7 @@ void main() {
                     label: 'Open',
                     icon: UiIcons.more,
                     onTap: () => showUiPanel<void>(context,
-                        anchor: anchored ? globalRect(context) : null,
+                        anchor: anchored ? uiRectOf(context) : null,
                         beside: beside,
                         fullOnPhone: fullOnPhone,
                         builder: body ??

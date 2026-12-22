@@ -55,7 +55,7 @@ class DrawingToolbar extends StatelessWidget {
     final color = UiColors.of(context).text;
     showUiPanel<void>(
       context,
-      anchor: globalRect(context),
+      anchor: uiRectOf(context),
       beside: true,
       width: 290,
       builder: (_) => UiPanelBody(
@@ -88,7 +88,7 @@ class DrawingToolbar extends StatelessWidget {
 
   Widget _family(BuildContext context, ToolFamily f, String type) {
     final c = UiColors.of(context);
-    final phone = isPhone(context);
+    final phone = uiIsPhone(context);
     return Builder(builder: (context) {
       final on = f.tools.contains(controller.activeTool);
       final main = UiButton(
@@ -243,22 +243,27 @@ class StarButton extends StatelessWidget {
 /// Deletes all drawings after a question.
 Future<void> askDeleteAll(
     BuildContext context, TradingChartController controller) async {
+  final epoch = controller.drawingsEpoch;
   final yes = await showUiPanel<bool>(
     context,
-    builder: (context) => UiPanelBody(
-      title: 'Delete all drawings?',
-      actions: [
-        UiButton(
-            label: 'Cancel',
-            showLabel: true,
-            onTap: () => Navigator.pop(context)),
-        UiButton(
-            label: 'Delete',
-            showLabel: true,
-            primary: true,
-            onTap: () => Navigator.pop(context, true)),
-      ],
-      child: Text(tr(context, 'Undo brings them back.')),
+    builder: (context) => UiCloseWhen(
+      listenable: controller,
+      gone: () => controller.drawingsEpoch != epoch,
+      child: UiPanelBody(
+        title: 'Delete all drawings?',
+        actions: [
+          UiButton(
+              label: 'Cancel',
+              showLabel: true,
+              onTap: () => Navigator.pop(context)),
+          UiButton(
+              label: 'Delete',
+              showLabel: true,
+              primary: true,
+              onTap: () => Navigator.pop(context, true)),
+        ],
+        child: Text(uiTr(context, 'Undo brings them back.')),
+      ),
     ),
   );
   if (yes ?? false) controller.removeAllDrawings();
@@ -293,15 +298,16 @@ class PlacingBar extends StatelessWidget {
           return Container(
             decoration: floatingBar(context),
             padding: const EdgeInsets.only(left: 10, right: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(
-                  child: Text(tr(context, toolName(type)),
-                      maxLines: 1, overflow: TextOverflow.ellipsis)),
+            // Large text or a long translation takes a second line.
+            child:
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(uiTr(context, toolName(type)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
               if (tool.anchorCount > 1)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: Text(
-                      tr(context, '{n} of {m}')
+                      uiTr(context, '{n} of {m}')
                           .replaceAll('{n}', '$placed')
                           .replaceAll('{m}', '${tool.anchorCount}'),
                       style: TextStyle(color: UiColors.of(context).faint)),

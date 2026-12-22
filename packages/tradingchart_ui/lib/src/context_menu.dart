@@ -32,7 +32,11 @@ void showChartMenu(BuildContext context,
             ])));
   }
   final empty = c.drawings.value.drawings.isEmpty;
-  show((_) => UiMenu(items: [
+  final epoch = c.drawingsEpoch;
+  show((_) => UiCloseWhen(
+      listenable: c,
+      gone: () => c.drawingsEpoch != epoch,
+      child: UiMenu(items: [
         UiMenuItem('Scroll to the last bar',
             icon: UiIcons.right, onTap: c.scrollToLast),
         UiMenuItem('Reset the price scale', icon: UiIcons.scale, onTap: () {
@@ -46,7 +50,7 @@ void showChartMenu(BuildContext context,
         UiMenuItem('Delete all drawings',
             icon: UiIcons.trash,
             onTap: empty ? null : () => askDeleteAll(context, c)),
-      ]));
+      ])));
 }
 
 /// What can be done with [d], beside its settings.

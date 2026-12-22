@@ -34,6 +34,7 @@ class TradingChart extends StatefulWidget {
     this.onDrawingsChanged,
     this.onSelectionChanged,
     this.onContextMenu,
+    this.autofocus = false,
   });
 
   final TradingChartController controller;
@@ -72,6 +73,10 @@ class TradingChart extends StatefulWidget {
   /// Called on a right click, with its place on the screen and the drawing
   /// under it (null: none).
   final void Function(Offset globalPosition, String? drawingId)? onContextMenu;
+
+  /// Take the keyboard at the start, if nothing else has it. Otherwise the
+  /// first press on the chart does.
+  final bool autofocus;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -276,6 +281,7 @@ class TradingChartState extends State<TradingChart>
       );
       return Focus(
         focusNode: _focus,
+        autofocus: widget.autofocus,
         onKeyEvent: (_, e) =>
             _input.key(e) ? KeyEventResult.handled : KeyEventResult.ignored,
         child: MouseRegion(

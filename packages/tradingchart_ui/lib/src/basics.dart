@@ -90,14 +90,14 @@ class UiButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
-    final text = tr(context, label);
+    final text = uiTr(context, label);
     final on = selected ?? false;
     final color = primary
         ? c.onAccent
         : on
             ? c.accent
             : c.text;
-    final side = isPhone(context) ? 44.0 : 34.0;
+    final side = uiIsPhone(context) ? 44.0 : 34.0;
     final icon = this.icon;
     final button = Semantics(
       button: true,
@@ -192,7 +192,7 @@ class _UiTooltipState extends State<UiTooltip> {
               final c = UiColors.of(context);
               return IgnorePointer(
                 child: CustomSingleChildLayout(
-                  delegate: AnchoredLayout(globalRect(context)),
+                  delegate: AnchoredLayout(uiRectOf(context)),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -211,7 +211,7 @@ class _UiTooltipState extends State<UiTooltip> {
 }
 
 /// Where [context]'s widget is on the screen.
-Rect globalRect(BuildContext context) {
+Rect uiRectOf(BuildContext context) {
   final box = context.findRenderObject()! as RenderBox;
   return box.localToGlobal(Offset.zero) & box.size;
 }
@@ -278,7 +278,7 @@ class UiToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
-    final text = tr(context, label);
+    final text = uiTr(context, label);
     void tap() => onChanged(!value);
     return Semantics(
       toggled: value,
@@ -288,7 +288,7 @@ class UiToggle extends StatelessWidget {
       child: UiPressable(
         onTap: tap,
         builder: (_, active) => ConstrainedBox(
-          constraints: BoxConstraints(minHeight: isPhone(context) ? 44 : 32),
+          constraints: BoxConstraints(minHeight: uiIsPhone(context) ? 44 : 32),
           child: Row(children: [
             Expanded(child: Text(text)),
             AnimatedContainer(
@@ -375,7 +375,7 @@ class UiSlider extends StatelessWidget {
         max > min ? ((value - min) / (max - min)).clamp(0.0, 1.0) : 0.0;
     return Semantics(
       slider: true,
-      label: tr(context, label),
+      label: uiTr(context, label),
       value: value.toStringAsFixed(2),
       increasedValue: (value + (max - min) / 20).toStringAsFixed(2),
       decreasedValue: (value - (max - min) / 20).toStringAsFixed(2),
@@ -412,7 +412,7 @@ class UiSlider extends StatelessWidget {
             onHorizontalDragUpdate: (d) => at(d.localPosition.dx),
             onHorizontalDragEnd: (_) => onEnd?.call(),
             child: SizedBox(
-              height: isPhone(context) ? 44 : 28,
+              height: uiIsPhone(context) ? 44 : 28,
               child: Stack(alignment: Alignment.center, children: [
                 Container(
                     height: 4,
@@ -572,13 +572,14 @@ class _UiTextFieldState extends State<UiTextField>
     final hint = widget.hint;
     final single = widget.lines == 1;
     return Semantics(
-      label: tr(context, widget.label),
+      label: uiTr(context, widget.label),
       child: _gestures.buildGestureDetector(
         behavior: HitTestBehavior.translucent,
         child: MouseRegion(
           cursor: SystemMouseCursors.text,
           child: Container(
-            constraints: BoxConstraints(minHeight: isPhone(context) ? 44 : 32),
+            constraints:
+                BoxConstraints(minHeight: uiIsPhone(context) ? 44 : 32),
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
@@ -589,7 +590,7 @@ class _UiTextFieldState extends State<UiTextField>
             child: Stack(children: [
               if (hint != null && _text.text.isEmpty)
                 IgnorePointer(
-                    child: Text(tr(context, hint),
+                    child: Text(uiTr(context, hint),
                         maxLines: 1, style: style.copyWith(color: c.faint))),
               EditableText(
                 key: editableTextKey,

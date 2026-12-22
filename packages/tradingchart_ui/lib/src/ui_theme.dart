@@ -1,34 +1,60 @@
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+/// The open panels of a screen, to close them together: when the chart they
+/// are about is replaced or removed.
+final class UiPanels {
+  final _open = <VoidCallback>{};
+
+  void add(VoidCallback close) => _open.add(close);
+  void remove(VoidCallback close) => _open.remove(close);
+
+  /// Closes them after this frame, so it can be called while building.
+  void closeAll() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final close in [..._open]) {
+          close();
+        }
+      });
+}
+
 /// Gives the controls below it their colours, taken from the chart's theme,
 /// and the translation of their texts.
 class UiTheme extends StatelessWidget {
   const UiTheme(
-      {super.key, required this.chart, this.translate, required this.child});
+      {super.key,
+      required this.chart,
+      this.translate,
+      this.panels,
+      required this.child});
 
   final ChartTheme chart;
 
   /// Turns this package's English labels into the app's language. Numbers
   /// come as `{n}`, such as "Hide level {n}".
   final String Function(String english)? translate;
+
+  /// Gets every panel that is opened from below this widget.
+  final UiPanels? panels;
   final Widget child;
 
   static _UiScope _scope(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_UiScope>() ??
       (throw FlutterError('No UiTheme above this widget'));
 
+  static UiPanels? panelsOf(BuildContext context) => _scope(context).panels;
+
   /// Wraps a widget in the theme of [context], for overlays and routes.
   static Widget Function(Widget child) carrier(BuildContext context) {
     final s = _scope(context);
-    return (child) =>
-        UiTheme(chart: s.chart, translate: s.translate, child: child);
+    return (child) => UiTheme(
+        chart: s.chart, translate: s.translate, panels: s.panels, child: child);
   }
 
   @override
   Widget build(BuildContext context) => _UiScope(
         chart: chart,
         translate: translate,
+        panels: panels,
         child: DefaultTextStyle(
           style: TextStyle(
               inherit: false,
@@ -42,19 +68,23 @@ class UiTheme extends StatelessWidget {
 
 class _UiScope extends InheritedWidget {
   const _UiScope(
-      {required this.chart, required this.translate, required super.child});
+      {required this.chart,
+      required this.translate,
+      required this.panels,
+      required super.child});
 
   final ChartTheme chart;
   final String Function(String)? translate;
+  final UiPanels? panels;
 
   @override
   bool updateShouldNotify(_UiScope old) =>
-      old.chart != chart || old.translate != translate;
+      old.chart != chart || old.translate != translate || old.panels != panels;
 }
 
 /// [english] in the app's language. A number in it reaches the translation
 /// as `{n}`: "Hide level 3" as "Hide level {n}".
-String tr(BuildContext context, String english) {
+String uiTr(BuildContext context, String english) {
   final translate = UiTheme._scope(context).translate;
   if (translate == null) return english;
   final n = RegExp(r'\d+').firstMatch(english)?[0];
@@ -64,7 +94,7 @@ String tr(BuildContext context, String english) {
 }
 
 /// Whether the screen is narrower than 600 px.
-bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+bool uiIsPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 
 /// The controls' colours, from a [ChartTheme].
 extension type UiColors(ChartTheme theme) {

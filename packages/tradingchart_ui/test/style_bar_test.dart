@@ -43,7 +43,7 @@ void main() {
 
   test('parts a tool uses', () {
     Set<StylePart> parts(String type) =>
-        partsOf(c.drawingTools[type]!, sample(c, type), c.bars);
+        stylePartsOf(c.drawingTools[type]!, sample(c, type), c.bars);
     expect(parts('trendLine'),
         {StylePart.line, StylePart.stroke, StylePart.extend});
     expect(parts('rectangle'),

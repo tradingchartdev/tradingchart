@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'icons.dart';
 import 'ui_theme.dart';
 
-/// Floats [child] over the chart: at the top centre, or at the bottom on
-/// phones. A [UiFloatHandle] inside [child] moves it; it always stays inside.
+/// Floats [child] over the chart: at the top right, clear of the
+/// legend, or at the bottom on phones. A [UiFloatHandle] inside [child] moves it; it always stays inside.
 class UiFloat extends StatefulWidget {
   const UiFloat({super.key, required this.child});
 
@@ -33,7 +33,7 @@ class _UiFloatState extends State<UiFloat> {
 
   @override
   Widget build(BuildContext context) => CustomSingleChildLayout(
-      delegate: _FloatLayout(_at, bottom: isPhone(context)),
+      delegate: _FloatLayout(_at, bottom: uiIsPhone(context)),
       child: KeyedSubtree(key: _child, child: widget.child));
 }
 
@@ -48,6 +48,9 @@ final class _FloatLayout extends SingleChildLayoutDelegate {
   /// Room for the time axis.
   static const _axis = 32.0;
 
+  /// Room for the price axis.
+  static const _prices = 64.0;
+
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       constraints.deflate(const EdgeInsets.all(_gap)).loosen();
@@ -57,8 +60,9 @@ final class _FloatLayout extends SingleChildLayoutDelegate {
     final right = math.max(_gap, size.width - childSize.width - _gap);
     final low = math.max(_gap, size.height - childSize.height - _gap);
     final p = at ??
-        Offset((size.width - childSize.width) / 2,
-            bottom ? low - _axis + _gap : _gap);
+        (bottom
+            ? Offset((size.width - childSize.width) / 2, low - _axis + _gap)
+            : Offset(right - _prices, _gap));
     return Offset(p.dx.clamp(_gap, right), p.dy.clamp(_gap, low));
   }
 
@@ -84,7 +88,7 @@ class UiFloatHandle extends StatelessWidget {
           onPanUpdate: (d) => float._move(d.delta),
           child: SizedBox(
             width: 20,
-            height: isPhone(context) ? 44 : 34,
+            height: uiIsPhone(context) ? 44 : 34,
             child: Center(
                 child: UiIcon(UiIcons.drag,
                     size: 18, color: UiColors.of(context).faint)),

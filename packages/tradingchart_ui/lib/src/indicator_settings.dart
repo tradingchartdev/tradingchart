@@ -58,6 +58,10 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
       refused = e.message;
     } on ArgumentError catch (e) {
       refused = '${e.message}';
+      // An app's factory may cast: `json['period'] as int`.
+      // ignore: avoid_catching_errors
+    } on TypeError {
+      refused = uiTr(context, 'This value does not fit');
     }
     if (refused != null) _id = before;
     setState(() => _refused = refused);
@@ -92,7 +96,7 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
               label: name,
               color: v,
               wrap: (panel) =>
-                  CloseWhen(listenable: _c, gone: _gone, child: panel),
+                  UiCloseWhen(listenable: _c, gone: _gone, child: panel),
               onChanged: (v) => _set(key, v))),
       final num v => UiField(name,
           child: SizedBox(
@@ -102,8 +106,10 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
                 text: numberText(v.toDouble()),
                 keyboardType: numberKeyboard,
                 apply: (s) {
-                  final next =
-                      v is int ? int.tryParse(s.trim()) : parseNumber(s);
+                  // On the web 2.0 is an int too: the indicator decides.
+                  final next = v is int
+                      ? int.tryParse(s.trim()) ?? parseNumber(s)
+                      : parseNumber(s);
                   return next != null && _set(key, next);
                 }),
           )),
@@ -111,7 +117,7 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
         UiToggle(label: name, value: v, onChanged: (v) => _set(key, v)),
       final String v when PriceSource.values.any((s) => s.name == v) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr(context, name)),
+          Text(uiTr(context, name)),
           Wrap(children: [
             for (final s in PriceSource.values)
               UiButton(
@@ -126,7 +132,7 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   }
 
   @override
-  Widget build(BuildContext context) => CloseWhen(
+  Widget build(BuildContext context) => UiCloseWhen(
         listenable: _c,
         gone: _gone,
         child: UiPanelBody(
@@ -144,6 +150,7 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(message,
+                        key: const ValueKey('refused'),
                         style: TextStyle(color: Color(_c.theme.downColor))),
                   ),
               ]),

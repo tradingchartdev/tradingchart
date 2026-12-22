@@ -56,7 +56,8 @@ bottom. Without `leftBuilder` there is no list.
 To build another layout, use the parts: `ChartTopBar`, `DrawingToolbar`, `PlacingBar`,
 `DrawingStyleBar` in a `UiFloat`, `ObjectTree`, `IndicatorPicker`, `showDrawingSettings`,
 `showIndicatorSettings`, `showObjectTree`, `showIndicatorPicker` and `showChartMenu`. Put them
-under a `UiTheme`, which takes their colours from a `ChartTheme`.
+under a `UiTheme`, which takes their colours from a `ChartTheme`. Give it a `UiPanels` and call
+`closeAll()` when you replace or dispose the controller, as the scaffold does.
 
 ## Saving
 
@@ -94,7 +95,7 @@ colours (keys that end in `color`). A value its constructor refuses with an `Arg
 that message and changes nothing.
 
 For your own drawing tools, register them with `controller.drawingTools.register(...)` and pass
-`families: [...toolFamilies, (name: 'Mine', tools: ['myTool'])]` to `DrawingToolbar`.
+`families: [...toolFamilies, (name: 'Mine', tools: ['myTool'])]` to the scaffold.
 
 ## Translation
 

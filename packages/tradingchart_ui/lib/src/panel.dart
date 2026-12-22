@@ -19,8 +19,8 @@ Future<T?> showUiPanel<T>(
   bool fullOnPhone = false,
 }) {
   final themed = UiTheme.carrier(context);
-  final closeLabel = tr(context, 'Close');
-  final dim = isPhone(context) || anchor == null;
+  final closeLabel = uiTr(context, 'Close');
+  final dim = uiIsPhone(context) || anchor == null;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
@@ -29,9 +29,10 @@ Future<T?> showUiPanel<T>(
     transitionDuration: const Duration(milliseconds: 120),
     transitionBuilder: (_, animation, __, child) =>
         FadeTransition(opacity: animation, child: child),
-    pageBuilder: (_, __, ___) => themed(Builder(builder: (context) {
+    pageBuilder: (_, __, ___) =>
+        themed(_Registered(child: Builder(builder: (context) {
       final c = UiColors.of(context);
-      final phone = isPhone(context);
+      final phone = uiIsPhone(context);
       final full = phone && fullOnPhone;
       final media = MediaQuery.of(context);
       final insets = EdgeInsets.fromLTRB(
@@ -71,14 +72,52 @@ Future<T?> showUiPanel<T>(
       final box = SizedBox(width: width, child: body);
       if (anchor == null) {
         return Padding(
-            padding: insets + const EdgeInsets.all(16),
+            padding: insets +
+                EdgeInsets.all(
+                    media.size.height - insets.vertical < _short ? 4 : 16),
             child: Center(child: box));
       }
       return CustomSingleChildLayout(
           delegate: AnchoredLayout(anchor, beside: beside, insets: insets),
           child: box);
-    })),
+    }))),
   );
+}
+
+/// Below this height, such as on a phone on its side with the keyboard open,
+/// a panel saves room for its content.
+const _short = 280.0;
+
+/// Tells the [UiPanels] around it about its panel.
+class _Registered extends StatefulWidget {
+  const _Registered({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Registered> createState() => _RegisteredState();
+}
+
+class _RegisteredState extends State<_Registered> {
+  UiPanels? _panels;
+
+  void _close() => closeUiPanel(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _panels?.remove(_close);
+    _panels = UiTheme.panelsOf(context)?..add(_close);
+  }
+
+  @override
+  void dispose() {
+    _panels?.remove(_close);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Closes the panel [context] is in, also when another one is on top of it.
@@ -89,8 +128,8 @@ void closeUiPanel(BuildContext context) {
 
 /// Closes the panel it is in once [gone] is true after [listenable] fires:
 /// what the panel is about does not exist any more.
-class CloseWhen extends StatefulWidget {
-  const CloseWhen(
+class UiCloseWhen extends StatefulWidget {
+  const UiCloseWhen(
       {super.key,
       required this.listenable,
       required this.gone,
@@ -101,10 +140,10 @@ class CloseWhen extends StatefulWidget {
   final Widget child;
 
   @override
-  State<CloseWhen> createState() => _CloseWhenState();
+  State<UiCloseWhen> createState() => _UiCloseWhenState();
 }
 
-class _CloseWhenState extends State<CloseWhen> {
+class _UiCloseWhenState extends State<UiCloseWhen> {
   bool _closed = false;
 
   @override
@@ -155,46 +194,71 @@ class UiPanelBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom =
-        isPhone(context) && MediaQuery.viewInsetsOf(context).bottom == 0
+        uiIsPhone(context) && MediaQuery.viewInsetsOf(context).bottom == 0
             ? MediaQuery.paddingOf(context).bottom
             : 0.0;
     const side = EdgeInsets.symmetric(horizontal: 12);
-    return Padding(
-      padding: EdgeInsets.only(top: 6, bottom: 8 + bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 12, right: 6),
-          child: Row(children: [
-            Expanded(
-              child: Text(tr(context, title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600)),
-            ),
-            UiButton(
-                label: 'Close',
-                icon: UiIcons.close,
-                onTap: () => Navigator.pop(context)),
-          ]),
-        ),
-        if (header case final h?) Padding(padding: side, child: h),
-        Flexible(
-          child: scrolls
-              ? SingleChildScrollView(
-                  padding: side + const EdgeInsets.symmetric(vertical: 8),
-                  child: child)
-              : child,
-        ),
-        if (actions.isNotEmpty)
+    return LayoutBuilder(builder: (context, box) {
+      final short = box.maxHeight < _short;
+      // With little room the header scrolls along, if the child does not
+      // scroll by itself, and the actions take the close button's place.
+      final head = header == null
+          ? null
+          : Padding(
+              key: const ValueKey('header'), padding: side, child: header);
+      final scrollHead = short && scrolls;
+      return Padding(
+        padding: EdgeInsets.only(
+            top: short ? 2 : 6, bottom: (short ? 2 : 8) + bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
-            padding: side + const EdgeInsets.only(top: 6),
-            child: Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(spacing: 8, children: actions)),
+            padding: const EdgeInsets.only(left: 12, right: 6),
+            child: Row(children: [
+              Expanded(
+                child: Text(uiTr(context, title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+              if (short && actions.isNotEmpty)
+                ...actions
+              else
+                UiButton(
+                    label: 'Close',
+                    icon: UiIcons.close,
+                    onTap: () => Navigator.pop(context)),
+            ]),
           ),
-      ]),
-    );
+          if (head != null && !scrollHead) head,
+          // The keys keep a field's focus when the keyboard takes the room.
+          Flexible(
+            key: const ValueKey('body'),
+            child: scrolls
+                ? SingleChildScrollView(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                        if (head != null && scrollHead) head,
+                        Padding(
+                            key: const ValueKey('child'),
+                            padding: side +
+                                EdgeInsets.symmetric(vertical: short ? 2 : 8),
+                            child: child),
+                      ]))
+                : child,
+          ),
+          if (actions.isNotEmpty && !short)
+            Padding(
+              padding: side + const EdgeInsets.only(top: 6),
+              child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(spacing: 8, children: actions)),
+            ),
+        ]),
+      );
+    });
   }
 }
 
@@ -230,7 +294,7 @@ Future<void> showUiMenu(BuildContext context,
         bool beside = false,
         double width = 220}) =>
     showUiPanel<void>(context,
-        anchor: anchor ?? globalRect(context),
+        anchor: anchor ?? uiRectOf(context),
         beside: beside,
         width: width,
         builder: (_) => UiMenu(items: items));
@@ -245,7 +309,9 @@ class UiMenu extends StatelessWidget {
         padding: EdgeInsets.only(
             top: 4,
             bottom: 4 +
-                (isPhone(context) ? MediaQuery.paddingOf(context).bottom : 0)),
+                (uiIsPhone(context)
+                    ? MediaQuery.paddingOf(context).bottom
+                    : 0)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final i in items)
             UiRow(
@@ -291,7 +357,7 @@ class UiRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
-    final text = translated ? label : tr(context, label);
+    final text = translated ? label : uiTr(context, label);
     return Row(children: [
       Expanded(
         child: Semantics(
@@ -308,7 +374,7 @@ class UiRow extends StatelessWidget {
               builder: (_, active) => Container(
                 color: active ? c.hover : null,
                 constraints:
-                    BoxConstraints(minHeight: isPhone(context) ? 46 : 34),
+                    BoxConstraints(minHeight: uiIsPhone(context) ? 46 : 34),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: Row(children: [

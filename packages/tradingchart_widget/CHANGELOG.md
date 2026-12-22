@@ -1,6 +1,7 @@
 ## 0.2.1
 
 - `drawingsEpoch`: tells a newly loaded set of drawings from an edit.
+- `TradingChart.autofocus`: keys work before the first click.
 - `onDrawingPlaced`: called when the user has placed a drawing.
 
 ## 0.2.0

@@ -51,7 +51,7 @@ class DrawingStyleBar extends StatelessWidget {
           final d = _selected;
           final tool = d == null ? null : controller.drawingTools[d.tool];
           if (d == null || tool == null) return const SizedBox.shrink();
-          return _bar(context, d, partsOf(tool, d, controller.bars));
+          return _bar(context, d, stylePartsOf(tool, d, controller.bars));
         },
       );
 
@@ -99,7 +99,7 @@ class DrawingStyleBar extends StatelessWidget {
                 label: 'Line style',
                 icon: UiIcons.list,
                 onTap: () => showUiPanel<void>(context,
-                    anchor: globalRect(context),
+                    anchor: uiRectOf(context),
                     width: 240,
                     builder: (_) => LiveDrawing(
                         controller: controller,
@@ -149,7 +149,7 @@ class DrawingStyleBar extends StatelessWidget {
 
   void _more(BuildContext context, String id) => showUiPanel<void>(
         context,
-        anchor: globalRect(context),
+        anchor: uiRectOf(context),
         width: 200,
         builder: (_) => LiveDrawing(
           controller: controller,
@@ -192,7 +192,7 @@ class StrokeFields extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-                '${tr(context, 'Line width')}  '
+                '${uiTr(context, 'Line width')}  '
                 '${style.lineWidth.toStringAsFixed(1)}',
                 style: TextStyle(color: UiColors.of(context).faint)),
             UiSlider(

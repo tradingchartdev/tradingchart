@@ -106,7 +106,7 @@ class _UiColorPickerState extends State<UiColorPicker> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(tr(context, 'Opacity'), style: TextStyle(color: c.faint)),
+          Text(uiTr(context, 'Opacity'), style: TextStyle(color: c.faint)),
           UiSlider(
             label: 'Opacity',
             value: _alpha / 255,
@@ -159,7 +159,7 @@ class UiColorButton extends StatelessWidget {
   Widget build(BuildContext context) => UiButton(
         label: label,
         onTap: () => showUiPanel<void>(context,
-            anchor: globalRect(context), width: 260, builder: (_) {
+            anchor: uiRectOf(context), width: 260, builder: (_) {
           final panel = UiPanelBody(
               title: label,
               child: UiColorPicker(

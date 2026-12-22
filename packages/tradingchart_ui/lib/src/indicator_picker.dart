@@ -83,7 +83,7 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
         for (final e in _entries)
           if (e.name.toLowerCase().contains(q) ||
               e.id.toLowerCase().contains(q) ||
-              tr(context, e.name).toLowerCase().contains(q))
+              uiTr(context, e.name).toLowerCase().contains(q))
             e
       ];
     }
@@ -102,7 +102,7 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = isPhone(context);
+    final phone = uiIsPhone(context);
     final list = UiSelect(
       listenable: Listenable.merge([widget.controller, widget.prefs]),
       select: () =>
@@ -113,7 +113,7 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
         if (found.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(tr(context, 'Nothing found'),
+            child: Text(uiTr(context, 'Nothing found'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: UiColors.of(context).faint)),
           );

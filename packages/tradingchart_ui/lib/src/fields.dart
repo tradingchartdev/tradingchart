@@ -56,7 +56,7 @@ class UiField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Text(tr(context, label))),
+        Expanded(child: Text(uiTr(context, label))),
         child,
       ]);
 }

@@ -15,7 +15,7 @@ import 'tools.dart';
 import 'ui_theme.dart';
 
 /// Pages of the drawing settings. A drawing shows those that fit its tool.
-enum SettingsTab {
+enum DrawingSettingsTab {
   style('Style'),
   text('Text'),
   levels('Levels'),
@@ -23,7 +23,7 @@ enum SettingsTab {
   coordinates('Coordinates'),
   visibility('Visibility');
 
-  const SettingsTab(this.label);
+  const DrawingSettingsTab(this.label);
 
   final String label;
 }
@@ -35,7 +35,7 @@ Future<void> showDrawingSettings(
   BuildContext context, {
   required TradingChartController controller,
   required String id,
-  SettingsTab? tab,
+  DrawingSettingsTab? tab,
   Duration timeZoneOffset = Duration.zero,
 }) async {
   if (controller.drawings.value.byId(id) == null) return;
@@ -64,7 +64,7 @@ class _Settings extends StatefulWidget {
 
   final TradingChartController controller;
   final Drawing drawing;
-  final SettingsTab? tab;
+  final DrawingSettingsTab? tab;
   final Duration offset;
 
   @override
@@ -77,7 +77,7 @@ class _SettingsState extends State<_Settings> {
 
   /// Worked out once: it draws the tool several times.
   late final Set<StylePart> _parts = switch (_tool) {
-    final tool? => partsOf(tool, _d, widget.controller.bars),
+    final tool? => stylePartsOf(tool, _d, widget.controller.bars),
     null => const {},
   };
 
@@ -90,16 +90,17 @@ class _SettingsState extends State<_Settings> {
 
   bool _isIcon(String key) => _d.tool == iconTool.type && key == 'name';
 
-  late final List<SettingsTab> _tabs = [
-    if (_parts.isNotEmpty) SettingsTab.style,
-    if (_defaults['text'] is String) SettingsTab.text,
-    if (_defaults['levels'] is List) SettingsTab.levels,
-    if (_options.isNotEmpty) SettingsTab.options,
+  late final List<DrawingSettingsTab> _tabs = [
+    if (_parts.isNotEmpty) DrawingSettingsTab.style,
+    if (_defaults['text'] is String) DrawingSettingsTab.text,
+    if (_defaults['levels'] is List) DrawingSettingsTab.levels,
+    if (_options.isNotEmpty) DrawingSettingsTab.options,
     // A freehand stroke has hundreds of points.
-    if (_tool?.placement == ToolPlacement.clicks) SettingsTab.coordinates,
-    SettingsTab.visibility,
+    if (_tool?.placement == ToolPlacement.clicks)
+      DrawingSettingsTab.coordinates,
+    DrawingSettingsTab.visibility,
   ];
-  late SettingsTab _tab =
+  late DrawingSettingsTab _tab =
       _tabs.contains(widget.tab) ? widget.tab! : _tabs.first;
 
   void _change(Drawing next) => widget.controller
@@ -134,8 +135,8 @@ class _SettingsState extends State<_Settings> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: switch (_tab) {
-              SettingsTab.style => _stylePage(),
-              SettingsTab.text => [
+              DrawingSettingsTab.style => _stylePage(),
+              DrawingSettingsTab.text => [
                   UiTextField(
                       label: 'Text',
                       initial: textProp(_d, 'text', ''),
@@ -144,10 +145,10 @@ class _SettingsState extends State<_Settings> {
                       selectAll: true,
                       onChanged: (s) => _prop('text', s)),
                 ],
-              SettingsTab.levels => _levelsPage(),
-              SettingsTab.options => _optionsPage(),
-              SettingsTab.coordinates => _coordinatesPage(),
-              SettingsTab.visibility => _visibilityPage(),
+              DrawingSettingsTab.levels => _levelsPage(),
+              DrawingSettingsTab.options => _optionsPage(),
+              DrawingSettingsTab.coordinates => _coordinatesPage(),
+              DrawingSettingsTab.visibility => _visibilityPage(),
             }),
       );
 
@@ -373,7 +374,7 @@ class _SettingsState extends State<_Settings> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(tr(context, label),
+            Text(uiTr(context, label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: UiColors.of(context).faint)),

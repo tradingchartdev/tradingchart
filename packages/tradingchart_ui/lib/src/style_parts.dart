@@ -8,7 +8,7 @@ enum StylePart { line, fill, text, textSize, stroke, extend }
 
 /// The parts that change what [tool] draws for [d], found by drawing it with
 /// each part changed. Works for an app's own tools too.
-Set<StylePart> partsOf(DrawingTool tool, Drawing d, BarData bars) {
+Set<StylePart> stylePartsOf(DrawingTool tool, Drawing d, BarData bars) {
   if (d.anchors.length < tool.minAnchors) return const {};
   final space = _spaceFor(tool, d, bars);
   List<Object?> look(DrawingStyle s) => [

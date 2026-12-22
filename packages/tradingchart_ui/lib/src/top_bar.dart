@@ -89,7 +89,7 @@ class ChartTopBar extends StatelessWidget {
   void _more(BuildContext context) {
     final dark = UiColors(controller.theme).background.computeLuminance() < 0.5;
     showUiMenu(context, items: [
-      if (isPhone(context))
+      if (uiIsPhone(context))
         UiMenuItem('Redo',
             icon: UiIcons.redo,
             onTap: controller.canRedo ? controller.redo : null),
@@ -119,7 +119,7 @@ class ChartTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
-    final phone = isPhone(context);
+    final phone = uiIsPhone(context);
     final current = timeframes.where((t) => t.interval == timeframe);
     final symbol = Text(title,
         maxLines: 1,
@@ -148,7 +148,7 @@ class ChartTopBar extends StatelessWidget {
                         onTap: () => onTimeframe?.call(t.interval)),
                 ]),
             child: pad(current.isEmpty
-                ? Text(tr(context, 'Timeframe'))
+                ? Text(uiTr(context, 'Timeframe'))
                 : Text(current.first.label))),
       UiSelect(
         listenable: controller,

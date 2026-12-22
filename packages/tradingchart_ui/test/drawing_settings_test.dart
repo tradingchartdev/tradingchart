@@ -14,7 +14,7 @@ void main() {
 
   /// Shows the chart with one [type] drawing and opens its settings.
   Future<void> open(WidgetTester tester, String type,
-      {Size size = wide, SettingsTab? tab}) async {
+      {Size size = wide, DrawingSettingsTab? tab}) async {
     c.setDrawings(DrawingSet([sample(c, type)]));
     late BuildContext page;
     await pumpUi(tester, Builder(builder: (context) {
@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets('levels', (tester) async {
-    await open(tester, 'fibRetracement', tab: SettingsTab.levels);
+    await open(tester, 'fibRetracement', tab: DrawingSettingsTab.levels);
     List<Object?> rows() => a().props['levels']! as List<Object?>;
     final n = rows().length;
     await type(tester, 'Level 2', '0.3');
@@ -113,7 +113,7 @@ void main() {
   });
 
   testWidgets('coordinates', (tester) async {
-    await open(tester, 'trendLine', tab: SettingsTab.coordinates);
+    await open(tester, 'trendLine', tab: DrawingSettingsTab.coordinates);
     await type(tester, 'Price 1', '123.5');
     expect(a().anchors[0].price, 123.5);
     await type(tester, 'Price 1', '1e999');
@@ -128,7 +128,7 @@ void main() {
   });
 
   testWidgets('visibility', (tester) async {
-    await open(tester, 'trendLine', tab: SettingsTab.visibility);
+    await open(tester, 'trendLine', tab: DrawingSettingsTab.visibility);
     Finder toggle(String l) =>
         find.byWidgetPredicate((w) => w is UiToggle && w.label == l);
     await tester.tap(toggle('All timeframes'));
@@ -152,7 +152,7 @@ void main() {
 
   testWidgets('text: typed text shows, Delete edits the text only',
       (tester) async {
-    await open(tester, 'text', tab: SettingsTab.text);
+    await open(tester, 'text', tab: DrawingSettingsTab.text);
     final edit = tester.state<EditableTextState>(find.byType(EditableText));
     expect(edit.textEditingValue.selection.textInside('Text'), 'Text');
     await type(tester, 'Text', 'Hello');
@@ -164,14 +164,14 @@ void main() {
   });
 
   testWidgets('options: account, switches, icon', (tester) async {
-    await open(tester, 'longPosition', tab: SettingsTab.options);
+    await open(tester, 'longPosition', tab: DrawingSettingsTab.options);
     await type(tester, 'Account size', '5000');
     await type(tester, 'Risk (%)', '-3');
     expect((a().props['account'], a().props['risk']), (5000, 0));
-    await open(tester, 'fibArcs', tab: SettingsTab.options);
+    await open(tester, 'fibArcs', tab: DrawingSettingsTab.options);
     await tester.tap(find.byType(UiToggle));
     expect(a().props['fullCircles'], isTrue);
-    await open(tester, 'icon', tab: SettingsTab.options);
+    await open(tester, 'icon', tab: DrawingSettingsTab.options);
     await tester.tap(button('heart'));
     expect(a().props['name'], 'heart');
   });
@@ -194,15 +194,15 @@ void main() {
   }
 
   for (final (tool, tab) in [
-    ('trendLine', SettingsTab.style),
-    ('fibRetracement', SettingsTab.levels),
-    ('text', SettingsTab.text),
-    ('trendLine', SettingsTab.visibility),
+    ('trendLine', DrawingSettingsTab.style),
+    ('fibRetracement', DrawingSettingsTab.levels),
+    ('text', DrawingSettingsTab.text),
+    ('trendLine', DrawingSettingsTab.visibility),
   ]) {
     for (final (name, size) in [('wide', wide), ('phone', phone)]) {
       testWidgets('golden: $tool ${tab.name} $name', (tester) async {
         await open(tester, tool, size: size, tab: tab);
-        if (tab == SettingsTab.visibility) {
+        if (tab == DrawingSettingsTab.visibility) {
           await tester.tap(find.byType(UiToggle).first);
           await tester.pumpAndSettle();
         }

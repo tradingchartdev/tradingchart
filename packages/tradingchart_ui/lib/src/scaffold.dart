@@ -11,6 +11,7 @@ import 'indicator_settings.dart';
 import 'object_tree.dart';
 import 'prefs.dart';
 import 'style_bar.dart';
+import 'tools.dart';
 import 'top_bar.dart';
 import 'ui_float.dart';
 import 'ui_select.dart';
@@ -29,6 +30,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.onTimeframe,
     this.leftBuilder,
     this.leftWidth = 260,
+    this.families = toolFamilies,
     this.indicators,
     this.registry,
     this.prefs = const ChartUiPrefs(),
@@ -40,10 +42,12 @@ class TradingChartScaffold extends StatefulWidget {
     this.priceFormatter,
     this.timeFormatter,
     this.onDrawingsChanged,
+    this.onDrawingPlaced,
     this.clock = DateTime.now,
   });
 
-  /// The scaffold takes its [TradingChartController.onDrawingPlaced].
+  /// The scaffold takes its [TradingChartController.onDrawingPlaced]: use
+  /// [onDrawingPlaced] here.
   final TradingChartController controller;
 
   /// The symbol. With [leftBuilder] it is the button for the left panel.
@@ -60,6 +64,10 @@ class TradingChartScaffold extends StatefulWidget {
   /// over the chart; on wide screens it does nothing. Null: no left panel.
   final Widget Function(BuildContext context, VoidCallback close)? leftBuilder;
   final double leftWidth;
+
+  /// The drawing toolbar's tools. Add a family for the app's own:
+  /// `[...toolFamilies, mine]`.
+  final List<ToolFamily> families;
 
   /// What the indicator picker offers. Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
@@ -86,6 +94,9 @@ class TradingChartScaffold extends StatefulWidget {
   final PriceFormatter? priceFormatter;
   final TimeFormatter? timeFormatter;
   final void Function(DrawingSet drawings)? onDrawingsChanged;
+
+  /// The user has placed a drawing.
+  final void Function(Drawing d)? onDrawingPlaced;
   final DateTime Function() clock;
 
   @override
@@ -99,6 +110,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   /// They keep the chart and the list when the layout changes.
   final _chart = GlobalKey();
   final _left = GlobalKey();
+  final _panels = UiPanels();
 
   /// The left panel on phones.
   bool _over = false;
@@ -119,23 +131,26 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
         old.controller.onDrawingPlaced = null;
       }
       _c.onDrawingPlaced = _placed;
+      _panels.closeAll();
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!isPhone(context)) _over = false;
+    if (!uiIsPhone(context)) _over = false;
   }
 
   @override
   void dispose() {
     if (_c.onDrawingPlaced == _placed) _c.onDrawingPlaced = null;
+    _panels.closeAll();
     _prefs.dispose();
     super.dispose();
   }
 
   void _placed(Drawing d) {
+    widget.onDrawingPlaced?.call(d);
     final context = _chart.currentContext;
     if (context == null ||
         _c.drawingTools[d.tool]?.defaultProps['text'] == null) {
@@ -144,7 +159,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
     showDrawingSettings(context,
         controller: _c,
         id: d.id,
-        tab: SettingsTab.text,
+        tab: DrawingSettingsTab.text,
         timeZoneOffset: widget.timeZoneOffset);
   }
 
@@ -153,7 +168,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   }
 
   void _toggleLeft(BuildContext context) {
-    if (isPhone(context)) {
+    if (uiIsPhone(context)) {
       setState(() => _over = !_over);
     } else {
       _prefs.value = _prefs.value.copyWith(leftOpen: !_prefs.value.leftOpen);
@@ -172,15 +187,17 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           builder: (_, theme) => UiTheme(
               chart: theme,
               translate: widget.translate,
+              panels: _panels,
               child: Builder(builder: _screen)),
         ),
       );
 
   Widget _screen(BuildContext context) {
-    final phone = isPhone(context);
+    final phone = uiIsPhone(context);
     final tools = DrawingToolbar(
         controller: _c,
         prefs: _prefs,
+        families: widget.families,
         axis: phone ? Axis.horizontal : Axis.vertical,
         onObjectTree: () => showObjectTree(context, controller: _c));
     return ColoredBox(
@@ -223,6 +240,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           child: TradingChart(
             key: _chart,
             controller: _c,
+            autofocus: true,
             timeZoneOffset: widget.timeZoneOffset,
             onNeedHistory: widget.onNeedHistory,
             priceFormatter: widget.priceFormatter,
@@ -273,8 +291,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
         ),
       );
 
+  /// The chart's menus use [context], which outlives the phone layout.
   Widget _phoneBody(BuildContext context) => LayoutBuilder(
-        builder: (context, box) {
+        builder: (_, box) {
           final width = math.min(300.0, box.maxWidth * 0.85);
           final c = UiColors.of(context);
           return ClipRect(
@@ -284,7 +303,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 Positioned.fill(
                   child: Semantics(
                     button: true,
-                    label: tr(context, 'Close'),
+                    label: uiTr(context, 'Close'),
                     onTap: _close,
                     child: GestureDetector(
                         behavior: HitTestBehavior.opaque,

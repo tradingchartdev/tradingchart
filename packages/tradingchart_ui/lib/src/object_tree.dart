@@ -103,7 +103,7 @@ class ObjectTree extends StatelessWidget {
             shrinkWrap: true,
             padding: const EdgeInsets.symmetric(vertical: 4),
             itemCount: rows.length,
-            // onReorderItem needs Flutter 3.41; we support 3.27.
+            // onReorderItem needs Flutter 3.41; we support 3.29.
             // ignore: deprecated_member_use
             onReorder: _move,
             proxyDecorator: (child, _, __) =>
@@ -123,7 +123,7 @@ class ObjectTree extends StatelessWidget {
     return Padding(
       key: ValueKey('pane ${p.id}'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Text(tr(context, p.id == PaneLayout.mainId ? 'Main' : 'Pane $n'),
+      child: Text(uiTr(context, p.id == PaneLayout.mainId ? 'Main' : 'Pane $n'),
           style: TextStyle(color: UiColors.of(context).faint)),
     );
   }
@@ -143,8 +143,8 @@ class ObjectTree extends StatelessWidget {
                   cursor: SystemMouseCursors.grab,
                   child: SizedBox(
                       key: const ValueKey('reorder'),
-                      width: isPhone(context) ? 32 : 24,
-                      height: isPhone(context) ? 44 : 34,
+                      width: uiIsPhone(context) ? 32 : 24,
+                      height: uiIsPhone(context) ? 44 : 34,
                       child: Center(
                           child:
                               UiIcon(UiIcons.drag, size: 18, color: c.faint))),
