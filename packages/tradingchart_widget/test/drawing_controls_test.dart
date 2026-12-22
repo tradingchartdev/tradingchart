@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'helpers.dart';
+
 Drawing line(String id, {int z = 0}) => Drawing(
     id: id,
     tool: 'trendLine',
@@ -182,5 +184,69 @@ void main() {
     c.hideAll = true;
     c.lockAll = true;
     expect(n, 2);
+  });
+
+  group('review fixes', () {
+    const a = (time: 0.0, price: 1.0), b = (time: 60000.0, price: 2.0);
+    Drawing at(String id, List<Anchor> anchors,
+            {Map<String, Object?> props = const {}}) =>
+        Drawing(id: id, tool: 'trendLine', anchors: anchors, props: props);
+
+    test('a redo while placing does not clash with the new drawing', () {
+      final c = TradingChartController()..addDrawing(at('d1', const [a, b]));
+      c.undo();
+      c.startDrawing('trendLine');
+      c.placeAnchor(a, 'main');
+      c.redo();
+      c.placeAnchor(b, 'main');
+      expect([for (final d in c.drawings.value.drawings) d.id], ['d1', 'd2']);
+    });
+
+    test('bad drawings throw and change nothing', () {
+      final c = TradingChartController()..addDrawing(at('x', const [a, b]));
+      final before = c.drawings.value;
+      const nan = (time: 0.0, price: double.nan);
+      final bad = [
+        at('y', const [a, nan]),
+        at('y', const [a, b], props: {'level': double.infinity}),
+        at('y', const [a, b])
+            .copyWith(style: const DrawingStyle(lineWidth: double.nan)),
+      ];
+      for (final d in bad) {
+        expect(() => c.addDrawing(d), throwsArgumentError);
+        expect(() => c.setDrawings(DrawingSet([d])), throwsArgumentError);
+      }
+      expect(
+          () => c.updateDrawing(at('x', const [a, nan])), throwsArgumentError);
+      expect(
+          () => c.setDrawings(DrawingSet([
+                at('y', const [a, b]),
+                at('y', const [a, b])
+              ])),
+          throwsArgumentError);
+      expect(c.drawings.value, same(before));
+      expect(c.canUndo, isTrue);
+    });
+
+    test('an anchor on top of the last one is not placed', () {
+      final c = TradingChartController()..startDrawing('trendLine');
+      c.placeAnchor(a, 'main');
+      c.placeAnchor(a, 'main');
+      expect(c.placedAnchors, 1);
+      c.placeAnchor(b, 'main');
+      expect(c.drawings.value.drawings.length, 1);
+    });
+
+    test('a new pane does not take over the drawings of a closed one', () {
+      final c = TradingChartController()
+        ..moveIndicator('volume', newPane: true);
+      final closed = c.panes.paneOf('volume')!.id;
+      c.addDrawing(at('x', const [a, b]).copyWith(paneId: closed));
+      c.moveIndicator('volume', newPane: true); // its pane keeps its id
+      expect(c.panes.paneOf('volume')!.id, closed);
+      c.removeIndicator('volume');
+      c.addIndicator(Osc());
+      expect(c.panes.paneOf('osc')!.id, isNot(closed));
+    });
   });
 }

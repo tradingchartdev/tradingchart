@@ -10,26 +10,27 @@ import 'scene.dart';
 /// Radius of the selection handles on a drawing's anchors.
 const handleRadius = 5.0;
 
+/// Whether [d] is drawn, has handles and can be hit: not hidden, visible on
+/// this interval, with a known tool and enough anchors.
+bool isShown(TradingChartController c, Drawing d) {
+  final tool = c.drawingTools[d.tool];
+  return tool != null &&
+      !c.hideAll &&
+      !d.hidden &&
+      d.anchors.length >= tool.minAnchors &&
+      (d.visibleOn.isEmpty || d.visibleFor(c.interval));
+}
+
 /// The drawings shown in [pane], bottom first: in that pane (the main pane
-/// also takes drawings whose pane is gone), not hidden, visible on this
-/// interval, with a known tool and enough anchors.
+/// also takes drawings whose pane is gone) and [isShown].
 List<(Drawing, DrawingTool)> drawingsIn(
     TradingChartController c, ChartScene scene, PaneScene pane) {
-  if (c.hideAll) return const [];
-  final interval = c.interval;
   final all = c.drawings.value.drawings;
   final found = <(Drawing, DrawingTool, int)>[];
   for (var k = 0; k < all.length; k++) {
     final d = all[k];
-    final tool = c.drawingTools[d.tool];
-    if (tool == null ||
-        d.hidden ||
-        d.anchors.length < tool.minAnchors ||
-        !d.visibleFor(interval) ||
-        !identical(scene.paneFor(d.paneId), pane)) {
-      continue;
-    }
-    found.add((d, tool, k));
+    if (!isShown(c, d) || !identical(scene.paneFor(d.paneId), pane)) continue;
+    found.add((d, c.drawingTools[d.tool]!, k));
   }
   // List.sort is not stable: ties keep list order through the index.
   found.sort((a, b) =>

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -71,26 +72,37 @@ mixin DrawingControls on ChangeNotifier {
   }
 
   /// Loads another symbol's drawings: clears undo history and selection and
-  /// cancels placing. Does not fire [drawingEdits].
+  /// cancels placing and dragging. Does not fire [drawingEdits]. Throws
+  /// [ArgumentError] (changing nothing) for a duplicate id or a drawing that
+  /// could not be saved.
   void setDrawings(DrawingSet s) {
+    final ids = <Object?>{for (final r in s.unknown) r['id']};
+    for (final d in s.drawings) {
+      _check(d);
+      if (!ids.add(d.id)) throw ArgumentError('duplicate drawing "${d.id}"');
+    }
     cancelDrawing();
+    _dragBase = null;
     _history.clear();
     _selection.value = null;
     _drawings.value = s;
     notifyListeners();
   }
 
-  /// Throws [ArgumentError] if [d]'s id is in use.
+  /// Throws [ArgumentError] if [d]'s id is in use or [d] could not be saved
+  /// (an anchor that is not finite, a bad style, props that are not JSON).
   void addDrawing(Drawing d) {
+    _check(d);
     if (_drawings.value.hasId(d.id)) {
       throw ArgumentError('drawing "${d.id}" already exists');
     }
     _commit(_drawings.value.withDrawing(d));
   }
 
-  /// Throws [ArgumentError] for an unknown id.
+  /// Throws [ArgumentError] for an unknown id or if [d] could not be saved.
   void updateDrawing(Drawing d) {
     _find(d.id);
+    _check(d);
     _commit(_drawings.value.withDrawing(d));
   }
 
@@ -112,11 +124,13 @@ mixin DrawingControls on ChangeNotifier {
   void sendToBack(String id) => _restack(id, front: false);
 
   void undo() {
+    endDrag();
     final s = _history.undo(_drawings.value);
     if (s != null) _restore(s);
   }
 
   void redo() {
+    endDrag();
     final s = _history.redo(_drawings.value);
     if (s != null) _restore(s);
   }
@@ -150,11 +164,13 @@ mixin DrawingControls on ChangeNotifier {
 
   /// Places the next anchor of the active tool. The first anchor picks the
   /// pane ([paneId]). Adds the drawing once the tool has all its anchors.
+  /// Ignores an anchor equal to the last one, or not finite.
   void placeAnchor(Anchor a, String paneId) {
     final type = _activeTool;
     final tool = type == null ? null : drawingTools[type];
-    if (type == null || tool == null) return;
+    if (type == null || tool == null || !_finite(a)) return;
     final p = _placing.value;
+    if (p != null && _placed > 0 && p.anchors[_placed - 1] == a) return;
     final anchors = [...?p?.anchors.take(_placed), a];
     _placed = anchors.length;
     _placing.value = p == null
@@ -174,7 +190,7 @@ mixin DrawingControls on ChangeNotifier {
   /// Ignored before the first anchor.
   void movePendingAnchor(Anchor a) {
     final p = _placing.value;
-    if (p == null) return;
+    if (p == null || !_finite(a)) return;
     _placing.value = p.copyWith(anchors: [...p.anchors.take(_placed), a]);
   }
 
@@ -194,12 +210,18 @@ mixin DrawingControls on ChangeNotifier {
   }
 
   /// For gestures: [dragDrawing] then changes drawings live, without undo
-  /// history, until [endDrag] records one step.
+  /// history, until [endDrag] records one step. Any other change to the
+  /// drawings ends the drag first.
   void beginDrag() => _dragBase ??= _drawings.value;
 
-  /// Replaces the drawing with [d]'s id; ignored when it is gone.
+  /// Replaces the drawing with [d]'s id; ignored when it is gone, an anchor
+  /// is not finite or the drag has ended.
   void dragDrawing(Drawing d) {
-    if (_drawings.value.byId(d.id) == null) return;
+    if (_dragBase == null ||
+        _drawings.value.byId(d.id) == null ||
+        !d.anchors.every(_finite)) {
+      return;
+    }
     _drawings.value = _drawings.value.withDrawing(d);
   }
 
@@ -214,7 +236,15 @@ mixin DrawingControls on ChangeNotifier {
 
   void _complete() {
     final p = _placing.value!;
-    final d = p.copyWith(anchors: p.anchors.take(_placed).toList());
+    // The id is chosen now: a redo while placing may have taken p.id.
+    final d = Drawing(
+        id: _freeId(),
+        tool: p.tool,
+        paneId: p.paneId,
+        anchors: p.anchors.take(_placed).toList(),
+        style: p.style,
+        props: p.props,
+        z: p.z);
     _placing.value = null;
     _placed = 0;
     if (!stayInDrawingMode) _activeTool = null;
@@ -223,6 +253,7 @@ mixin DrawingControls on ChangeNotifier {
   }
 
   void _commit(DrawingSet next) {
+    endDrag();
     _history.push(_drawings.value);
     _drawings.value = next;
     _edits.value++;
@@ -244,6 +275,19 @@ mixin DrawingControls on ChangeNotifier {
         z: front ? zs.reduce(math.max) + 1 : zs.reduce(math.min) - 1)));
   }
 
+  static bool _finite(Anchor a) => a.time.isFinite && a.price.isFinite;
+
+  /// Throws [ArgumentError] for a drawing that would not survive saving.
+  static void _check(Drawing d) {
+    try {
+      Drawing.fromJson(jsonDecode(jsonEncode(d.toJson())));
+    } on FormatException catch (e) {
+      throw ArgumentError('drawing "${d.id}": ${e.message}');
+    } on JsonUnsupportedObjectError catch (e) {
+      throw ArgumentError('drawing "${d.id}" is not JSON: $e');
+    }
+  }
+
   Drawing _find(String id) =>
       _drawings.value.byId(id) ??
       (throw ArgumentError('unknown drawing "$id"'));
@@ -263,6 +307,7 @@ mixin DrawingControls on ChangeNotifier {
 
   @override
   void dispose() {
+    _dragBase = null; // a chart may still end its drag
     _drawings.dispose();
     _edits.dispose();
     _selection.dispose();

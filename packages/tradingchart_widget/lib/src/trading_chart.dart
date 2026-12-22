@@ -188,8 +188,8 @@ class TradingChartState extends State<TradingChart>
     final old = oldWidget;
     if (old.controller != widget.controller) {
       _unlisten(old.controller);
+      _abandonDrag(old.controller);
       _input = DrawingInput(_c);
-      _drawPointer = null;
       _listen(_c);
     }
     if (old.controller != widget.controller ||
@@ -200,6 +200,17 @@ class TradingChartState extends State<TradingChart>
       _disposePainters();
       _makePainters();
     }
+  }
+
+  /// Ends a drawing drag on [c], which this chart no longer shows, and drops
+  /// its pointer. In a microtask: ending notifies, which must not happen
+  /// during a build.
+  void _abandonDrag(TradingChartController c) {
+    if (_drawPointer == null) return;
+    _pointers.remove(_drawPointer);
+    _drawPointer = null;
+    _release();
+    scheduleMicrotask(c.endDrag);
   }
 
   void _makePainters() {
@@ -229,6 +240,7 @@ class TradingChartState extends State<TradingChart>
     _historyPause?.cancel();
     _fling?.dispose();
     _unlisten(_c);
+    _abandonDrag(_c);
     _legendIndex.dispose();
     _clock?.cancel();
     _clockTick.dispose();
@@ -348,8 +360,10 @@ class TradingChartState extends State<TradingChart>
     if (!_focus.hasFocus) _focus.requestFocus();
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
-    if (_resizing != null || _stretchPane != null || _drawPointer != null) {
-      return;
+    if (_resizing != null || _stretchPane != null) return;
+    if (_drawPointer != null) {
+      if (!_input.yieldToPinch()) return;
+      _drawPointer = null;
     }
     if (_pointers.length == 1) {
       final d = _frame.dividerAt(e.localPosition.dy);
@@ -386,9 +400,15 @@ class TradingChartState extends State<TradingChart>
       }
     } else {
       _longPress?.cancel();
-      _velocity = null;
-      _pinchDistance = _spread();
+      _release();
     }
+  }
+
+  /// The fingers now down pinch or pan, and are not a tap when they lift.
+  void _release() {
+    _moved = true;
+    _velocity = null;
+    _pinchDistance = _pointers.length >= 2 ? _spread() : null;
   }
 
   void _move(PointerMoveEvent e) {
@@ -429,15 +449,19 @@ class TradingChartState extends State<TradingChart>
 
   void _up(PointerEvent e) {
     if (_legendPointers.remove(e.pointer)) return;
-    _pointers.remove(e.pointer);
+    if (_pointers.remove(e.pointer) == null) return;
     if (_resizing != null) {
-      if (e.pointer == _resizePointer) _resizing = null;
+      if (e.pointer == _resizePointer) {
+        _resizing = null;
+        _release();
+      }
       return;
     }
     if (_stretchPane != null) {
       if (e.pointer == _stretchPointer) {
         _stretchPane = null;
         if (!_moved && e is PointerUpEvent) _tap(e);
+        _release();
       }
       return;
     }
@@ -445,6 +469,7 @@ class TradingChartState extends State<TradingChart>
       if (e.pointer == _drawPointer) {
         _drawPointer = null;
         if (_input.up(e) && e is PointerUpEvent) _tap(e);
+        _release();
       }
       return;
     }

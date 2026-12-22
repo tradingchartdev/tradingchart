@@ -95,6 +95,19 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// controller's methods.
   PaneLayout get panes => _panes;
 
+  /// Ids of panes that closed. New panes do not take them, or they would show
+  /// the closed pane's drawings.
+  final _closedPanes = <String>{};
+
+  void _replacePanes(PaneLayout next) {
+    final open = {for (final p in next.panes) p.id};
+    _closedPanes.addAll([
+      for (final p in _panes.panes)
+        if (!open.contains(p.id)) p.id
+    ]);
+    _panes = next;
+  }
+
   /// Index of indicator [id] for [indicatorAt] and [plotValues], or -1.
   int indexOfIndicator(String id) =>
       _active.indexWhere((a) => a.indicator.id == id);
@@ -175,7 +188,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final toNew = newPane ||
         (pane == null && indicator.placement == IndicatorPlacement.pane);
     _panes = _panes.withIndicator(indicator.id,
-        pane: toNew ? null : pane ?? PaneLayout.mainId);
+        pane: toNew ? null : pane ?? PaneLayout.mainId, usedIds: _closedPanes);
     final a = _Active(indicator);
     _active.add(a);
     _recompute(a);
@@ -186,7 +199,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void removeIndicator(String id) {
     if (indexOfIndicator(id) < 0) return;
     _active.removeWhere((a) => a.indicator.id == id);
-    _panes = _panes.without(id);
+    _replacePanes(_panes.without(id));
     notifyListeners();
   }
 
@@ -196,7 +209,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     if (!newPane && toPane == null) {
       throw ArgumentError('give toPane or newPane: true');
     }
-    _panes = _panes.moved(id, toPane: newPane ? null : toPane);
+    _replacePanes(_panes.moved(id,
+        toPane: newPane ? null : toPane, usedIds: _closedPanes));
     notifyListeners();
   }
 
@@ -253,7 +267,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       ..clear()
       ..addAll(t.indicators.map(_Active.new));
     _active.forEach(_recompute);
-    _panes = t.panes;
+    _replacePanes(t.panes);
     _theme = t.theme;
     _chartType = t.chartType;
     _syncHeikinAshi();

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -376,4 +377,251 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(c.drawings.value.drawings.single.anchors.length, 3);
   });
+
+  Future<TestGesture> grab(WidgetTester tester) async {
+    final g = await tester.startGesture(const Offset(400, 200),
+        kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(40, 0));
+    return g;
+  }
+
+  for (final moved in [false, true]) {
+    testWidgets(
+        'loading another symbol ${moved ? 'mid-drag' : 'after the press'} '
+        'stops the drag', (tester) async {
+      final c = await withLine(tester);
+      final g = await tester.startGesture(const Offset(400, 200),
+          kind: PointerDeviceKind.mouse);
+      if (moved) await g.moveBy(const Offset(40, 0));
+      final other = DrawingSet([line('line')]);
+      c.setDrawings(other);
+      await g.moveBy(const Offset(40, 0));
+      await g.up();
+      expect(c.drawings.value, same(other));
+      expect(c.canUndo, isFalse);
+    });
+  }
+
+  testWidgets('removing the drawing mid-drag: undo goes back in order',
+      (tester) async {
+    final c = await withLine(tester);
+    final before = c.drawings.value.byId('line')!.anchors;
+    final g = await grab(tester);
+    final dragged = c.drawings.value.byId('line')!.anchors;
+    expect(dragged, isNot(before));
+    c.removeDrawing('line');
+    await g.moveBy(const Offset(16, 0));
+    await g.up();
+    c.undo();
+    expect(c.drawings.value.byId('line')!.anchors, dragged);
+    c.undo();
+    expect(c.drawings.value.byId('line')!.anchors, before);
+  });
+
+  testWidgets('undo mid-drag undoes the drag, and redo brings it back',
+      (tester) async {
+    final c = await withLine(tester);
+    final before = c.drawings.value.byId('line')!.anchors;
+    final g = await grab(tester);
+    final dragged = c.drawings.value.byId('line')!.anchors;
+    c.undo();
+    await g.moveBy(const Offset(16, 0));
+    await g.up();
+    expect(c.drawings.value.byId('line')!.anchors, before);
+    expect(c.canRedo, isTrue);
+    c.redo();
+    expect(c.drawings.value.byId('line')!.anchors, dragged);
+  });
+
+  /// Two fingers spread by 80 px, then lifted.
+  Future<void> pinch(WidgetTester tester) async {
+    final a = await tester.startGesture(const Offset(300, 200), pointer: 11);
+    final b = await tester.startGesture(const Offset(400, 200), pointer: 12);
+    await b.moveBy(const Offset(40, 0));
+    await b.moveBy(const Offset(40, 0));
+    await b.up();
+    await a.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a pinch before the first anchor zooms and places nothing',
+      (tester) async {
+    final c = await pump(tester);
+    c.startDrawing('horizontalLine');
+    final before = c.viewport.value.barSpacing;
+    await pinch(tester);
+    expect(c.viewport.value.barSpacing, greaterThan(before));
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.activeTool, 'horizontalLine');
+  });
+
+  for (final tool in ['trendLine', 'polyline']) {
+    testWidgets('a pinch between anchors of a $tool zooms and places nothing',
+        (tester) async {
+      final c = await pump(tester);
+      c.startDrawing(tool);
+      await tester.tapAt(const Offset(200, 150));
+      final before = c.viewport.value.barSpacing;
+      await pinch(tester);
+      expect(c.viewport.value.barSpacing, greaterThan(before));
+      expect(c.placedAnchors, 1);
+      expect(c.drawings.value.drawings, isEmpty);
+    });
+  }
+
+  testWidgets('a pinch that starts on a drawing zooms', (tester) async {
+    final c = await withLine(tester);
+    final anchors = c.drawings.value.byId('line')!.anchors;
+    final before = c.viewport.value.barSpacing;
+    final a = await tester.startGesture(const Offset(400, 200), pointer: 11);
+    final b = await tester.startGesture(const Offset(500, 100), pointer: 12);
+    await b.moveBy(const Offset(80, 0));
+    await b.up();
+    await a.up();
+    await tester.pumpAndSettle();
+    expect(c.viewport.value.barSpacing, greaterThan(before));
+    expect(c.drawings.value.byId('line')!.anchors, anchors);
+  });
+
+  testWidgets('a second finger during a drawing drag is not a tap',
+      (tester) async {
+    final c = await withLine(tester);
+    final a = await tester.startGesture(const Offset(400, 200), pointer: 11);
+    await a.moveBy(const Offset(40, 0));
+    final b = await tester.startGesture(const Offset(600, 60), pointer: 12);
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(c.selectedDrawing, 'line');
+  });
+
+  testWidgets('moving a drawing keeps the spacing of anchors between bars',
+      (tester) async {
+    final c = await pump(tester);
+    final t = c.bars.time(450);
+    final y = c.bars.close(450);
+    c.addDrawing(Drawing(id: 'r', tool: 'rectangle', anchors: [
+      (time: t + 0.6 * 60000, price: y + 0.5),
+      (time: t + 1.4 * 60000, price: y - 0.5),
+    ]));
+    final from = pixelOf(c, (time: t + 60000, price: y));
+    await mouseDrag(tester, from, const Offset(0, 30));
+    final a = c.drawings.value.byId('r')!.anchors;
+    expect([a[0].time, a[1].time], [t + 0.6 * 60000, t + 1.4 * 60000]);
+    expect(a[0].price, lessThan(y + 0.5));
+    // Two bars to the right.
+    await mouseDrag(tester, from + const Offset(0, 30), const Offset(16, 0));
+    final b = c.drawings.value.byId('r')!.anchors;
+    expect(b[0].time, closeTo(t + 2.6 * 60000, 1));
+    expect(b[1].time, closeTo(t + 3.4 * 60000, 1));
+  });
+
+  testWidgets('a mouse can move a handle by one bar', (tester) async {
+    final c = await withLine(tester);
+    c.select('line');
+    await mouseDrag(tester, const Offset(300, 150), const Offset(8, 0));
+    expectAt(
+        c, c.drawings.value.byId('line')!.anchors[0], const Offset(308, 150));
+  });
+
+  testWidgets('swapping the controller mid-drag ends the drag on the old one',
+      (tester) async {
+    final a = await withLine(tester);
+    final before = a.drawings.value.byId('line')!.anchors;
+    final b = TradingChartController()..setBars(sampleBars(500));
+    final view = b.viewport.value;
+    final g = await grab(tester);
+    await tester.pumpWidget(host(TradingChart(controller: b)));
+    await g.moveBy(const Offset(60, 0));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(b.viewport.value, view);
+    a.undo();
+    expect(a.drawings.value.byId('line')!.anchors, before);
+    expect(a.canRedo, isTrue);
+  });
+
+  testWidgets('removing the chart mid-drag ends the drag', (tester) async {
+    final c = await withLine(tester);
+    final before = c.drawings.value.byId('line')!.anchors;
+    final g = await grab(tester);
+    await tester.pumpWidget(host(const SizedBox()));
+    // A new drag on a new chart is its own undo step.
+    c.beginDrag();
+    c.dragDrawing(line('line'));
+    c.endDrag();
+    c.undo();
+    expect(c.drawings.value.byId('line')!.anchors, isNot(before));
+    await g.up();
+  });
+
+  testWidgets('removing the chart and its controller mid-drag: no throw',
+      (tester) async {
+    final c = await withLine(tester);
+    await tester.pumpWidget(host(_Owner(c)));
+    final g = await grab(tester);
+    await tester.pumpWidget(host(const SizedBox()));
+    await g.moveBy(const Offset(16, 0));
+    await g.up();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a handle outside its pane is not grabbed', (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    const inVolume = Offset(300, 340);
+    final d = Drawing(id: 'line', tool: 'trendLine', anchors: [
+      anchorAt(c, inVolume), // on the main pane's scale, so below that pane
+      anchorAt(c, const Offset(500, 100)),
+    ]);
+    c.addDrawing(d);
+    c.select('line');
+    await mouseDrag(tester, inVolume, const Offset(40, 0));
+    expect(c.drawings.value.byId('line')!.anchors, d.anchors);
+  });
+
+  testWidgets('handles of a drawing not shown on this interval are not hit',
+      (tester) async {
+    final c = await withLine(tester);
+    final d = c.drawings.value
+        .byId('line')!
+        .copyWith(visibleOn: const [TimeframeRange(TimeframeUnit.days, 1, 5)]);
+    c.updateDrawing(d);
+    c.select('line');
+    await mouseDrag(tester, const Offset(300, 150), const Offset(40, 0));
+    expect(c.drawings.value.byId('line')!.anchors, d.anchors);
+  });
+
+  testWidgets('a double click does not place two anchors on one spot',
+      (tester) async {
+    final c = await pump(tester);
+    c.startDrawing('trendLine');
+    await click(tester, const Offset(300, 150));
+    await click(tester, const Offset(301, 151));
+    expect(c.placedAnchors, 1);
+    expect(c.drawings.value.drawings, isEmpty);
+    await click(tester, const Offset(400, 200));
+    expect(c.drawings.value.drawings.length, 1);
+  });
+}
+
+/// Shows a chart and disposes its controller when removed.
+class _Owner extends StatefulWidget {
+  const _Owner(this.c);
+  final TradingChartController c;
+
+  @override
+  State<_Owner> createState() => _OwnerState();
+}
+
+class _OwnerState extends State<_Owner> {
+  @override
+  void dispose() {
+    widget.c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TradingChart(controller: widget.c);
 }

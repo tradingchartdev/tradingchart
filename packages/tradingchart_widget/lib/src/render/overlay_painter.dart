@@ -122,7 +122,7 @@ class OverlayPainter extends CustomPainter {
     }
     final id = c.selectedDrawing;
     final d = id == null ? null : c.drawings.value.byId(id);
-    if (d == null || d.hidden || c.hideAll) return;
+    if (d == null || !isShown(c, d)) return;
     final pane = scene.paneFor(d.paneId);
     final space = scene.space(c, pane);
     canvas

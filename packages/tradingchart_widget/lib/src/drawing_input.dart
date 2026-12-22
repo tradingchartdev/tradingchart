@@ -16,6 +16,10 @@ const magnetDistance = 20.0;
 double hitTolerance(PointerDeviceKind kind) =>
     kind == PointerDeviceKind.touch ? 16 : 8;
 
+/// Pixels a pointer of [kind] moves before a press is a drag.
+double _slop(PointerDeviceKind kind) =>
+    kind == PointerDeviceKind.touch ? kTouchSlop : kPrecisePointerPanSlop;
+
 /// Pointer handling for drawings. TradingChartState asks it before its own
 /// gestures; methods that return true took the event.
 final class DrawingInput {
@@ -30,8 +34,8 @@ final class DrawingInput {
   Pt? _pendingFrom;
 
   /// Dragging a drawing: its id, the anchor being moved (null: all of
-  /// them) and its anchors at pointer down.
-  ({String id, int? handle, List<Anchor> from})? _drag;
+  /// them) and the drawing at pointer down.
+  ({String id, int? handle, Drawing from})? _drag;
 
   bool down(PointerDownEvent e, ChartScene scene) {
     _start = e.localPosition;
@@ -52,14 +56,36 @@ final class DrawingInput {
     final d = c.drawings.value.byId(hit.id)!;
     if (d.locked || c.lockAll) return false; // a tap still selects it
     c.select(d.id);
-    _drag = (id: d.id, handle: hit.handle, from: d.anchors);
+    // Read again: onSelectionChanged may have changed or removed it.
+    final from = c.drawings.value.byId(d.id);
+    if (from != null) _drag = (id: d.id, handle: hit.handle, from: from);
+    return true;
+  }
+
+  /// A second finger went down. True when this gesture gives way to a pinch,
+  /// false when a drawing is already being dragged.
+  bool yieldToPinch() {
+    if (_drag != null && _moved) return false;
+    _drag = null;
+    _pendingFrom = null;
     return true;
   }
 
   void move(PointerMoveEvent e, ChartScene scene) {
     final delta = e.localPosition - _start;
-    if (!_moved && delta.distance <= kTouchSlop) return;
-    _moved = true;
+    if (!_moved) {
+      if (delta.distance <= _slop(e.kind)) return;
+      _moved = true;
+      final g = _drag;
+      if (g != null) {
+        // The drawing changed since the press (another symbol, an undo).
+        if (!identical(c.drawings.value.byId(g.id), g.from)) {
+          _drag = null;
+        } else {
+          c.beginDrag();
+        }
+      }
+    }
     final from = _pendingFrom;
     if (from != null) {
       final p = c.placing.value;
@@ -73,17 +99,19 @@ final class DrawingInput {
     final g = _drag;
     final d = g == null ? null : c.drawings.value.byId(g.id);
     if (g == null || d == null) return;
-    c.beginDrag();
     final pane = scene.paneFor(d.paneId);
     final space = scene.space(c, pane);
     final h = g.handle;
+    final from0 = g.from.anchors;
     if (h == null) {
+      // One whole-bar step for all anchors keeps the shape as it is.
+      final bars = (delta.dx / scene.viewport.barSpacing).round();
       c.dragDrawing(d.copyWith(anchors: [
-        for (final a in g.from) _shifted(space, a, delta),
+        for (final a in from0) _shifted(space, a, bars, delta.dy),
       ]));
     } else if (h < d.anchors.length) {
       final ref =
-          g.from.length > 1 ? space.toPixel(g.from[h == 0 ? 1 : h - 1]) : null;
+          from0.length > 1 ? space.toPixel(from0[h == 0 ? 1 : h - 1]) : null;
       c.dragDrawing(d.copyWith(
           anchors: [...d.anchors]..[h] =
               space.toAnchor(snap(e.localPosition, pane, scene, ref: ref))));
@@ -106,7 +134,7 @@ final class DrawingInput {
   }
 
   /// A tap in a pane. While a tool is active it places an anchor (a double
-  /// tap finishes an open-ended tool); otherwise it selects the drawing under
+  /// tap finishes an open-ended tool and is one anchor for others); otherwise it selects the drawing under
   /// it, or clears the selection. True when used.
   bool tap(PointerUpEvent e, ChartScene scene, {required bool isDouble}) {
     final j = scene.frame.paneAt(e.localPosition);
@@ -122,8 +150,8 @@ final class DrawingInput {
       return false;
     }
     final p = c.placing.value;
-    if (isDouble && p != null && (c.drawingTools[type]?.anchorCount ?? 0) < 0) {
-      c.finishDrawing();
+    if (isDouble && p != null) {
+      if ((c.drawingTools[type]?.anchorCount ?? 0) < 0) c.finishDrawing();
       return true;
     }
     final pane = p == null ? scene.panes[j] : scene.paneFor(p.paneId);
@@ -223,8 +251,10 @@ final class DrawingInput {
       Offset pos, ChartScene scene, double tol) {
     final id = c.selectedDrawing;
     final d = id == null ? null : c.drawings.value.byId(id);
-    if (d == null || d.hidden || c.hideAll) return null;
-    final space = scene.space(c, scene.paneFor(d.paneId));
+    if (d == null || !isShown(c, d)) return null;
+    final pane = scene.paneFor(d.paneId);
+    if (!pane.plot.contains(pos)) return null;
+    final space = scene.space(c, pane);
     final r = math.max(tol, handleRadius);
     for (var k = 0; k < d.anchors.length; k++) {
       final p = space.toPixel(d.anchors[k]);
@@ -249,8 +279,10 @@ final class DrawingInput {
     return null;
   }
 
-  static Anchor _shifted(PaneSpace space, Anchor a, Offset delta) {
-    final p = space.toPixel(a);
-    return space.toAnchor((x: p.x + delta.dx, y: p.y + delta.dy));
-  }
+  static Anchor _shifted(PaneSpace space, Anchor a, int bars, double dy) => (
+        time: bars == 0 ? a.time : space.timeOf(space.indexOf(a.time) + bars),
+        price: dy == 0
+            ? a.price
+            : space.scale.yToPrice(space.scale.priceToY(a.price) + dy),
+      );
 }
