@@ -33,6 +33,16 @@ Future<SymbolInfo?> showSymbolSearch(BuildContext context,
             isAdded: isAdded,
             onToggle: onToggle));
 
+/// Scrolls no further than needed to show the whole row [index] of a list with
+/// rows of height [extent].
+void scrollToRow(ScrollController scroll, int index, double extent) {
+  if (!scroll.hasClients) return;
+  final p = scroll.position, top = index * extent;
+  final double near =
+      p.pixels.clamp(math.min(top, top + extent - p.viewportDimension), top);
+  p.jumpTo(near.clamp(p.minScrollExtent, p.maxScrollExtent));
+}
+
 /// The inside of [showSymbolSearch].
 class SymbolSearch extends StatefulWidget {
   const SymbolSearch(
@@ -163,13 +173,7 @@ class _SymbolSearchState extends State<SymbolSearch> {
     final symbols = rows.whereType<SymbolInfo>().toList();
     if (symbols.isEmpty) return;
     setState(() => _marked = (_marked + by).clamp(0, symbols.length - 1));
-    if (!_scroll.hasClients) return;
-    final top = rows.indexOf(symbols[_marked]) * extent;
-    final p = _scroll.position;
-    // The nearest place that shows the whole row.
-    final double near =
-        p.pixels.clamp(math.min(top, top + extent - p.viewportDimension), top);
-    p.jumpTo(near.clamp(p.minScrollExtent, p.maxScrollExtent));
+    scrollToRow(_scroll, rows.indexOf(symbols[_marked]), extent);
   }
 
   @override

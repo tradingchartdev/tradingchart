@@ -37,6 +37,7 @@ abstract final class UiIcons {
   static const left = UiIconData('M14.5 5L8 12L14.5 19');
   static const right = UiIconData('M9.5 5L16 12L9.5 19');
   static const down = UiIconData('M5 9L12 16L19 9');
+  static const up = UiIconData('M5 15L12 8L19 15');
   static const search = UiIconData('O10.5 10.5 6M15 15L20 20');
   static const _star =
       'M12 3.5L14.6 9L20.5 9.7L16.1 13.8L17.3 19.8L12 16.8L6.7 19.8L7.9 13.8L3.5 9.7L9.4 9Z';
