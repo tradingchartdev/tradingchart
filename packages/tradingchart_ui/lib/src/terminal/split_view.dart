@@ -73,7 +73,8 @@ class _SplitViewState extends State<SplitView> {
                 Positioned.fromRect(
                     key: ValueKey(i),
                     rect: only == i ? Offset.zero & size : rect,
-                    child: widget.chartBuilder(context, i)),
+                    // A long price can be wider than its axis.
+                    child: ClipRect(child: widget.chartBuilder(context, i))),
             if (only == null)
               for (final l in widget.layout.lines(size))
                 _line(context, l, size),

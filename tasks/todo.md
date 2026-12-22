@@ -4,7 +4,7 @@
 - [x] 3 State with several charts
 - [x] 4 Drawings of several charts
 - [x] 5 Chart area, split view, layout menu
-- [ ] 6 Several charts in the terminal
+- [x] 6 Several charts in the terminal
 - [ ] 7 Sync of crosshair, time and date range, ui 0.5.0
 - [ ] 8 Example, benchmark, docs, review, release
 Next: 0.6 compare.

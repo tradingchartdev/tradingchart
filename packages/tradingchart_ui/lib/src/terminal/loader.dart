@@ -50,6 +50,9 @@ class ChartLoader extends ChangeNotifier {
   List<Bar> _rest = [];
   Future<void>? _firstLoad;
 
+  /// The running [loadOlder].
+  Future<void>? _more;
+
   RetryStream<PriceTick>? _live;
 
   /// Prices that wait for the bars before them; null: none need to.
@@ -186,8 +189,16 @@ class ChartLoader extends ChangeNotifier {
   }
 
   /// For [TradingChart.onNeedHistory]: at least one more bar on the left, if
-  /// there is one. After an error it tries again, like a broken stream.
-  Future<void> loadOlder() => Future.any([_loadOlder(_run), _switched.future]);
+  /// there is one. After an error it tries again, like a broken stream. While
+  /// one is running, that one: two would put the same page in front twice.
+  Future<void> loadOlder() {
+    if (_more case final running?) return running;
+    late final Future<void> mine;
+    mine = Future.any([_loadOlder(_run), _switched.future]).whenComplete(() {
+      if (identical(_more, mine)) _more = null;
+    });
+    return _more = mine;
+  }
 
   Future<void> _loadOlder(int run) async {
     await _firstLoad;
@@ -298,6 +309,7 @@ class ChartLoader extends ChangeNotifier {
     _again = null;
     _pause?.cancel();
     _firstLoad = null;
+    _more = null;
   }
 
   @override

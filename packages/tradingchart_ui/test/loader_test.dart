@@ -225,6 +225,21 @@ void main() {
     end();
   });
 
+  testWidgets('two that ask for older bars at once get one page',
+      (tester) async {
+    final all = run(350);
+    make(TestSource(data: (_, __) => all));
+    await loader.open(sym('AAA'), m1);
+    loader.loadOlder();
+    loader.loadOlder();
+    await settle(tester);
+    expect(source.calls, hasLength(2));
+    expect(bars(), all.sublist(150));
+    await loader.loadOlder();
+    expect(bars(), all.sublist(50));
+    end();
+  });
+
   testWidgets('switching frees a chart that waits for older bars',
       (tester) async {
     make(TestSource());

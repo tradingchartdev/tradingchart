@@ -1,0 +1,508 @@
+import 'dart:convert';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
+
+import 'helpers.dart';
+import 'split_helpers.dart';
+import 'terminal_helpers.dart';
+
+void main() {
+  late SplitTester t;
+  setUp(() => t = SplitTester());
+
+  const line = Drawing(
+      id: 'x', tool: 'horizontalLine', anchors: [(time: 0, price: 100)]);
+
+  testWidgets('initialLayout: copies of the first chart', (tester) async {
+    await t.open(tester, 'r1,2', symbol: 'BBB');
+    expect(t.titles(tester), ['BBB', 'BBB', 'BBB']);
+    expect(find.byType(TradingChart), findsNWidgets(3));
+    expect(t.source.calls.length, greaterThanOrEqualTo(3));
+    expect(t.source.live.where((l) => l.$2.hasListener), hasLength(3));
+    expect(t.errors, isEmpty);
+  });
+
+  testWidgets('each chart shows its own bars, whatever answers first',
+      (tester) async {
+    t
+      ..source = TestSource(ids: five)
+      ..save('r2,3', five);
+    await t.open(tester, null);
+    expect(t.source.calls.map((c) => c.id), five);
+    for (final c in t.source.calls.reversed.toList()) {
+      c.answer.complete(run(50, price: 100.0 * (five.indexOf(c.id) + 1)));
+      await settle(tester);
+    }
+    for (var i = 0; i < 5; i++) {
+      expect(t.chart(tester, i).bars.close(0), closeTo(100.0 * (i + 1), 2));
+    }
+    expect(t.titles(tester), five);
+  });
+
+  testWidgets('fewer charts, or the end, while things are loading',
+      (tester) async {
+    t
+      ..source = TestSource(ids: five)
+      ..save('r2,3', five);
+    await t.open(tester, null);
+    await t.layout(tester, 'c1,1');
+    expect(find.byType(TradingChart), findsNWidgets(2));
+    for (final c in t.source.calls.toList()) {
+      c.answer.complete(run(50));
+      await settle(tester);
+    }
+    expect(t.source.live.where((l) => l.$2.hasListener), hasLength(2));
+    expect(tester.takeException(), isNull);
+    // Back again: the same symbols, loaded anew.
+    await t.layout(tester, 'r2,3');
+    expect(t.titles(tester), five);
+    await tester.pumpWidget(const SizedBox());
+    for (final c in t.source.calls) {
+      if (!c.answer.isCompleted) c.answer.complete(run(50));
+    }
+    await settle(tester);
+    expect(t.source.live.where((l) => l.$2.hasListener), isEmpty);
+    expect(tester.takeException(), isNull);
+    expect(t.errors, isEmpty);
+  });
+
+  testWidgets('one symbol fails, the others work', (tester) async {
+    t
+      ..source = TestSource(ids: five)
+      ..save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
+    await t.open(tester, null);
+    for (final c in t.source.calls.toList()) {
+      c.id == 'BBB' ? c.answer.completeError('no') : c.answer.complete(run(50));
+    }
+    await settle(tester);
+    expect(find.text('Could not load BBB'), findsOneWidget);
+    expect(t.errors, ['no']);
+    expect(t.chart(tester, 2).bars.length, 50);
+    final asked = t.source.calls.length;
+    await tester.tap(button('Retry'));
+    await settle(tester);
+    expect(t.source.calls, hasLength(asked + 1));
+    expect(t.source.calls.last.id, 'BBB');
+    t.source.calls.last.answer.complete(run(50));
+    await settle(tester);
+    expect(t.chart(tester, 1).bars.length, 50);
+    expect(t.titles(tester), ['AAA', 'BBB', 'CCC', 'DDD']);
+  });
+
+  testWidgets('a symbol the source no longer has', (tester) async {
+    t.save('c1,1', ['GONE', 'BBB']);
+    await t.open(tester, null);
+    expect(t.titles(tester), ['AAA', 'BBB'], reason: 'the first of the list');
+  });
+
+  testWidgets('the buttons are about the active chart', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    expect(t.scaffold(tester).title, 'AAA');
+    await t.press(tester, 1);
+    expect(t.scaffold(tester).title, 'BBB');
+    await tester.tap(find.byKey(const ValueKey('watch CCC')));
+    await settle(tester);
+    expect(t.titles(tester), ['AAA', 'CCC']);
+    await tester.tap(button('1h'));
+    await settle(tester);
+    expect(t.chart(tester, 0).interval, const Duration(minutes: 1));
+    expect(t.chart(tester, 1).interval, const Duration(hours: 1));
+    await tester.tap(button('Chart type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Area'));
+    await tester.pumpAndSettle();
+    expect(t.chart(tester, 0).chartType, ChartType.candles);
+    expect(t.chart(tester, 1).chartType, ChartType.area);
+    // The colours are for all.
+    t.chart(tester, 1).theme = ChartTheme.light;
+    await tester.pump();
+    expect(t.chart(tester, 0).theme, ChartTheme.light);
+    t.chart(tester, 0).theme = ChartTheme.dark;
+    await tester.pump();
+    expect(t.chart(tester, 1).theme, ChartTheme.dark);
+  });
+
+  testWidgets('a press on another chart also does its work', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    t.chart(tester, 0).magnet = MagnetMode.strong;
+    final before = t.chart(tester, 1).viewport.value.rightIndex;
+    await tester.dragFrom(t.middle(tester, 1), const Offset(80, 0),
+        kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    expect(t.chart(tester, 1).viewport.value.rightIndex, lessThan(before - 5));
+    expect(t.scaffold(tester).title, 'BBB');
+    expect(t.chart(tester, 1).magnet, MagnetMode.strong);
+  });
+
+  testWidgets('a right click opens the menu of that chart', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    await tester.tapAt(t.middle(tester, 1),
+        buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(UiMenu), findsOneWidget);
+    expect(t.scaffold(tester).title, 'BBB');
+  });
+
+  testWidgets('a chosen tool goes along', (tester) async {
+    t.save('r1,2', ['AAA', 'BBB', 'BBB']);
+    await t.open(tester, null);
+    t.chart(tester, 0).startDrawing('trendLine');
+    await tester.pump();
+    await tester.tapAt(t.middle(tester, 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(t.middle(tester, 1) + const Offset(60, 20));
+    await settle(tester);
+    expect(t.chart(tester, 0).activeTool, isNull);
+    expect([for (var i = 0; i < 3; i++) t.drawn(tester, i).length], [0, 1, 1]);
+    // A text tool, and a tap that is over before the next frame.
+    t.chart(tester, 1).startDrawing('text');
+    await tester.pump();
+    await tester.tapAt(t.middle(tester, 0));
+    await tester.pumpAndSettle();
+    expect(t.drawn(tester, 0), hasLength(1));
+    expect(find.byType(UiPanelBody), findsOneWidget);
+  });
+
+  testWidgets('tools of the app work in all charts', (tester) async {
+    final c = TradingChartController();
+    c.drawingTools = DrawingToolRegistry([const _Mine()]);
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null, controller: c);
+    expect(t.chart(tester, 0), same(c));
+    t.chart(tester, 1).startDrawing('mine');
+  });
+
+  testWidgets('undo belongs to a chart', (tester) async {
+    t.save('c1,1', ['AAA', 'AAA']);
+    await t.open(tester, null);
+    final a = t.chart(tester, 0), b = t.chart(tester, 1);
+    a.addDrawing(line);
+    await tester.pump();
+    expect(t.drawn(tester, 1), ['x']);
+    expect((a.canUndo, b.canUndo), (true, false));
+    b.addIndicator(Rsi(14));
+    b.addDrawing(Drawing(
+        id: 'own',
+        tool: 'horizontalLine',
+        paneId: b.panes.panes.last.id,
+        anchors: const [(time: 0, price: 50)]));
+    await tester.pump();
+    expect(a.canUndo, isTrue, reason: 'nothing changed for it');
+    b.removeDrawing('x');
+    await tester.pump();
+    expect(t.drawn(tester, 0), isEmpty);
+    expect((a.canUndo, b.canUndo), (false, true));
+    b.undo();
+    await tester.pump();
+    expect(t.drawn(tester, 0), ['x']);
+  });
+
+  testWidgets('drawings of 2 charts with one id come back', (tester) async {
+    t.save('c1,1', ['AAA', 'AAA']);
+    await t.open(tester, null);
+    for (final (i, price) in [(0, 30.0), (1, 70.0)]) {
+      final c = t.chart(tester, i)..addIndicator(Rsi(14));
+      c.addDrawing(Drawing(
+          id: 'd1',
+          tool: 'horizontalLine',
+          paneId: c.panes.panes.last.id,
+          anchors: [(time: 0, price: price)]));
+      await tester.pump();
+    }
+    // On the price, with the id the other chart uses in its pane.
+    t.chart(tester, 1)
+      ..removeDrawing('d1')
+      ..addDrawing(const Drawing(
+          id: 'd1', tool: 'horizontalLine', anchors: [(time: 0, price: 100)]))
+      ..addDrawing(Drawing(
+          id: 'd2',
+          tool: 'horizontalLine',
+          paneId: t.chart(tester, 1).panes.panes.last.id,
+          anchors: const [(time: 0, price: 80)]));
+    await tester.pump();
+    List<double> prices(int i) => [
+          for (final d in t.chart(tester, i).drawings.value.drawings)
+            d.anchors.single.price
+        ]..sort();
+    expect(prices(0), [30, 100]);
+    expect(prices(1), [80, 100]);
+    await t.restart(tester);
+    expect(t.errors, isEmpty);
+    expect(prices(0), [30, 100]);
+    expect(prices(1), [80, 100]);
+    expect(t.storage.values.keys,
+        containsAll(['drawings/AAA', 'paneDrawings/1/AAA']));
+  });
+
+  testWidgets('failed reads with several charts lose nothing', (tester) async {
+    t.save('c1,1,1', ['AAA', 'BBB', 'AAA']);
+    final flaky = FlakyStorage()..values.addAll(t.storage.values);
+    String set(String id) => jsonEncode(DrawingSet([
+          Drawing(
+              id: id,
+              tool: 'horizontalLine',
+              anchors: const [(time: 0, price: 1)])
+        ]));
+    flaky.values['drawings/AAA'] = set('a');
+    flaky.values['drawings/BBB'] = set('b');
+    final before = {...flaky.values};
+    flaky.fails = 99;
+    await t.open(tester, 'c1,1,1', store: flaky);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    flaky.fails = 0;
+    t.chart(tester, 0).addDrawing(line);
+    await tester.pump();
+    t.chart(tester, 2).theme = ChartTheme.light;
+    await tester.pump(const Duration(seconds: 1));
+    for (final k in before.keys) {
+      expect(flaky.values[k], before[k], reason: k);
+    }
+  });
+
+  testWidgets('everything is back after a restart', (tester) async {
+    t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
+    await t.open(tester, null);
+    await tester.drag(
+        find.byKey(const ValueKey('line null 0')), const Offset(0, 60));
+    await t.press(tester, 2);
+    t.chart(tester, 2)
+      ..addIndicator(Rsi(14))
+      ..chartType = ChartType.line;
+    t.chart(tester, 3).addIndicator(Ema(9));
+    await tester.tap(find.byKey(const ValueKey('maximize')));
+    await settle(tester);
+    expect(find.byType(TradingChart), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    final looks = [for (var i = 2; i < 4; i++) t.looks()[i]];
+    await t.restart(tester);
+    expect(find.byType(TradingChart), findsOneWidget);
+    expect(t.scaffold(tester).title, 'CCC');
+    expect(t.source.live, hasLength(1), reason: 'only the one on the screen');
+    await tester.tap(find.byKey(const ValueKey('maximize')));
+    await settle(tester);
+    expect(t.titles(tester), ['AAA', 'BBB', 'CCC', 'DDD']);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect([for (var i = 2; i < 4; i++) t.looks()[i]], looks);
+    expect(t.chart(tester, 2).chartType, ChartType.line);
+    expect(
+        tester.getSize(find.byType(TradingChart).at(0)).height,
+        greaterThan(
+            tester.getSize(find.byType(TradingChart).at(2)).height + 90));
+    expect(t.errors, isEmpty);
+  });
+
+  testWidgets('fewer charts and more again', (tester) async {
+    t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
+    await t.open(tester, null);
+    t.chart(tester, 3).addIndicator(Rsi(14));
+    await t.press(tester, 3);
+    await t.layout(tester, 'c1,1');
+    expect(t.scaffold(tester).title, 'AAA', reason: 'the active one is gone');
+    expect(t.source.live.where((l) => l.$2.hasListener), hasLength(2));
+    await t.press(tester, 1);
+    await t.layout(tester, 'r2,3');
+    expect(t.titles(tester), ['AAA', 'BBB', 'CCC', 'DDD', 'BBB']);
+    expect(t.chart(tester, 3).indexOfIndicator(Rsi(14).id),
+        greaterThanOrEqualTo(0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a look that cannot be used costs one chart', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    t.chart(tester, 0).addIndicator(Rsi(14));
+    t.chart(tester, 1).addIndicator(Ema(33));
+    t.chart(tester, 0).theme = ChartTheme.light;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+    final text = t.storage.values['terminal']!.replaceAll('"ema"', '"gone"');
+    t.storage.values['terminal'] = text;
+    await t.open(tester, null);
+    expect(t.errors, hasLength(1));
+    expect(t.storage.values['terminal.bad'], text);
+    expect(t.titles(tester), ['AAA', 'BBB']);
+    expect(t.chart(tester, 0).indicatorCount, 2);
+    expect(t.chart(tester, 1).theme, ChartTheme.light);
+  });
+
+  group('sync of symbol and interval', () {
+    testWidgets('picking goes to all', (tester) async {
+      t.save('c1,1', ['AAA', 'BBB']);
+      await t.open(tester, null);
+      await t.press(tester, 1);
+      await t.sync(tester, 'Symbol');
+      expect(t.titles(tester), ['BBB', 'BBB'], reason: 'at once');
+      await tester.tap(find.byKey(const ValueKey('watch CCC')));
+      await settle(tester);
+      expect(t.titles(tester), ['CCC', 'CCC']);
+      await tester.tap(button('1h'));
+      await settle(tester);
+      expect(t.chart(tester, 0).interval, const Duration(minutes: 1));
+      await t.sync(tester, 'Interval');
+      expect(t.chart(tester, 0).interval, const Duration(hours: 1));
+      await tester.tap(button('1D'));
+      await settle(tester);
+      expect(t.chart(tester, 0).interval, const Duration(days: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(t.state().recent.take(3), ['CCC', 'BBB', 'AAA']);
+    });
+
+    testWidgets('charts that come back, and hidden ones', (tester) async {
+      t.save('c1,1,1', ['AAA', 'BBB', 'CCC']);
+      await t.open(tester, null, size: phone);
+      expect(t.source.live, hasLength(1));
+      await t.sync(tester, 'Symbol');
+      await tester.tap(find.byKey(const ValueKey('chart 2')));
+      await settle(tester);
+      expect(t.scaffold(tester).title, 'AAA');
+      await t.layout(tester, 'c1,1');
+      await tester.tap(button('Symbol search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('symbol DDD')));
+      await tester.pumpAndSettle();
+      await t.layout(tester, 'c1,1,1');
+      await tester.tap(find.byKey(const ValueKey('chart 3')));
+      await settle(tester);
+      expect(t.scaffold(tester).title, 'DDD');
+    });
+  });
+
+  testWidgets('phone: one chart, and a button for each', (tester) async {
+    t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
+    await t.open(tester, null, size: phone);
+    expect(find.byType(TradingChart), findsOneWidget);
+    expect(find.byKey(const ValueKey('maximize')), findsNothing);
+    expect(find.text('3 CCC'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('chart 3'))).height,
+        greaterThanOrEqualTo(43));
+    final c = t.controllerOf(tester);
+    await tester.tap(find.byKey(const ValueKey('chart 3')));
+    await settle(tester);
+    expect(t.scaffold(tester).title, 'CCC');
+    expect(t.source.live, hasLength(2), reason: 'loaded when first shown');
+    // Back: at once, with its bars.
+    final asked = t.source.calls.length;
+    await tester.tap(find.byKey(const ValueKey('chart 1')));
+    await tester.pump();
+    expect(t.controllerOf(tester), same(c));
+    expect(c.bars.length, greaterThan(0));
+    expect(t.source.calls, hasLength(asked));
+  });
+
+  testWidgets('wide, phone and wide again', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    final a = t.chart(tester, 0), b = t.chart(tester, 1);
+    a.viewport.value = const ChartViewport(rightIndex: 60);
+    final asked = t.source.calls.length;
+    tester.view.physicalSize = phone;
+    await settle(tester);
+    expect(find.byType(TradingChart), findsOneWidget);
+    tester.view.physicalSize = wide;
+    await settle(tester);
+    expect([t.chart(tester, 0), t.chart(tester, 1)], [same(a), same(b)]);
+    expect(a.viewport.value.rightIndex, 60);
+    expect(t.source.calls, hasLength(asked));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keys go to the active chart', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    for (final i in [0, 1]) {
+      t.chart(tester, i).addDrawing(line);
+    }
+    await tester.tap(find.text('BBB  1m'));
+    await settle(tester);
+    expect(t.scaffold(tester).title, 'BBB');
+    t.chart(tester, 0).select('x');
+    t.chart(tester, 1).select('x');
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump();
+    expect(t.drawn(tester, 0), ['x']);
+    expect(t.drawn(tester, 1), isEmpty);
+    // Typing opens the search for it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('symbol CCC')));
+    await tester.pumpAndSettle();
+    expect(t.titles(tester), ['AAA', 'CCC']);
+  });
+
+  testWidgets('small windows and big letters', (tester) async {
+    for (final (text, size, scale) in const [
+      ('r1,1,1,1,1', Size(400, 300), 2.0),
+      ('r1,1,1,1,1', Size(700, 200), 2.0),
+      ('r1,1,1,1,1', Size(700, 110), 1.0),
+      ('c1,1,1,1,1', Size(600, 300), 2.0),
+      ('c1,4', Size(620, 260), 3.0),
+    ]) {
+      t = SplitTester()
+        ..source = (TestSource(ids: five)..barsError = 'no')
+        ..save(text, five);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.open(tester, null, size: size);
+      expect(tester.takeException(), isNull, reason: '$text $size $scale');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('another source', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    t.chart(tester, 1).addIndicator(Rsi(14));
+    final old = t.source;
+    t.rebuild(() => t.source = live(['BBB', 'ZZZ']));
+    await settle(tester);
+    expect(old.live.where((l) => l.$2.hasListener), isEmpty);
+    expect(t.titles(tester), ['BBB', 'BBB']);
+    expect(t.chart(tester, 1).indicatorCount, 2);
+    expect(t.errors, isEmpty);
+  });
+
+  testWidgets('back from the background: all charts fill up', (tester) async {
+    t.save('c1,1', ['AAA', 'BBB']);
+    await t.open(tester, null);
+    final asked = t.source.calls.length;
+    for (final s in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(t.source.calls, hasLength(asked + 2));
+  });
+
+  testWidgets('goldens', (tester) async {
+    for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+      t = SplitTester()..save('r1,2', ['AAA', 'BBB', 'CCC'], active: 1);
+      await t.open(tester, null, size: size);
+      await tester.pump(const Duration(seconds: 1));
+      await expectLater(find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/split_$name.png'));
+    }
+  });
+}
+
+final class _Mine extends DrawingTool {
+  const _Mine();
+  @override
+  String get type => 'mine';
+  @override
+  int get anchorCount => 1;
+  @override
+  List<Shape> build(Drawing d, PaneSpace s) => const [];
+}

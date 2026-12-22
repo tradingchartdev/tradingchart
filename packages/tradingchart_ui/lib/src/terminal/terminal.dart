@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,19 +7,27 @@ import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../basics.dart';
+import '../chart_area.dart';
+import '../icons.dart';
 import '../scaffold.dart';
 import '../tools.dart';
 import '../ui_theme.dart';
+import 'cell.dart';
+import 'drawings.dart';
+import 'layout.dart';
+import 'layout_panel.dart';
 import 'loader.dart';
+import 'split_view.dart';
 import 'state.dart';
 import 'storage.dart';
 import 'symbol_search.dart';
 import 'timeframes.dart';
 import 'watchlist.dart';
 
-/// A complete trading screen for a [SymbolSource]: chart, symbol search,
-/// watchlists and timeframes. It loads the bars, follows live prices and
-/// keeps what the user sets up in a [TerminalStorage].
+/// A complete trading screen for a [SymbolSource]: up to
+/// [ChartLayout.maxCharts] charts, symbol search, watchlists and timeframes.
+/// It loads the bars, follows live prices and keeps what the user sets up in
+/// a [TerminalStorage].
 class TradingTerminal extends StatefulWidget {
   const TradingTerminal({
     super.key,
@@ -28,6 +37,7 @@ class TradingTerminal extends StatefulWidget {
     this.initialSymbol,
     this.initialTimeframe,
     this.initialWatchlists,
+    this.initialLayout,
     this.families = toolFamilies,
     this.indicators,
     this.registry,
@@ -46,7 +56,9 @@ class TradingTerminal extends StatefulWidget {
   /// Default: a [MemoryStorage]. Read once, at the start.
   final TerminalStorage? storage;
 
-  /// Read once, at the start. The app disposes it. Default: one of its own.
+  /// For the first chart. Read once, at the start. The app disposes it.
+  /// Default: one of its own. Tools that are registered on it work in all
+  /// charts.
   final TradingChartController? controller;
 
   /// Id of the first symbol, while nothing is saved. Default: the first one
@@ -57,6 +69,9 @@ class TradingTerminal extends StatefulWidget {
   /// Default: one empty list. A symbol or section that is in a list twice
   /// counts once.
   final List<Watchlist>? initialWatchlists;
+
+  /// Default: one chart. More of them start as copies of the first.
+  final ChartLayout? initialLayout;
 
   // As in TradingChartScaffold.
   final List<ToolFamily> families;
@@ -80,31 +95,33 @@ class TradingTerminal extends StatefulWidget {
 }
 
 class _TradingTerminalState extends State<TradingTerminal> {
+  /// The first chart's; it is there before anything is read.
   late final _c = widget.controller ?? TradingChartController();
   late final _saver = StateSaver(widget.storage ?? MemoryStorage(), _report);
-  late ChartLoader _loader;
   late final AppLifecycleListener _app;
 
   /// Null until the saved one is read.
   TerminalState? _state;
 
-  /// What was saved last of the chart.
-  late ChartTemplate _look;
+  /// One for every place of the layout, once [_state] is there.
+  final _cells = <ChartCell>[];
+  ChartCell get _active => _cells[_state!.active];
+  bool _phone = false;
+
+  /// Those the user sees: one on phones and when it is maximized.
+  List<ChartCell> get _shown =>
+      _phone || _state!.maximized ? [_active] : _cells;
 
   /// Symbols by id, for the recent ones.
   final _infos = <String, SymbolInfo>{};
 
-  /// By symbol id; also those that are not written yet.
-  final _drawings = <String, DrawingSet>{};
+  /// Drawings on the price by symbol id, and those in indicator panes by
+  /// chart and symbol id. Also those that are not written yet.
+  final _price = <String, DrawingSet>{};
+  final _panes = <(int, String), DrawingSet>{};
 
-  /// The symbol whose drawings are on the chart.
-  String? _drawn;
-
-  /// Counts up with every symbol to open: older answers are dropped.
-  int _run = 0;
-
-  /// The first symbol could not be found, or there is none.
-  LoadStatus? _noSymbol;
+  /// Drawings that are being read, by their key.
+  final _reading = <String, Future<DrawingSet?>>{};
 
   /// Below the scaffold's theme, where panels can be opened.
   final _inside = GlobalKey();
@@ -119,16 +136,31 @@ class _TradingTerminalState extends State<TradingTerminal> {
   @override
   void initState() {
     super.initState();
-    _loader = _newLoader();
     _app = AppLifecycleListener(
         onHide: _saver.flush,
         onDetach: _saver.flush,
-        onShow: () => _loader.refresh());
+        onShow: () {
+          for (final c in _cells) {
+            c.loader.refresh();
+          }
+        });
     _read();
   }
 
-  ChartLoader _newLoader() =>
-      ChartLoader(source: widget.source, controller: _c, onError: _report)
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _phone = uiIsPhone(context);
+    _afterBuild(_startShown);
+  }
+
+  /// The chart may not hear of things while the terminal builds.
+  void _afterBuild(VoidCallback f) => scheduleMicrotask(() {
+        if (mounted && _state != null) f();
+      });
+
+  ChartLoader _newLoader(TradingChartController c) =>
+      ChartLoader(source: widget.source, controller: c, onError: _report)
         ..addListener(() => setState(() {}));
 
   @override
@@ -136,29 +168,144 @@ class _TradingTerminalState extends State<TradingTerminal> {
     super.didUpdateWidget(old);
     _onError = widget.onError;
     if (old.source == widget.source) return;
-    _loader.dispose();
-    _loader = _newLoader();
     _infos.clear();
-    _drawn = null;
     _finding = false;
-    _run++;
-    // The chart may not hear of it while this builds.
-    scheduleMicrotask(() {
-      if (!mounted || _state == null) return;
-      _clear();
-      _first();
+    for (final c in _cells) {
+      c.loader.dispose();
+      c
+        ..run += 1
+        ..loader = _newLoader(c.controller)
+        ..drawn = null
+        ..started = false;
+    }
+    _afterBuild(() {
+      for (final c in _cells) {
+        c.controller
+          ..setBars(const [])
+          ..setDrawings(const DrawingSet());
+      }
+      _startShown();
     });
   }
 
   @override
   void dispose() {
-    _run++;
     _saver.flush();
     _app.dispose();
-    _c.removeListener(_lookChanged);
-    _loader.dispose();
+    for (final c in _cells) {
+      _stop(c);
+      if (c.controller != _c) c.controller.dispose();
+    }
     if (widget.controller == null) _c.dispose();
     super.dispose();
+  }
+
+  // Charts.
+
+  /// Adds the chart for the next place, as it was saved. False if its look
+  /// could not be used.
+  bool _addCell(TerminalState state) {
+    final i = _cells.length;
+    final controller = i == 0
+        ? _c
+        : (TradingChartController(theme: _c.theme)
+          ..drawingTools = _c.drawingTools);
+    // A chart that was never set up looks like the first one.
+    final template =
+        state.charts[i].template ?? (i == 0 ? null : _c.template.toJson());
+    var ok = true;
+    if (template != null) {
+      try {
+        controller.applyTemplate(ChartTemplate.fromJson(
+            template, widget.registry ?? IndicatorRegistry(catalogFactories)));
+      } catch (e, s) {
+        // Such as an indicator the app no longer has.
+        _report(e, s);
+        ok = false;
+      }
+    }
+    final cell = ChartCell(i, controller, _newLoader(controller));
+    controller.addListener(_listeners[cell] = () => _lookChanged(cell));
+    _cells.add(cell);
+    return ok;
+  }
+
+  final _listeners = <ChartCell, VoidCallback>{};
+
+  /// Nothing answers into [c] any more.
+  void _stop(ChartCell c) {
+    c.run++;
+    c.loader.dispose();
+    c.controller.removeListener(_listeners.remove(c)!);
+  }
+
+  /// Opens the symbols of charts that are seen for the first time.
+  void _startShown() {
+    final fresh = [
+      for (final c in _shown)
+        if (!c.started) c..started = true
+    ];
+    if (fresh.isNotEmpty) _first(fresh);
+  }
+
+  void _setLayout(ChartLayout layout) {
+    var state = _withLooks().withLayout(layout);
+    final sync = state.sync, chart = state.chart;
+    // Charts that come back take what all have in common.
+    for (var i = 0; i < layout.count; i++) {
+      final c = state.charts[i];
+      state = state.withChart(
+          i,
+          c.copyWith(
+              symbol: sync.symbol ? chart.symbol : null,
+              timeframe: sync.interval ? chart.timeframe : null));
+    }
+    final theme = _active.controller.theme;
+    while (_cells.length > layout.count) {
+      final c = _cells.removeLast();
+      _stop(c);
+      // Its chart is on the screen until the next frame.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => c.controller.dispose());
+    }
+    var ok = true;
+    while (_cells.length < layout.count) {
+      ok = _addCell(state) && ok;
+      _cells.last.controller.theme = theme;
+    }
+    if (!ok) _saver.backUp('terminal');
+    _set(state);
+    _startShown();
+  }
+
+  /// Makes chart [i] the one the buttons are about. A chosen tool goes along.
+  void _activate(int i, {bool focus = false}) {
+    if (i == _state!.active) return;
+    final from = _active.controller, to = _cells[i].controller;
+    final tool = from.activeTool;
+    from
+      ..cancelDrawing()
+      ..select(null);
+    to
+      ..magnet = from.magnet
+      ..stayInDrawingMode = from.stayInDrawingMode;
+    if (tool != null) to.startDrawing(tool);
+    _set(_state!.copyWith(active: i));
+    _startShown();
+    if (focus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => to.focus());
+    }
+  }
+
+  void _setSync(SyncSwitches next) {
+    final old = _state!.sync;
+    _set(_state!.copyWith(sync: next));
+    if (next.symbol && !old.symbol) {
+      if (_infos[_state!.symbol] case final s?) _pick(s);
+    }
+    if (next.interval && !old.interval) {
+      if (_state!.timeframe case final t?) _pickTimeframe(t);
+    }
   }
 
   // Saving.
@@ -177,38 +324,42 @@ class _TradingTerminalState extends State<TradingTerminal> {
   Future<void> _read() async {
     final saved = await _load('terminal', TerminalState.fromJson);
     if (!mounted) return;
-    final template = saved?.template;
-    if (template != null) {
-      try {
-        _c.applyTemplate(ChartTemplate.fromJson(
-            template, widget.registry ?? IndicatorRegistry(catalogFactories)));
-      } catch (e, s) {
-        // Such as an indicator the app no longer has.
-        _report(e, s);
-        await _saver.backUp('terminal');
-        if (!mounted) return;
-      }
-    }
-    _look = _c.template;
-    _c.addListener(_lookChanged);
     final lists = widget.initialWatchlists ?? const [];
-    setState(() => _state = saved ??
+    final state = saved ??
         TerminalState(
             watchlists: lists.isEmpty
                 ? const [Watchlist('Watchlist')]
                 : [for (final l in lists) Watchlist.fromJson(l.toJson())],
+            layout: widget.initialLayout,
             charts: [
               ChartSetup(
                   symbol: widget.initialSymbol,
                   timeframe: widget.initialTimeframe)
-            ]));
-    _first();
+            ]);
+    var ok = true;
+    for (var i = 0; i < state.layout.count; i++) {
+      ok = _addCell(state) && ok;
+    }
+    for (final c in _cells) {
+      c.controller.theme = _cells[state.active].controller.theme;
+    }
+    if (!ok) {
+      await _saver.backUp('terminal');
+      if (!mounted) return;
+    }
+    setState(() => _state = state);
+    _startShown();
   }
 
-  void _save() => _saver.save(
-      'terminal',
-      () => _state!.withChart(
-          0, _state!.chart.copyWith(template: _c.template.toJson())));
+  /// With the charts as they look now.
+  TerminalState _withLooks() => _state!.copyWith(charts: [
+        for (final (i, c) in _state!.charts.indexed)
+          i < _cells.length
+              ? c.copyWith(template: _cells[i].controller.template.toJson())
+              : c
+      ]);
+
+  void _save() => _saver.save('terminal', _withLooks);
 
   void _set(TerminalState s) {
     setState(() => _state = s);
@@ -216,8 +367,8 @@ class _TradingTerminalState extends State<TradingTerminal> {
   }
 
   /// Runs with every price, so it only compares.
-  void _lookChanged() {
-    final a = _look, b = _c.template;
+  void _lookChanged(ChartCell c) {
+    final a = c.look, b = c.controller.template;
     var same = identical(a.panes, b.panes) &&
         a.chartType == b.chartType &&
         a.theme == b.theme &&
@@ -226,86 +377,166 @@ class _TradingTerminalState extends State<TradingTerminal> {
       same = identical(a.indicators[i], b.indicators[i]);
     }
     if (same) return;
-    _look = b;
+    c.look = b;
+    if (_state == null) return;
+    for (final other in _cells) {
+      other.controller.theme = b.theme;
+    }
     _save();
   }
 
-  void _drawingsChanged(DrawingSet set) {
-    final id = _drawn;
+  // Drawings.
+
+  Future<DrawingSet?> _readDrawings(String key) => _reading[key] ??=
+          _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
+              .whenComplete(() {
+        _reading.remove(key); // not returned: it would wait for itself
+      });
+
+  /// Reads what chart [c] shows of symbol [id], unless it is there.
+  Future<void> _needDrawings(ChartCell c, String id) => Future.wait([
+        if (!_price.containsKey(id))
+          _readDrawings('drawings/$id').then((all) {
+            if (all == null || _price.containsKey(id)) return;
+            final parts = splitDrawings(all);
+            _price[id] = parts.price;
+            _panes[(0, id)] ??= parts.panes;
+          }),
+        if (c.index > 0 && !_panes.containsKey((c.index, id)))
+          _readDrawings('paneDrawings/${c.index}/$id').then((all) {
+            if (all != null) _panes[(c.index, id)] ??= splitDrawings(all).panes;
+          }),
+      ]);
+
+  DrawingSet _drawingsOf(int chart, String id) => joinDrawings(
+      _price[id] ?? const DrawingSet(),
+      _panes[(chart, id)] ?? const DrawingSet());
+
+  static bool _same(DrawingSet a, DrawingSet b) {
+    final x = a.drawings, y = b.drawings;
+    var same = x.length == y.length;
+    for (var i = 0; same && i < x.length; i++) {
+      same = identical(x[i], y[i]);
+    }
+    return same;
+  }
+
+  void _drawingsChanged(ChartCell c, DrawingSet set) {
+    final id = c.drawn;
     if (id == null) return;
-    _drawings[id] = set;
-    _saver.save('drawings/$id', () => _drawings[id]!.toJson());
+    final before = splitDrawings(_drawingsOf(c.index, id));
+    final now = splitDrawings(set);
+    _price[id] = now.price;
+    _panes[(c.index, id)] = now.panes;
+    final shared = !_same(before.price, now.price);
+    if (shared || c.index == 0) {
+      _saver.save('drawings/$id', () => _drawingsOf(0, id).toJson());
+    }
+    if (c.index > 0 && !_same(before.panes, now.panes)) {
+      _saver.save(
+          'paneDrawings/${c.index}/$id', () => _panes[(c.index, id)]!.toJson());
+    }
+    if (!shared) return;
+    for (final other in _cells) {
+      if (other != c && other.drawn == id) {
+        other.controller.setDrawings(_drawingsOf(other.index, id));
+      }
+    }
   }
 
   // Symbols.
 
-  void _clear() {
-    _c
-      ..setBars(const [])
-      ..setDrawings(const DrawingSet());
-  }
-
-  /// Opens the symbol of the state; if the source does not know it, the first
-  /// one of the list, or else of the source.
-  Future<void> _first() async {
-    final run = ++_run, source = widget.source, state = _state!;
-    setState(() => _noSymbol = LoadStatus.loading);
+  /// Opens the symbols of [cells]. For one the source does not know: the
+  /// first one of the list, or else of the source.
+  Future<void> _first(List<ChartCell> cells) async {
+    final source = widget.source, state = _state!;
+    final runs = {for (final c in cells) c: ++c.run};
+    List<ChartCell> live() => [
+          for (final c in cells)
+            if (c.run == runs[c]) c
+        ];
+    String? wanted(ChartCell c) => _state!.charts[c.index].symbol;
+    setState(() {
+      for (final c in cells) {
+        c.noSymbol = LoadStatus.loading;
+      }
+    });
     try {
-      final wanted = state.symbol;
-      for (final s in await source
-          .lookup({if (wanted != null) wanted, ...state.recent}.toList())) {
-        if (run != _run) return;
+      final ids = {
+        for (final c in cells)
+          if (wanted(c) case final id?) id,
+        ...state.recent
+      };
+      final found = await source.lookup(ids.toList());
+      if (live().isEmpty) return;
+      for (final s in found) {
         _infos[s.id] = s;
       }
-      var first = _infos[wanted];
-      final ids = state.list.ids.toList();
-      if (run == _run && first == null && ids.isNotEmpty) {
-        final known = {for (final s in await source.lookup(ids)) s.id: s};
-        first = known[ids.where(known.containsKey).firstOrNull];
+      SymbolInfo? other;
+      if (live().any((c) => _infos[wanted(c)] == null)) {
+        final ids = state.list.ids.toList();
+        if (ids.isNotEmpty) {
+          final known = {for (final s in await source.lookup(ids)) s.id: s};
+          other = known[ids.where(known.containsKey).firstOrNull];
+        }
+        if (other == null && live().isNotEmpty) {
+          other = (await source.search('')).firstOrNull;
+        }
       }
-      if (run == _run && first == null) {
-        first = (await source.search('')).firstOrNull;
-      }
-      if (run != _run) return;
-      if (first == null) {
-        setState(() => _noSymbol = LoadStatus.empty);
-      } else {
-        await _open(first);
+      for (final c in live()) {
+        final first = _infos[wanted(c)] ?? other;
+        if (first == null) {
+          setState(() => c.noSymbol = LoadStatus.empty);
+          continue;
+        }
+        _infos[first.id] = first;
+        _set(c == _active
+            ? _state!.opened(first.id)
+            : _state!.withChart(
+                c.index, _state!.charts[c.index].copyWith(symbol: first.id)));
+        unawaited(_open(c, first));
       }
     } catch (e, s) {
-      if (run != _run) return;
+      final failed = live();
+      if (failed.isEmpty) return;
       _report(e, s);
-      setState(() => _noSymbol = LoadStatus.failed);
+      setState(() {
+        for (final c in failed) {
+          c.noSymbol = LoadStatus.failed;
+        }
+      });
     }
   }
 
-  Future<void> _open(SymbolInfo s) async {
-    if (s == _loader.symbol && _loader.status != LoadStatus.failed) {
-      _run++; // another one may be on its way
-      if (_state!.symbol != s.id) _set(_state!.opened(s.id));
-      return;
-    }
-    final run = ++_run;
+  /// The user picked [s], for the active chart or for all.
+  void _pick(SymbolInfo s) {
+    final cells = _state!.sync.symbol ? [..._cells] : [_active];
     _infos[s.id] = s;
-    _set(_state!.opened(s.id));
-    final drawings = _drawings[s.id] ??
-        await _load('drawings/${s.id}',
-            (json) => DrawingSet.fromJson(json, _c.drawingTools));
-    if (run != _run) return;
-    if (drawings != null) _drawings[s.id] = drawings;
-    _drawn = s.id;
-    _noSymbol = null;
-    _c.setDrawings(drawings ?? const DrawingSet());
-    final t = _timeframe();
-    if (t != _state!.timeframe) {
-      _set(_state!.withChart(0, _state!.chart.copyWith(timeframe: t)));
+    _set(_state!.opened(s.id, charts: {for (final c in cells) c.index}));
+    for (final c in cells) {
+      if (c.started) _open(c, s);
     }
-    unawaited(_loader.open(s, t));
+  }
+
+  Future<void> _open(ChartCell c, SymbolInfo s) async {
+    final run = ++c.run; // another one may be on its way
+    if (s == c.loader.symbol && c.loader.status != LoadStatus.failed) return;
+    await _needDrawings(c, s.id);
+    if (run != c.run) return;
+    c
+      ..drawn = s.id
+      ..noSymbol = null
+      ..controller.setDrawings(_drawingsOf(c.index, s.id));
+    final setup = _state!.charts[c.index], t = _timeframe(setup);
+    if (t != setup.timeframe) {
+      _set(_state!.withChart(c.index, setup.copyWith(timeframe: t)));
+    }
+    unawaited(c.loader.open(s, t));
   }
 
   /// The user's, if the source can serve it.
-  Timeframe _timeframe() => ChartLoader.offered(widget.source, [
-        if (_state!.timeframe case final t?) t,
+  Timeframe _timeframe(ChartSetup setup) => ChartLoader.offered(widget.source, [
+        if (setup.timeframe case final t?) t,
         if (widget.initialTimeframe case final t?) t,
         Timeframe.minutes(15),
         Timeframe(BarUnit.day, 1),
@@ -313,9 +544,17 @@ class _TradingTerminalState extends State<TradingTerminal> {
       ]).first;
 
   void _pickTimeframe(Timeframe t) {
-    _set(_state!.withChart(0, _state!.chart.copyWith(timeframe: t)));
-    final s = _loader.symbol;
-    if (s != null && t != _loader.timeframe) _loader.open(s, t);
+    var state = _state!;
+    final cells = state.sync.interval ? [..._cells] : [_active];
+    for (final c in cells) {
+      state = state.withChart(
+          c.index, state.charts[c.index].copyWith(timeframe: t));
+    }
+    _set(state);
+    for (final c in cells) {
+      final s = c.loader.symbol;
+      if (s != null && t != c.loader.timeframe) c.loader.open(s, t);
+    }
   }
 
   // Search.
@@ -338,7 +577,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         logoBuilder: widget.logoBuilder,
         onError: _report);
     _finding = false;
-    if (mounted && s != null) await _open(s);
+    if (mounted && s != null) _pick(s);
   }
 
   void _add() => showSymbolSearch(_inside.currentContext!,
@@ -375,7 +614,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         keys.isControlPressed ||
         keys.isMetaPressed ||
         keys.isAltPressed ||
-        _c.activeTool != null ||
+        _active.controller.activeTool != null ||
         // A text field among the app's own actions.
         FocusManager.instance.primaryFocus?.context
                 ?.findAncestorWidgetOfExactType<EditableText>() !=
@@ -388,25 +627,102 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   // Layout.
 
-  int? _precision;
-  late PriceFormatter _format;
+  Widget _body(BuildContext context) {
+    final state = _state!, many = _cells.length > 1;
+    return Column(key: _inside, children: [
+      if (_phone && many)
+        _ChartTabs(names: [
+          for (final c in _cells)
+            c.loader.symbol?.name ?? state.charts[c.index].symbol ?? ''
+        ], active: state.active, onTap: (i) => _activate(i, focus: true)),
+      Expanded(
+        child: SplitView(
+            layout: state.layout,
+            only: _phone || state.maximized ? state.active : null,
+            onLayout: (l) => _set(_state!.copyWith(layout: l)),
+            chartBuilder: (context, i) =>
+                _chart(context, _cells[i], header: many && !_phone)),
+      ),
+    ]);
+  }
 
-  /// The same function while the precision is the same: the chart makes new
-  /// painters for another one.
-  PriceFormatter _formatter() {
-    final digits = _loader.symbol?.precision ?? 2;
-    if (digits != _precision) {
-      _precision = digits;
-      _format = (p) => p.toStringAsFixed(digits);
-    }
-    return _format;
+  Widget _chart(BuildContext context, ChartCell c, {required bool header}) {
+    final state = _state!, active = c.index == state.active;
+    final height = header ? _ChartHeader.heightOf(context) : 0.0;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+          border: header && active && !state.maximized
+              ? Border.all(color: UiColors.of(context).accent)
+              : null),
+      // Not a column: a chart can be lower than its header.
+      child: Stack(children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: height,
+          bottom: 0,
+          child: ChartArea(
+            key: c.area,
+            controller: c.controller,
+            registry: widget.registry,
+            autofocus: active,
+            timeZoneOffset: widget.timeZoneOffset,
+            onNeedHistory: (_) => c.loader.loadOlder(),
+            priceFormatter: c.format,
+            onDrawingsChanged: (set) => _drawingsChanged(c, set),
+            clock: widget.clock,
+            overlay: _Status(
+                status: c.noSymbol ?? c.loader.status,
+                name: c.noSymbol == null
+                    ? c.loader.symbol?.name ?? ''
+                    : state.charts[c.index].symbol ?? '',
+                onRetry: () => c.noSymbol == null
+                    ? c.loader.open(c.loader.symbol!, c.loader.timeframe!)
+                    : _first([c])),
+          ),
+        ),
+        // On top: it hears a press before the chart, which then finds the
+        // chosen tool when it handles that press.
+        Positioned(
+          left: 0,
+          right: 0,
+          top: height,
+          bottom: 0,
+          child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => _activate(c.index)),
+        ),
+        if (header)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: height,
+            child: _ChartHeader(
+                name:
+                    c.loader.symbol?.name ?? state.charts[c.index].symbol ?? '',
+                timeframe:
+                    (c.loader.timeframe ?? state.charts[c.index].timeframe)
+                            ?.label ??
+                        '',
+                active: active,
+                maximized: state.maximized,
+                onTap: () => _activate(c.index, focus: true),
+                onMaximize: () {
+                  _set(_state!.copyWith(maximized: !_state!.maximized));
+                  _startShown();
+                }),
+          ),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = _state;
     if (state == null) return ColoredBox(color: Color(_c.theme.background));
-    final loader = _loader;
+    final loader = _active.loader;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -414,7 +730,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       child: TradingChartScaffold(
         // Another source closes the panels about the old one.
         key: ObjectKey(widget.source),
-        controller: _c,
+        controller: _active.controller,
         title: loader.symbol?.name ?? '',
         onTitle: _find,
         timeframeBuilder: (_) => TimeframeBar(
@@ -432,32 +748,180 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onChange: (change) => _set(change(_state!)),
             onOpen: (s) {
               close();
-              _open(s);
+              _pick(s);
             },
             onAdd: _add,
             logoBuilder: widget.logoBuilder,
             onError: _report),
-        overlay: _Status(
-            key: _inside,
-            status: _noSymbol ?? loader.status,
-            name: _noSymbol == null
-                ? loader.symbol?.name ?? ''
-                : state.symbol ?? '',
-            onRetry: () => _noSymbol == null
-                ? loader.open(loader.symbol!, loader.timeframe!)
-                : _first()),
+        bodyBuilder: _body,
         families: widget.families,
         indicators: widget.indicators,
         registry: widget.registry,
         prefs: state.prefs,
         onPrefsChanged: (p) => _set(_state!.copyWith(prefs: p)),
         translate: widget.translate,
-        actions: widget.actions,
-        timeZoneOffset: widget.timeZoneOffset,
-        onNeedHistory: (_) => loader.loadOlder(),
-        priceFormatter: _formatter(),
-        onDrawingsChanged: _drawingsChanged,
-        clock: widget.clock,
+        actions: [
+          LayoutButton(
+              layout: state.layout,
+              sync: state.sync,
+              onLayout: _setLayout,
+              onSync: _setSync),
+          ...widget.actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// The line over one of several charts: what it shows, and a button to make it
+/// fill the screen.
+class _ChartHeader extends StatelessWidget {
+  const _ChartHeader(
+      {required this.name,
+      required this.timeframe,
+      required this.active,
+      required this.maximized,
+      required this.onTap,
+      required this.onMaximize});
+
+  final String name;
+  final String timeframe;
+  final bool active;
+  final bool maximized;
+  final VoidCallback onTap;
+  final VoidCallback onMaximize;
+
+  static const _font = 12.0;
+
+  static double heightOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_font).ceilToDouble() + 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    final label = uiTr(context, maximized ? 'Show all charts' : 'Maximize');
+    return Stack(fit: StackFit.expand, children: [
+      Semantics(
+        button: true,
+        selected: active,
+        label: '$name $timeframe',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: UiPressable(
+          onTap: onTap,
+          builder: (_, hot) => Container(
+            color: hot ? c.panel : c.background,
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 8, right: 28),
+            child: Text('$name  $timeframe',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: _font, color: active ? c.accent : c.faint)),
+          ),
+        ),
+      ),
+      if (active)
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: UiTooltip(
+            label,
+            child: Semantics(
+              button: true,
+              label: label,
+              onTap: onMaximize,
+              excludeSemantics: true,
+              child: UiPressable(
+                key: const ValueKey('maximize'),
+                onTap: onMaximize,
+                builder: (_, hot) => Container(
+                  width: 28,
+                  color: hot ? c.hover : null,
+                  alignment: Alignment.center,
+                  child: UiIcon(maximized ? UiIcons.restore : UiIcons.maximize,
+                      size: 14, color: c.text),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// On phones one chart is on the screen: a button for each.
+class _ChartTabs extends StatefulWidget {
+  const _ChartTabs(
+      {required this.names, required this.active, required this.onTap});
+
+  final List<String> names;
+  final int active;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<_ChartTabs> createState() => _ChartTabsState();
+}
+
+class _ChartTabsState extends State<_ChartTabs> {
+  final _current = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_ChartTabs old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) _reveal();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = _current.currentContext;
+        if (context != null) Scrollable.ensureVisible(context, alignment: 0.5);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return DecoratedBox(
+      decoration:
+          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+      child: SizedBox(
+        width: double.infinity,
+        height: math.max(44, MediaQuery.textScalerOf(context).scale(26)),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, name) in widget.names.indexed)
+              KeyedSubtree(
+                key: i == widget.active ? _current : null,
+                child: Semantics(
+                  key: ValueKey('chart ${i + 1}'),
+                  button: true,
+                  selected: i == widget.active,
+                  label: '${i + 1} $name',
+                  onTap: () => widget.onTap(i),
+                  excludeSemantics: true,
+                  child: UiPressable(
+                    onTap: () => widget.onTap(i),
+                    builder: (_, hot) => Container(
+                      color: hot ? c.hover : null,
+                      constraints: const BoxConstraints(minWidth: 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      child: Text('${i + 1} $name',
+                          style: TextStyle(
+                              color: i == widget.active ? c.accent : c.text)),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }
@@ -466,10 +930,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
 /// Says over the chart why there are no bars.
 class _Status extends StatefulWidget {
   const _Status(
-      {super.key,
-      required this.status,
-      required this.name,
-      required this.onRetry});
+      {required this.status, required this.name, required this.onRetry});
 
   final LoadStatus status;
   final String name;
@@ -526,27 +987,31 @@ class _StatusState extends State<_Status> {
     return IgnorePointer(
       ignoring: !failed,
       child: Center(
-        child: Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-              color: c.panel,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(8)),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Semantics(
-                liveRegion: true,
-                child: Text(text, textAlign: TextAlign.center)),
-            if (failed) ...[
-              const SizedBox(height: 10),
-              UiButton(
-                  label: 'Retry',
-                  showLabel: true,
-                  primary: true,
-                  onTap: widget.onRetry),
-            ],
-          ]),
-        ),
+        // Small charts show it smaller.
+        child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 280),
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                  color: c.panel,
+                  border: Border.all(color: c.border),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Semantics(
+                    liveRegion: true,
+                    child: Text(text, textAlign: TextAlign.center)),
+                if (failed) ...[
+                  const SizedBox(height: 10),
+                  UiButton(
+                      label: 'Retry',
+                      showLabel: true,
+                      primary: true,
+                      onTap: widget.onRetry),
+                ],
+              ]),
+            )),
       ),
     );
   }
