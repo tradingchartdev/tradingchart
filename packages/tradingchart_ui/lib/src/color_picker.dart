@@ -137,6 +137,7 @@ class UiColorButton extends StatelessWidget {
     required this.label,
     required this.color,
     this.child,
+    this.wrap,
     this.onStart,
     required this.onChanged,
     this.onEnd,
@@ -147,6 +148,9 @@ class UiColorButton extends StatelessWidget {
 
   /// Shown above the colour, such as an icon that says what it colours.
   final Widget? child;
+
+  /// Goes around the picker's panel, such as one that closes it.
+  final Widget Function(Widget panel)? wrap;
   final VoidCallback? onStart;
   final ValueChanged<int> onChanged;
   final VoidCallback? onEnd;
@@ -155,15 +159,16 @@ class UiColorButton extends StatelessWidget {
   Widget build(BuildContext context) => UiButton(
         label: label,
         onTap: () => showUiPanel<void>(context,
-            anchor: globalRect(context),
-            width: 260,
-            builder: (_) => UiPanelBody(
-                title: label,
-                child: UiColorPicker(
-                    color: color,
-                    onStart: onStart,
-                    onChanged: onChanged,
-                    onEnd: onEnd))),
+            anchor: globalRect(context), width: 260, builder: (_) {
+          final panel = UiPanelBody(
+              title: label,
+              child: UiColorPicker(
+                  color: color,
+                  onStart: onStart,
+                  onChanged: onChanged,
+                  onEnd: onEnd));
+          return wrap?.call(panel) ?? panel;
+        }),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (child != null) child!,
           Container(

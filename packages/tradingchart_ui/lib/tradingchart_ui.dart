@@ -5,10 +5,15 @@ export 'package:tradingchart_widget/tradingchart_widget.dart';
 
 export 'src/basics.dart';
 export 'src/color_picker.dart';
+export 'src/drawing_settings.dart';
 export 'src/drawing_toolbar.dart';
 export 'src/icons.dart';
+export 'src/live_drawing.dart';
 export 'src/panel.dart';
 export 'src/prefs.dart';
+export 'src/style_bar.dart' show DrawingStyleBar;
+export 'src/style_parts.dart';
 export 'src/tools.dart';
+export 'src/ui_float.dart';
 export 'src/ui_select.dart';
 export 'src/ui_theme.dart';
