@@ -23,19 +23,26 @@ final class WatchSymbol extends WatchEntry {
 
 /// A heading; it holds the symbols up to the next one.
 final class WatchSection extends WatchEntry {
-  const WatchSection(this.name, this.color);
+  const WatchSection(this.name, this.color, {this.folded = false});
 
+  /// A list has each name once.
   final String name;
 
   /// ARGB.
   final int color;
 
-  @override
-  bool operator ==(Object other) =>
-      other is WatchSection && other.name == name && other.color == color;
+  /// Its symbols are hidden.
+  final bool folded;
 
   @override
-  int get hashCode => Object.hash(name, color);
+  bool operator ==(Object other) =>
+      other is WatchSection &&
+      other.name == name &&
+      other.color == color &&
+      other.folded == folded;
+
+  @override
+  int get hashCode => Object.hash(name, color, folded);
 
   @override
   String toString() => 'WatchSection($name)';
@@ -45,8 +52,8 @@ final class WatchSection extends WatchEntry {
 final class Watchlist {
   const Watchlist(this.name, [this.entries = const []]);
 
-  /// Throws [FormatException] for wrong types, a symbol that is there twice
-  /// and more than [maxEntries].
+  /// Throws [FormatException] for wrong types. Leaves out repeated symbols and
+  /// sections, and what is more than [maxEntries].
   factory Watchlist.fromJson(Object? json) {
     if (json is! Map<String, Object?>) {
       throw const FormatException('a watchlist must be a JSON object');
@@ -57,19 +64,18 @@ final class Watchlist {
       for (final e in raw)
         switch (e) {
           final String id when id.isNotEmpty => WatchSymbol(id),
-          final Map<String, Object?> s =>
-            WatchSection(readField<String>(s, 'section'), readInt(s, 'color')),
+          final Map<String, Object?> s => WatchSection(
+              readField<String>(s, 'section'), readInt(s, 'color'),
+              folded: s['folded'] != null && readField<bool>(s, 'folded')),
           _ => throw FormatException('not a watchlist entry: $e'),
         }
     ];
-    final symbols = entries.whereType<WatchSymbol>();
-    if (symbols.toSet().length != symbols.length) {
-      throw const FormatException('a symbol is in the watchlist twice');
-    }
-    if (entries.length > maxEntries) {
-      throw const FormatException('more than $maxEntries entries');
-    }
-    return Watchlist(name, entries);
+    final seen = <Object>{};
+    bool isNew(WatchEntry e) => seen.add(switch (e) {
+          WatchSymbol() => e,
+          WatchSection(:final name) => name,
+        });
+    return Watchlist(name, entries.where(isNew).take(maxEntries).toList());
   }
 
   static const maxEntries = 1000;
@@ -110,9 +116,10 @@ final class Watchlist {
           for (final e in entries)
             switch (e) {
               WatchSymbol(:final id) => id,
-              WatchSection(:final name, :final color) => {
+              WatchSection(:final name, :final color, :final folded) => {
                   'section': name,
-                  'color': color
+                  'color': color,
+                  if (folded) 'folded': true,
                 },
             }
         ],

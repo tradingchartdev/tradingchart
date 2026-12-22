@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
@@ -18,7 +19,7 @@ class ChartLoader extends ChangeNotifier {
   final TradingChartController controller;
   final void Function(Object e, StackTrace s) onError;
 
-  /// Pages a first load or a filled gap may take.
+  /// Pages a first load that has a bar, or a filled gap, may take.
   static const _maxPages = 10;
 
   /// Built timeframes start with this many bars, if the pages allow.
@@ -54,6 +55,9 @@ class ChartLoader extends ChangeNotifier {
   /// Prices that wait for the bars before them; null: none need to.
   List<PriceTick>? _held;
   Timer? _again;
+
+  /// Between two tries to load older bars.
+  Timer? _pause;
   int _fills = 0;
 
   bool get _built => _from != _timeframe;
@@ -112,7 +116,7 @@ class ChartLoader extends ChangeNotifier {
 
   Future<void> _load(int run) async {
     try {
-      for (var page = 0; page < _maxPages && !_ended; page++) {
+      for (var page = 1; !_ended; page++) {
         await _older(run);
         if (run != _run) return;
         final n = controller.bars.length;
@@ -120,7 +124,7 @@ class ChartLoader extends ChangeNotifier {
           _release();
           _set(LoadStatus.ready);
         }
-        if (n > 0 && (!_built || n >= _firstBars)) break;
+        if (n > 0 && (!_built || n >= _firstBars || page >= _maxPages)) break;
       }
       if (_status == LoadStatus.loading) {
         _set(LoadStatus.empty);
@@ -182,14 +186,27 @@ class ChartLoader extends ChangeNotifier {
   }
 
   /// For [TradingChart.onNeedHistory]: at least one more bar on the left, if
-  /// there is one. Errors go through, so the chart asks again later.
+  /// there is one. After an error it tries again, like a broken stream.
   Future<void> loadOlder() => Future.any([_loadOlder(_run), _switched.future]);
 
   Future<void> _loadOlder(int run) async {
     await _firstLoad;
-    final n = controller.bars.length;
-    while (run == _run && !_ended && controller.bars.length == n) {
-      await _older(run);
+    if (run != _run || controller.bars.isEmpty) return;
+    final first = controller.bars.time(0);
+    var tries = 0;
+    while (run == _run && !_ended && controller.bars.time(0) == first) {
+      try {
+        await _older(run);
+        tries = 0;
+      } catch (e, stack) {
+        if (run != _run) return;
+        if (tries == 0) onError(e, stack);
+        final waited = Completer<void>();
+        _pause =
+            Timer(Duration(seconds: math.min(30, 2 << tries)), waited.complete);
+        tries = math.min(tries + 1, 4);
+        await waited.future; // for ever after a switch; [_switched] is not
+      }
     }
   }
 
@@ -279,6 +296,7 @@ class ChartLoader extends ChangeNotifier {
     _live?.close();
     _again?.cancel();
     _again = null;
+    _pause?.cancel();
     _firstLoad = null;
   }
 

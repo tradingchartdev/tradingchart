@@ -32,7 +32,8 @@ class SlowStorage extends MemoryStorage {
 void main() {
   final state = TerminalState(
     watchlists: const [
-      Watchlist('A', [WatchSymbol('X'), WatchSection('S', 0xFF00FF00)]),
+      Watchlist(
+          'A', [WatchSymbol('X'), WatchSection('S', 0xFF00FF00, folded: true)]),
       Watchlist('B'),
     ],
     openList: 1,
@@ -41,7 +42,6 @@ void main() {
     recent: const ['X', 'Y'],
     favoriteTimeframes: [Timeframe.minutes(1)],
     customTimeframes: [Timeframe.minutes(7)],
-    folded: const {'S'},
     prefs: const ChartUiPrefs(leftOpen: false),
     template: const {'type': 'template'},
   );
@@ -126,12 +126,14 @@ void main() {
       expect(storage.writes, hasLength(3));
     });
 
-    testWidgets('nothing is written before it was read', (tester) async {
+    testWidgets('nothing is written while it is read', (tester) async {
       make();
+      final loading = saver.load('k', parse);
       saver.save('k', () => 1);
-      await saver.flush();
+      final saving = saver.flush();
       expect(storage.writes, isEmpty);
-      await saver.load('k', parse);
+      await loading;
+      await saving;
       await saver.flush();
       expect(storage.values, {'k': '1'});
     });
@@ -154,10 +156,12 @@ void main() {
       storage.values['k'] = '{broken';
       storage.writeError = 'disk full';
       expect(await saver.load('k', parse), isNull);
-      storage.writeError = null;
       saver.save('k', () => 1);
       await saver.flush();
-      expect(storage.values['k'], '{broken');
+      expect(storage.values, {'k': '{broken'});
+      storage.writeError = null;
+      await saver.flush();
+      expect(storage.values, {'k': '1', 'k.bad': '{broken'});
 
       storage.values['r'] = '7';
       storage.readError = 'locked';
@@ -165,7 +169,24 @@ void main() {
       saver.save('r', () => 1);
       await saver.flush();
       expect(storage.values['r'], '7');
-      expect(errors, hasLength(3));
+      expect(errors, hasLength(5));
+    });
+
+    testWidgets('a failed read is made up for with the next change',
+        (tester) async {
+      make();
+      storage
+        ..values['old'] = '7'
+        ..readError = 'busy';
+      await saver.load('old', parse);
+      await saver.load('new', parse);
+      storage.readError = null;
+      saver
+        ..save('old', () => 1)
+        ..save('new', () => 2);
+      await saver.flush();
+      expect(storage.values, {'old.bad': '7', 'old': '1', 'new': '2'});
+      expect(errors, ['busy', 'busy']);
     });
 
     testWidgets('a failed write is tried with the next change', (tester) async {

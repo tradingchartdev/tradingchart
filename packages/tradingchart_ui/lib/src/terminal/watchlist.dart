@@ -42,7 +42,7 @@ class WatchlistPanel extends StatefulWidget {
       {super.key,
       required this.source,
       required this.state,
-      required this.onState,
+      required this.onChange,
       required this.onOpen,
       required this.onAdd,
       this.logoBuilder,
@@ -50,7 +50,10 @@ class WatchlistPanel extends StatefulWidget {
 
   final SymbolSource source;
   final TerminalState state;
-  final ValueChanged<TerminalState> onState;
+
+  /// The user changed something: apply it to the newest state.
+  final void Function(TerminalState Function(TerminalState now) change)
+      onChange;
   final ValueChanged<SymbolInfo> onOpen;
 
   /// The user wants to add symbols to the open list.
@@ -82,6 +85,9 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   /// Index of the row the arrow keys are at.
   int _marked = 0;
+
+  /// The rows as they are on the screen; newer prices may sort otherwise.
+  List<WatchEntry> _rows = const [];
 
   // Where the last press went down, and how far it moved since.
   Offset _pressedAt = Offset.zero;
@@ -198,13 +204,13 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       if (_streamed.contains(id)) _quote(id).value = q;
     }
     if (_sort == null || _sort == _Column.symbol) return;
-    if (_sortTimer?.isActive ?? false) {
-      _resort = true;
-      return;
-    }
-    setState(() {});
+    _sortTimer?.isActive ?? false ? _resort = true : _sortNow();
+  }
+
+  void _sortNow() {
+    setState(() => _resort = false);
     _sortTimer = Timer(const Duration(seconds: 1), () {
-      if (_resort) setState(() => _resort = false);
+      if (_resort) _sortNow();
     });
   }
 
@@ -222,10 +228,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     var folded = false;
     for (final (i, e) in _entries.indexed) {
       switch (e) {
-        case WatchSection(:final name):
+        case WatchSection():
           close();
           shown.add(i);
-          folded = _state.folded.contains(name);
+          folded = e.folded;
         case WatchSymbol():
           if (!folded) part.add(i);
       }
@@ -271,8 +277,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   // Changes.
 
-  void _setEntries(List<WatchEntry> entries) =>
-      widget.onState(_state.withList(Watchlist(_state.list.name, entries)));
+  void _change(Watchlist Function(Watchlist now) change) =>
+      widget.onChange((s) => s.withList(change(s.list)));
 
   /// [to] counts the row before it is taken out.
   void _move(int from, int to) {
@@ -281,8 +287,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     final start = shown[from];
     var end = start + 1;
     // A folded section takes its symbols along.
-    if (entries[start] case WatchSection(:final name)
-        when _state.folded.contains(name)) {
+    if (entries[start] case WatchSection(folded: true)) {
       while (end < entries.length && entries[end] is WatchSymbol) {
         end++;
       }
@@ -293,63 +298,39 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     entries
       ..removeRange(start, end)
       ..insertAll(target > start ? target - block.length : target, block);
-    _setEntries(entries);
+    _change((l) => Watchlist(l.name, entries));
   }
 
-  /// Finds [e] again: the list may have changed while a menu was open.
-  void _remove(WatchEntry e) => _setEntries([
-        for (final old in _entries)
-          if (old != e) old
-      ]);
+  /// Puts [by] in the place of [e], or takes it out. Finds it by itself: the
+  /// list may have changed while a menu was open.
+  void _replace(WatchEntry e, [WatchEntry? by]) =>
+      _change((l) => Watchlist(l.name, [
+            for (final old in l.entries)
+              if (old != e) old else if (by != null) by
+          ]));
 
-  void _renameSection(WatchSection e, String name) {
-    final folded = _state.folded;
-    widget.onState(_state
-        .withList(Watchlist(_state.list.name, [
-          for (final old in _entries)
-            old == e ? WatchSection(name, e.color) : old
-        ]))
-        .copyWith(
-            folded: folded.contains(e.name)
-                ? {
-                    ...folded.difference({e.name}),
-                    name
-                  }
-                : folded));
-  }
-
-  void _fold(String name) => widget.onState(_state.copyWith(
-      folded: _state.folded.contains(name)
-          ? _state.folded.difference({name})
-          : {..._state.folded, name}));
-
-  void _moveToList(WatchSymbol e, int list) {
-    final lists = [..._state.watchlists];
-    if (list >= lists.length || !_hasRoom(lists[list], e)) return;
-    lists[list] = lists[list].added(e);
-    final from = _state.openList;
-    lists[from] = Watchlist(lists[from].name, [
-      for (final old in lists[from].entries)
-        if (old != e) old
-    ]);
-    widget.onState(_state.copyWith(watchlists: lists));
-  }
+  void _moveToList(WatchSymbol e, int to) => widget.onChange((s) {
+        final from = s.openList, lists = [...s.watchlists];
+        if (to >= lists.length || !_hasRoom(lists[to], e)) return s;
+        lists[to] = lists[to].added(e);
+        final at = lists[from].entries.indexOf(e);
+        if (at >= 0) lists[from] = lists[from].removedAt(at);
+        return s.copyWith(watchlists: lists);
+      });
 
   static bool _hasRoom(Watchlist l, WatchEntry e) =>
       l.entries.length < Watchlist.maxEntries || l.entries.contains(e);
 
-  void _tap(int row) {
+  void _tap(int row, WatchEntry e) {
     _marked = row;
     _focus.requestFocus();
-    _activate(row);
+    _activate(e);
   }
 
-  void _activate(int row) {
-    final shown = _shown();
-    if (row >= shown.length) return;
-    switch (_entries[shown[row]]) {
-      case WatchSection(:final name):
-        _fold(name);
+  void _activate(WatchEntry e) {
+    switch (e) {
+      case WatchSection():
+        _replace(e, WatchSection(e.name, e.color, folded: !e.folded));
       case WatchSymbol(:final id):
         if (_known[id] case final s?) widget.onOpen(s);
     }
@@ -365,11 +346,13 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     };
     if (by == null) return KeyEventResult.ignored;
     if (by == 0) {
-      if (e is KeyDownEvent) _activate(_marked);
+      if (e is KeyDownEvent && _marked < _rows.length) {
+        _activate(_rows[_marked]);
+      }
       return KeyEventResult.handled;
     }
-    setState(() =>
-        _marked = (_marked + by).clamp(0, math.max(0, _shown().length - 1)));
+    setState(
+        () => _marked = (_marked + by).clamp(0, math.max(0, _rows.length - 1)));
     scrollToRow(_scroll, _marked, _extent(context));
     return KeyEventResult.handled;
   }
@@ -382,8 +365,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         UiMenuItem('Rename',
             icon: UiIcons.pencil,
             onTap: () => _askSection(
-                context, 'Rename', e.name, (name) => _renameSection(e, name))),
-      UiMenuItem('Remove', icon: UiIcons.trash, onTap: () => _remove(e)),
+                context,
+                'Rename',
+                e.name,
+                (name) => _replace(
+                    e, WatchSection(name, e.color, folded: e.folded)))),
+      UiMenuItem('Remove', icon: UiIcons.trash, onTap: () => _replace(e)),
       if (e is WatchSymbol)
         for (final (i, l) in _state.watchlists.indexed)
           if (i != _state.openList)
@@ -400,24 +387,20 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         UiMenuItem(l.name,
             translated: true,
             checked: i == _state.openList,
-            onTap: () => widget.onState(_state.copyWith(openList: i))),
+            onTap: () => widget.onChange((s) => s.copyWith(openList: i))),
       UiMenuItem('New list',
           icon: UiIcons.plus,
           onTap: () => _askName(
               context,
               'New list',
               '',
-              (name) => widget.onState(_state.copyWith(
-                  watchlists: [..._state.watchlists, Watchlist(name)],
-                  openList: _state.watchlists.length)))),
+              (name) => widget.onChange((s) => s.copyWith(
+                  watchlists: [...s.watchlists, Watchlist(name)],
+                  openList: s.watchlists.length)))),
       UiMenuItem('Rename list',
           icon: UiIcons.pencil,
-          onTap: () => _askName(
-              context,
-              'Rename list',
-              _state.list.name,
-              (name) =>
-                  widget.onState(_state.withList(_state.list.renamed(name))))),
+          onTap: () => _askName(context, 'Rename list', _state.list.name,
+              (name) => _change((l) => l.renamed(name)))),
       UiMenuItem('Delete list',
           icon: UiIcons.trash,
           onTap: lists.length == 1 ? null : () => _askDelete(context)),
@@ -430,9 +413,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   void _addSection(String name) {
-    final n = _entries.whereType<WatchSection>().length;
-    widget.onState(_state.withList(_state.list
-        .added(WatchSection(name, _sectionColors[n % _sectionColors.length]))));
+    _change((l) {
+      final n = l.entries.whereType<WatchSection>().length;
+      return l
+          .added(WatchSection(name, _sectionColors[n % _sectionColors.length]));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -441,12 +426,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   void _askDelete(BuildContext context) {
-    void delete() {
-      final at = _state.openList;
-      widget.onState(_state.copyWith(
-          watchlists: [..._state.watchlists]..removeAt(at),
-          openList: math.max(0, at - 1)));
-    }
+    final at = _state.openList;
+    void delete() => widget.onChange((s) => s.watchlists.length == 1
+        ? s
+        : s.copyWith(
+            watchlists: [...s.watchlists]..removeAt(at),
+            openList: math.max(0, at - 1)));
 
     if (_entries.isEmpty) return delete();
     showUiPanel<void>(context,
@@ -472,7 +457,6 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   void _askSection(BuildContext context, String title, String initial,
           ValueChanged<String> onDone) =>
-      // Folding goes by name.
       _askName(context, title, initial, onDone, taken: {
         for (final s in _entries.whereType<WatchSection>())
           if (s.name != initial) s.name
@@ -618,10 +602,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   Widget _list(BuildContext context, Map<_Column, double> numbers) {
-    final shown = _shown();
+    final rows = _rows = [for (final i in _shown()) _entries[i]];
     final themed = UiTheme.carrier(context);
     final panel = UiColors.of(context).panel;
-    final marked = math.min(_marked, shown.length - 1);
+    final marked = math.min(_marked, rows.length - 1);
     return Focus(
       focusNode: _focus,
       onKeyEvent: _key,
@@ -638,7 +622,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             controller: _scroll,
             padding: EdgeInsets.zero,
             itemExtent: _extent(context),
-            itemCount: shown.length,
+            itemCount: rows.length,
             // onReorderItem needs Flutter 3.41; we support 3.29.
             // ignore: deprecated_member_use
             onReorder: _move,
@@ -648,7 +632,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             proxyDecorator: (child, _, __) =>
                 themed(ColoredBox(color: panel, child: child)),
             itemBuilder: (_, i) {
-              final e = _entries[shown[i]];
+              final e = rows[i];
               return _DragRow(
                 key: ValueKey(switch (e) {
                   WatchSymbol(:final id) => 'watch $id',
@@ -686,7 +670,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         selected: open,
         onLongPress: menu,
         child: UiPressable(
-          onTap: () => _tap(i),
+          onTap: () => _tap(i, e),
           // Otherwise a long press starts a drag, or opens the menu at its
           // end.
           onLongPress: _sort == null ? null : menu,
@@ -718,10 +702,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     final color = Color(s.color);
     return LayoutBuilder(
         builder: (context, box) => Row(children: [
-              UiIcon(
-                  _state.folded.contains(s.name) ? UiIcons.right : UiIcons.down,
-                  size: 14,
-                  color: color),
+              UiIcon(s.folded ? UiIcons.right : UiIcons.down,
+                  size: 14, color: color),
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth * 0.7),

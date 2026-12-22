@@ -240,7 +240,7 @@ class _BenchPageState extends State<BenchPage>
                       : WatchlistPanel(
                           source: _watched,
                           state: _state,
-                          onState: (_) {},
+                          onChange: (_) {},
                           onOpen: (_) {},
                           onAdd: () {},
                           onError: Error.throwWithStackTrace,

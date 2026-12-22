@@ -54,7 +54,8 @@ class TradingTerminal extends StatefulWidget {
   final String? initialSymbol;
   final Timeframe? initialTimeframe;
 
-  /// Default: one empty list.
+  /// Default: one empty list. A symbol or section that is in a list twice
+  /// counts once.
   final List<Watchlist>? initialWatchlists;
 
   // As in TradingChartScaffold.
@@ -181,7 +182,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final lists = widget.initialWatchlists ?? const [];
     setState(() => _state = saved ??
         TerminalState(
-            watchlists: lists.isEmpty ? const [Watchlist('Watchlist')] : lists,
+            watchlists: lists.isEmpty
+                ? const [Watchlist('Watchlist')]
+                : [for (final l in lists) Watchlist.fromJson(l.toJson())],
             symbol: widget.initialSymbol,
             timeframe: widget.initialTimeframe));
     _first();
@@ -303,14 +306,19 @@ class _TradingTerminalState extends State<TradingTerminal> {
           if (_infos[id] case final s?) s
       ];
 
+  bool _finding = false;
+
   Future<void> _find([String typed = '']) async {
     final context = _inside.currentContext;
-    if (context == null) return;
+    if (context == null || _finding) return;
+    _finding = true;
     final s = await showSymbolSearch(context,
         source: widget.source,
         initial: typed,
         recent: _recent,
-        logoBuilder: widget.logoBuilder);
+        logoBuilder: widget.logoBuilder,
+        onError: _report);
+    _finding = false;
     if (mounted && s != null) await _open(s);
   }
 
@@ -319,14 +327,21 @@ class _TradingTerminalState extends State<TradingTerminal> {
       recent: _recent,
       logoBuilder: widget.logoBuilder,
       isAdded: (id) => _state!.list.ids.contains(id),
-      onToggle: _toggle);
+      onToggle: _toggle,
+      onError: _report);
 
   void _toggle(SymbolInfo s) {
     final list = _state!.list, at = list.entries.indexOf(WatchSymbol(s.id));
     if (at < 0 && list.entries.length >= Watchlist.maxEntries) return;
     _infos[s.id] = s;
-    _set(_state!
-        .withList(at < 0 ? list.added(WatchSymbol(s.id)) : list.removedAt(at)));
+    if (at >= 0) return _set(_state!.withList(list.removedAt(at)));
+    // It goes to the last section: let the user see it.
+    final last = list.entries.lastIndexWhere((e) => e is WatchSection);
+    _set(_state!.withList(Watchlist(list.name, [
+      for (final (i, e) in list.entries.indexed)
+        i == last && e is WatchSection ? WatchSection(e.name, e.color) : e,
+      WatchSymbol(s.id),
+    ])));
   }
 
   static final _letter = RegExp(r'^\p{L}$', unicode: true);
@@ -395,7 +410,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         leftBuilder: (_, close) => WatchlistPanel(
             source: widget.source,
             state: state,
-            onState: _set,
+            onChange: (change) => _set(change(_state!)),
             onOpen: (s) {
               close();
               _open(s);

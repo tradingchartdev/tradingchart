@@ -12,7 +12,6 @@ final class TerminalState {
     this.recent = const [],
     List<Timeframe>? favoriteTimeframes,
     this.customTimeframes = const [],
-    this.folded = const {},
     this.prefs = const ChartUiPrefs(),
     this.template,
   })  : assert(watchlists.isNotEmpty),
@@ -51,7 +50,6 @@ final class TerminalState {
           texts('favoriteTimeframes')?.map(Timeframe.parse).toList(),
       customTimeframes:
           texts('customTimeframes')?.map(Timeframe.parse).toList() ?? const [],
-      folded: {...?texts('folded')},
       prefs: json['prefs'] == null
           ? const ChartUiPrefs()
           : ChartUiPrefs.fromJson(json['prefs']),
@@ -78,8 +76,6 @@ final class TerminalState {
   final List<Timeframe> favoriteTimeframes;
   final List<Timeframe> customTimeframes;
 
-  /// Names of folded sections.
-  final Set<String> folded;
   final ChartUiPrefs prefs;
 
   /// The chart's look and indicators, as [ChartTemplate] JSON.
@@ -93,7 +89,6 @@ final class TerminalState {
     List<String>? recent,
     List<Timeframe>? favoriteTimeframes,
     List<Timeframe>? customTimeframes,
-    Set<String>? folded,
     ChartUiPrefs? prefs,
     Map<String, Object?>? template,
   }) =>
@@ -105,7 +100,6 @@ final class TerminalState {
         recent: recent ?? this.recent,
         favoriteTimeframes: favoriteTimeframes ?? this.favoriteTimeframes,
         customTimeframes: customTimeframes ?? this.customTimeframes,
-        folded: folded ?? this.folded,
         prefs: prefs ?? this.prefs,
         template: template ?? this.template,
       );
@@ -129,7 +123,6 @@ final class TerminalState {
         'recent': recent,
         'favoriteTimeframes': [for (final t in favoriteTimeframes) t.text],
         'customTimeframes': [for (final t in customTimeframes) t.text],
-        'folded': folded.toList(),
         'prefs': prefs,
         'template': template,
       };

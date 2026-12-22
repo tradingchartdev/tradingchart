@@ -7,5 +7,5 @@
 - [x] 6 Symbol search
 - [x] 7 Watchlists
 - [x] 8 TradingTerminal, ui 0.4.0
-- [ ] 9 Example, benchmark, docs, review, release
+- [x] 9 Example, benchmark, docs, review, release
 Next: 0.5 split layouts.

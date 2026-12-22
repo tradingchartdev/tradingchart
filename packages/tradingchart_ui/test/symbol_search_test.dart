@@ -49,6 +49,7 @@ void main() {
   late SearchSource source;
   SymbolInfo? chosen;
   late bool closed;
+  late List<Object> errors;
 
   SymbolInfo sym(String id) => source.symbols.firstWhere((s) => s.id == id);
   Finder row(String id) => find.byKey(ValueKey('symbol $id'));
@@ -67,6 +68,7 @@ void main() {
     source = SearchSource(auto: auto);
     chosen = null;
     closed = false;
+    errors = [];
     await tester.pumpWidget(const SizedBox());
     await pumpUi(
         tester,
@@ -78,6 +80,7 @@ void main() {
                       source: source,
                       initial: initial,
                       recent: [for (final id in recent) sym(id)],
+                      onError: (e, _) => errors.add(e),
                       isAdded: added?.contains,
                       onToggle: added == null
                           ? null
@@ -203,6 +206,7 @@ void main() {
     source.asked.last.answer.completeError('no network');
     await settle(tester);
     expect(find.text('Search failed'), findsOneWidget);
+    expect(errors, hasLength(1));
     await tester.tap(button('Retry'));
     await settle(tester);
     expect(source.asked, hasLength(2));

@@ -1,5 +1,5 @@
 name: tradingchart_ui
-description: Ready-made trading screen for tradingchart_widget - drawing toolbar, indicator picker, settings, object tree, top bar and a slot for your instrument list.
+description: Complete trading screen - candlestick chart, symbol search, watchlists, timeframes, 68 drawing tools, 36 indicators and settings. Bring your own prices.
 version: 0.4.0
 homepage: https://flutter.tradingchart.dev
 repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_ui

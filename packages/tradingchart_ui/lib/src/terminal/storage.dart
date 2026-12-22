@@ -59,13 +59,18 @@ class StateSaver {
 
   /// Copies what is stored under [key], for a part that turns out bad later.
   Future<void> backUp(String key) async {
+    _ready.remove(key);
     try {
-      final text = await storage.read(key);
-      if (text != null) await storage.write('$key.bad', text);
+      await _copy(key);
     } catch (e, s) {
-      _ready.remove(key);
-      onError(e, s);
+      onError(e, s); // the next write tries again
     }
+  }
+
+  Future<void> _copy(String key) async {
+    final text = await storage.read(key);
+    if (text != null) await storage.write('$key.bad', text);
+    _ready.add(key);
   }
 
   /// Writes [value] 500 ms after the last change.
@@ -78,11 +83,8 @@ class StateSaver {
   /// Writes everything that changed now.
   Future<void> flush() {
     _timer?.cancel();
-    final values = {
-      for (final MapEntry(:key, :value) in _changed.entries)
-        if (_ready.contains(key)) key: value
-    };
-    values.keys.forEach(_changed.remove);
+    final values = {..._changed};
+    _changed.clear();
     final texts = {
       for (final MapEntry(:key, :value) in values.entries)
         key: jsonEncode(value())
@@ -90,6 +92,8 @@ class StateSaver {
     return _writing = _writing.then((_) async {
       for (final MapEntry(:key, value: text) in texts.entries) {
         try {
+          // It could not be read before: what is there must not get lost.
+          if (!_ready.contains(key)) await _copy(key);
           await storage.write(key, text);
         } catch (e, s) {
           onError(e, s);

@@ -185,6 +185,31 @@ void main() {
         isNull);
   });
 
+  test('live prices continue short bars that are not on the UTC grid', () {
+    PriceTick tick(int time) => (time: time, price: 1, volume: 0);
+    for (final (t, last, time, want) in [
+      ('240', at(2026, 12, 1, 22), at(2026, 12, 2, 0, 1), at(2026, 12, 1, 22)),
+      ('240', at(2026, 12, 1, 22), at(2026, 12, 2, 2), at(2026, 12, 2, 2)),
+      ('240', at(2026, 12, 1, 2), at(2026, 12, 1, 6, 1), at(2026, 12, 1, 6)),
+      (
+        '60',
+        at(2026, 12, 1, 14, 30),
+        at(2026, 12, 1, 15, 31),
+        at(2026, 12, 1, 15, 30)
+      ),
+      (
+        '60',
+        at(2026, 12, 1, 20, 30),
+        at(2026, 12, 2, 14, 35),
+        at(2026, 12, 2, 14, 30)
+      ),
+    ]) {
+      final bar = Bar(time: last, open: 1, high: 1, low: 1, close: 1);
+      expect(addTick(bar, tick(time), tf(t))!.time, want);
+    }
+    expect(barEnd(at(2026, 12, 1, 22), tf('240')), at(2026, 12, 2, 2));
+  });
+
   group('server days that start at 22:00 UTC', () {
     PriceTick tick(int time) => (time: time, price: 1, volume: 0);
     int? nextTime(String t, int last, int time) =>

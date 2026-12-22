@@ -41,21 +41,25 @@ void main() {
     expect(full.added(const WatchSymbol('5')), full);
     final json = full.toJson();
     (json['entries']! as List).add('A');
-    expect(() => Watchlist.fromJson(json), throwsFormatException);
+    expect(Watchlist.fromJson(json), full);
+  });
+
+  test('JSON drops what is there twice', () {
+    final json =
+        const Watchlist('Mine', [a, s, a, WatchSection('Metals', 1), b])
+            .toJson();
+    expect(Watchlist.fromJson(json), const Watchlist('Mine', [a, s, b]));
   });
 
   test('JSON', () {
-    const list = Watchlist('Mine', [a, s, b]);
+    const list =
+        Watchlist('Mine', [a, s, WatchSection('Shut', 1, folded: true), b]);
     expect(Watchlist.fromJson(jsonDecode(jsonEncode(list))), list);
     for (final bad in [
       null, 3, {'name': 'x'}, {'name': 3, 'entries': <Object?>[]}, //
       {
         'name': 'x',
         'entries': [3]
-      },
-      {
-        'name': 'x',
-        'entries': ['A', 'A']
       },
       {
         'name': 'x',

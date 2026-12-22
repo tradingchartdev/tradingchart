@@ -171,10 +171,57 @@ void main() {
     make(TestSource(data: (_, __) => run(250)));
     await loader.open(sym('AAA'), m1);
     source.barsError = 'no network';
-    await expectLater(loader.loadOlder(), throwsA('no network'));
+    var done = false;
+    loader.loadOlder().then((_) => done = true);
+    await settle(tester);
+    expect(errors, ['no network']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(errors, hasLength(1), reason: 'told once');
     source.barsError = null;
-    await loader.loadOlder();
-    expect(c.bars.length, 200);
+    expect(done, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect((done, c.bars.length), (true, 200));
+    // Closing while it waits.
+    source.barsError = 'no network';
+    loader.loadOlder();
+    await settle(tester);
+    end();
+    await tester.pump(const Duration(minutes: 1));
+    expect(errors, hasLength(2));
+  });
+
+  testWidgets('a built bar that needs more than ten pages', (tester) async {
+    final all = run(4 * 1440 + 20 * 60);
+    make(TestSource(data: (_, __) => all));
+    final d1 = Timeframe.parse('1D');
+    await loader.open(sym('AAA'), d1);
+    expect(loader.status, LoadStatus.ready);
+    source.tick(all.last.time + 1, 101);
+    while (true) {
+      final n = c.bars.length;
+      await loader.loadOlder();
+      if (c.bars.length == n) break;
+    }
+    expect(
+        bars().map((b) => b.time), [for (var i = 0; i < 5; i++) t0 + i * day]);
+    expect(errors, isEmpty);
+    end();
+  });
+
+  testWidgets('a new live bar does not end the history', (tester) async {
+    final all = run(3000);
+    make(TestSource(data: (_, __) => all, page: 25));
+    await loader.open(sym('AAA'), h1);
+    final first = c.bars.time(0);
+    source.data = null; // the test answers
+    final older = loader.loadOlder();
+    await settle(tester);
+    source.tick(all.last.time + hour, 100);
+    source.data = (_, __) => all;
+    source.calls.last.answer.complete(all.sublist(2725, 2750));
+    await older;
+    expect(c.bars.time(0), lessThan(first));
     end();
   });
 
@@ -247,10 +294,35 @@ void main() {
     expect(c.bars.close(119), 78);
     expect(
         c.viewport.value, const ChartViewport(barSpacing: 10, rightIndex: 60));
-    // A price came: the times start again.
+    // Prices came for a while: the times start again.
+    await tester.pump(const Duration(seconds: 10));
     source.live.last.$2.close();
     await tester.pump(const Duration(seconds: 1));
     expect(source.live, hasLength(9));
+    end();
+  });
+
+  testWidgets('a stream that gives one price and ends is not hammered',
+      (tester) async {
+    make(TestSource(data: (_, __) => run(100)));
+    await loader.open(sym('AAA'), m1);
+    for (var s = 0; s < 40; s++) {
+      final (_, live) = source.live.last;
+      if (live.hasListener) {
+        source.tick(t0 + 100 * minute + s, 100);
+        live.close();
+      }
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(source.live.length, lessThan(8));
+    // One that lives for a while starts the times again.
+    await tester.pump(const Duration(seconds: 30));
+    source.tick(t0 + 101 * minute, 100);
+    await tester.pump(const Duration(seconds: 11));
+    final n = source.live.length;
+    source.live.last.$2.close();
+    await tester.pump(const Duration(seconds: 1));
+    expect(source.live.length, n + 1);
     end();
   });
 
@@ -361,6 +433,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 2));
       expect((source as _Ending).opened, 3);
+      expect(errors, hasLength(1));
       end();
     });
   });

@@ -1,6 +1,6 @@
 ## 0.3.1
 
-- `Timeframe` (1 second to 12 months, as `30S`, `15`, `1D`, `3M`), `joinBars` builds bigger bars from smaller ones, `firstBar`, `addTick` and `barEnd` build them from live prices, also for servers whose days do not start at midnight UTC.
+- `Timeframe` (1 second to 12 months, as `30S`, `15`, `1D`, `3M`), `joinBars` builds bigger bars from smaller ones, `firstBar`, `addTick` and `barEnd` build them from live prices, also for servers whose days or hours do not start on the UTC grid.
 - `SymbolSource`: where an app plugs in its symbols, bars, live prices and quotes. `ListSymbolSource` for a fixed list; `SymbolInfo`, `PriceTick`, `SymbolQuote`.
 - `Watchlist` with sections, as JSON.
 - The time axis and the crosshair show seconds.

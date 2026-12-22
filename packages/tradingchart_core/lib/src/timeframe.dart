@@ -171,6 +171,15 @@ int _shift(int time) {
 
 bool _wholeDays(Timeframe t) => t.unit.index >= BarUnit.day.index;
 
+/// Whether the bars after one at [last] go on from it in equal steps: whole
+/// days, and shorter bars of a server that does not count from midnight UTC,
+/// such as 4 hours from 22:00 or 1 hour from 14:30.
+bool _goesOn(int last, Timeframe t) => switch (t.unit) {
+      BarUnit.day || BarUnit.week => true,
+      BarUnit.month => false,
+      _ => t.start(last) != last,
+    };
+
 /// The end of the bar of [t] that starts at [start], also when the server's
 /// days do not start at midnight UTC.
 int barEnd(int start, Timeframe t) {
@@ -178,6 +187,7 @@ int barEnd(int start, Timeframe t) {
     final s = _shift(start);
     return t.next(start + s) - s;
   }
+  if (_goesOn(start, t)) return start + t.duration.inMilliseconds;
   return t.next(start);
 }
 
@@ -233,12 +243,13 @@ Bar firstBar(PriceTick tick, Timeframe t) => Bar(
     volume: tick.volume);
 
 /// The newest bar after [tick]: [last] changed, or the next one. Null for a
-/// tick from before [last]. Bars of days go on from the hour of [last].
+/// tick from before [last]. Bars that do not start on the UTC grid go on from
+/// [last].
 Bar? addTick(Bar last, PriceTick tick, Timeframe t) {
   if (tick.time < last.time) return null;
   if (tick.time >= barEnd(last.time, t)) {
     final int start;
-    if (t.unit == BarUnit.day || t.unit == BarUnit.week) {
+    if (_goesOn(last.time, t)) {
       final length = t.duration.inMilliseconds;
       start = last.time + (tick.time - last.time) ~/ length * length;
     } else {

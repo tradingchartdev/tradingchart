@@ -21,7 +21,8 @@ Future<SymbolInfo?> showSymbolSearch(BuildContext context,
         List<SymbolInfo> recent = const [],
         LogoBuilder? logoBuilder,
         bool Function(String id)? isAdded,
-        ValueChanged<SymbolInfo>? onToggle}) =>
+        ValueChanged<SymbolInfo>? onToggle,
+        void Function(Object error, StackTrace stack)? onError}) =>
     showUiPanel<SymbolInfo>(context,
         width: 560,
         fullOnPhone: true,
@@ -31,7 +32,8 @@ Future<SymbolInfo?> showSymbolSearch(BuildContext context,
             recent: recent,
             logoBuilder: logoBuilder,
             isAdded: isAdded,
-            onToggle: onToggle));
+            onToggle: onToggle,
+            onError: onError));
 
 /// Scrolls no further than needed to show the whole row [index] of a list with
 /// rows of height [extent].
@@ -52,7 +54,8 @@ class SymbolSearch extends StatefulWidget {
       this.recent = const [],
       this.logoBuilder,
       this.isAdded,
-      this.onToggle});
+      this.onToggle,
+      this.onError});
 
   final SymbolSource source;
   final String initial;
@@ -60,6 +63,9 @@ class SymbolSearch extends StatefulWidget {
   final LogoBuilder? logoBuilder;
   final bool Function(String id)? isAdded;
   final ValueChanged<SymbolInfo>? onToggle;
+
+  /// Hears of failed searches; the user sees a button to try again.
+  final void Function(Object error, StackTrace stack)? onError;
 
   @override
   State<SymbolSearch> createState() => _SymbolSearchState();
@@ -119,8 +125,8 @@ class _SymbolSearchState extends State<SymbolSearch> {
     try {
       found = await widget.source
           .search(_query, category: _tab == 0 ? null : _tabs[_tab]);
-    } catch (_) {
-      // Shown below, with a button to try again.
+    } catch (e, stack) {
+      if (_open && run == _run) widget.onError?.call(e, stack);
     }
     if (!_open || run != _run) return;
     _pending = _timer?.isActive ?? false;

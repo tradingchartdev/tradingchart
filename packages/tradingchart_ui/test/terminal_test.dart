@@ -232,6 +232,49 @@ void main() {
     expect(scaffold(tester).title, 'AAA', reason: 'the rest is used');
   });
 
+  testWidgets('a list of the app with a symbol twice', (tester) async {
+    await open(tester, lists: const [
+      Watchlist('Main', [
+        WatchSymbol('AAA'),
+        WatchSymbol('AAA'),
+        WatchSection('S', 0),
+        WatchSection('S', 0),
+        WatchSymbol('BBB'),
+      ])
+    ]);
+    expect(row('AAA'), findsOneWidget);
+    chart(tester).theme = ChartTheme.light;
+    await restart(tester);
+    expect(errors, isEmpty);
+    expect(chart(tester).theme, ChartTheme.light);
+  });
+
+  testWidgets('two letters at once open one search', (tester) async {
+    await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
+    await tester.pumpAndSettle();
+    expect(find.byType(SymbolSearch), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pumpAndSettle();
+    expect(find.byType(SymbolSearch), findsOneWidget);
+  });
+
+  testWidgets('a symbol added to a folded section is shown', (tester) async {
+    await open(tester, lists: const [
+      Watchlist(
+          'Main', [WatchSection('S', 0, folded: true), WatchSymbol('AAA')])
+    ]);
+    await tester.tap(button('Add symbol'));
+    await tester.pumpAndSettle();
+    await tester.tap(result('CCC'));
+    await tester.tap(button('Close').last);
+    await tester.pumpAndSettle();
+    expect(row('CCC'), findsOneWidget);
+  });
+
   testWidgets('broken saved data', (tester) async {
     storage.values['terminal'] = '{broken';
     storage.values['drawings/AAA'] = '7';

@@ -11,7 +11,8 @@ import 'terminal_helpers.dart';
 const sectionColor = 0xFFFF9800;
 
 WatchSymbol w(String id) => WatchSymbol(id);
-WatchSection sec(String name) => WatchSection(name, sectionColor);
+WatchSection sec(String name, {bool folded = false}) =>
+    WatchSection(name, sectionColor, folded: folded);
 
 SymbolQuote q(double price, [double? before]) =>
     SymbolQuote(price: price, previousClose: before);
@@ -54,7 +55,7 @@ void main() {
                 child: WatchlistPanel(
                     source: source,
                     state: state,
-                    onState: (s) => set(() => state = s),
+                    onChange: (f) => set(() => state = f(state)),
                     onOpen: (s) {
                       opened.add(s.id);
                       set(() => state = state.opened(s.id));
@@ -259,10 +260,13 @@ void main() {
   testWidgets('dragging around folded sections', (tester) async {
     await open(tester,
         from: TerminalState(watchlists: [
-          Watchlist('Main', [sec('One'), w('AAA'), sec('Two'), w('BBB')])
-        ], folded: {
-          'One'
-        }));
+          Watchlist('Main', [
+            sec('One', folded: true),
+            w('AAA'),
+            sec('Two'),
+            w('BBB'),
+          ])
+        ]));
     expect(rows(tester), ['One', 'Two', 'BBB']);
     final h = tester.getSize(section('One')).height;
     final g = await tester.startGesture(tester.getCenter(section('One')),
@@ -273,7 +277,8 @@ void main() {
     }
     await g.up();
     await tester.pumpAndSettle();
-    expect(entries(), [sec('Two'), w('BBB'), sec('One'), w('AAA')]);
+    expect(
+        entries(), [sec('Two'), w('BBB'), sec('One', folded: true), w('AAA')]);
   });
 
   testWidgets('sorting', (tester) async {
@@ -314,6 +319,37 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(rows(tester), ['BBB', 'S', 'AAA', 'CCC']);
+  });
+
+  testWidgets('a tap opens what is on the screen, not what sorts there now',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Last'));
+    await tester.pump();
+    send({'AAA': q(1), 'BBB': q(2), 'CCC': q(3)});
+    await tester.pump();
+    send({'AAA': q(9)}); // waits for the next sorting
+    await tester.pump();
+    expect(rows(tester), ['AAA', 'BBB', 'CCC']);
+    await tester.tap(row('AAA'));
+    expect(opened, ['AAA']);
+    send({'AAA': q(1.5)});
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    send({'AAA': q(9)});
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rows(tester).first, 'AAA');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(opened, ['AAA', 'AAA']);
+  });
+
+  testWidgets('two changes before one frame', (tester) async {
+    await open(tester, entries: [w('AAA'), sec('S'), w('BBB')]);
+    await tester.tap(row('AAA'));
+    await tester.tap(section('S'));
+    await tester.pump();
+    expect(state.symbol, 'AAA');
+    expect(entries()[1], sec('S', folded: true));
   });
 
   testWidgets('a long press while sorted is the menu', (tester) async {
@@ -427,8 +463,8 @@ void main() {
     await pick(tester, 'Rename');
     await name('Gold');
     expect((entries().last as WatchSection).name, 'Gold');
-    expect(state.folded, {'Gold'});
-    // Folding goes by name, so a list has each name once.
+    expect((entries().last as WatchSection).folded, isTrue);
+    // A list has each name once.
     await listMenu(tester, 'Add section');
     await name('Gold');
     expect(find.byType(EditableText), findsOneWidget);
@@ -483,7 +519,7 @@ void main() {
     expect(opened, ['AAA', 'BBB']);
     await key(LogicalKeyboardKey.arrowDown);
     await key(LogicalKeyboardKey.enter);
-    expect(state.folded, {'S'});
+    expect(entries()[2], sec('S', folded: true));
     await key(LogicalKeyboardKey.enter);
     for (var i = 0; i < 5; i++) {
       await key(LogicalKeyboardKey.arrowDown);
@@ -542,13 +578,11 @@ void main() {
               sec('Metals'),
               w('GOLD'),
               w('SILVER'),
-              const WatchSection('Crypto', 0xFF2962FF),
+              const WatchSection('Crypto', 0xFF2962FF, folded: true),
               w('BTC'),
               w('ETH')
             ])
-          ], folded: {
-            'Crypto'
-          }));
+          ]));
       send({
         'EURUSD': q(1.08, 1.07),
         'GOLD': q(4120.5, 4180),
