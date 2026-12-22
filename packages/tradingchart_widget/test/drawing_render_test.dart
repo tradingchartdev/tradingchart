@@ -147,6 +147,33 @@ void main() {
       }
     });
 
+    test('texts are laid out once and only near the pane', () {
+      final painter = ShapePainter();
+      final calls = Calls();
+      const shapes = [
+        Segment(a, b, extendEnd: true),
+        TextShape((x: 100, y: 100), 'Same', size: 12),
+        TextShape((x: 100, y: 120), 'Same', size: 12),
+        TextShape((x: 5000, y: 100), 'Far', size: 12),
+      ];
+      void frame(List<Shape> shapes) {
+        painter.beginFrame();
+        painter.paint(calls, shapes, const DrawingStyle(), plot);
+        painter.endFrame();
+      }
+
+      frame(shapes);
+      frame(shapes);
+      expect(calls.paragraphs.length, 4);
+      expect(calls.paragraphs.toSet().length, 1);
+      frame(const [
+        TextShape((x: 100, y: 100), 'Same', size: 12, color: 0xFFFF0000),
+        TextShape((x: 100, y: 100), 'Same', size: 13),
+      ]);
+      expect(calls.paragraphs.toSet().length, 3);
+      painter.dispose();
+    });
+
     test('unusable shapes are skipped, the rest is painted', () {
       final calls = paint(const [
         Segment((x: double.nan, y: 0), b),
@@ -194,6 +221,7 @@ class Calls extends Fake implements Canvas {
   final lines = <(int, List<double>)>[];
   final paths = <(int, Path)>[];
   final rects = <(int, Rect)>[];
+  final paragraphs = <Paragraph>[];
 
   @override
   void drawRawPoints(PointMode mode, Float32List points, Paint paint) =>
@@ -204,6 +232,8 @@ class Calls extends Fake implements Canvas {
   @override
   void drawRect(Rect rect, Paint paint) =>
       rects.add((paint.color.toARGB32(), rect));
+  @override
+  void drawParagraph(Paragraph p, Offset offset) => paragraphs.add(p);
   @override
   void noSuchMethod(Invocation i) {}
 }

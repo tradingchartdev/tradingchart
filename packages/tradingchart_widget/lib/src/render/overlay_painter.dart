@@ -74,7 +74,9 @@ class OverlayPainter extends CustomPainter {
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
+    _shapes.beginFrame();
     _drawingOverlay(canvas, scene);
+    _shapes.endFrame();
 
     final pos = c.crosshair.value;
     final j = pos == null ? null : scene.frame.paneAt(pos);
@@ -187,7 +189,10 @@ class OverlayPainter extends CustomPainter {
       oldDelegate.formatPrice != formatPrice ||
       oldDelegate.formatTime != formatTime;
 
-  void dispose() => labels.dispose();
+  void dispose() {
+    labels.dispose();
+    _shapes.dispose();
+  }
 }
 
 /// Time left in the bar that opened at [lastTime] (UTC ms), as `mm:ss` or

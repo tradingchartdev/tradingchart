@@ -231,6 +231,7 @@ class TradingChartState extends State<TradingChart>
 
   void _disposePainters() {
     _background.dispose();
+    _series.dispose();
     _overlay.dispose();
   }
 

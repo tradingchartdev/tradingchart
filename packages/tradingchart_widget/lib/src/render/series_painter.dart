@@ -36,6 +36,7 @@ class SeriesPainter extends CustomPainter {
     final scene = ChartScene.compute(controller, size);
     if (scene.range == null) return;
     final t = controller.theme;
+    _shapes.beginFrame();
     for (final pane in scene.panes) {
       if (pane.plot.isEmpty) continue;
       canvas.save();
@@ -54,7 +55,10 @@ class SeriesPainter extends CustomPainter {
       }
       canvas.restore();
     }
+    _shapes.endFrame();
   }
+
+  void dispose() => _shapes.dispose();
 
   /// The bars in the main pane, drawn as [TradingChartController.chartType].
   void _series(Canvas canvas, ChartScene scene, PaneScene pane, ChartTheme t) {

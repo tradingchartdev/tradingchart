@@ -5,6 +5,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
 import 'geometry.dart';
+import 'label_cache.dart';
 import 'scene.dart';
 
 /// Radius of the selection handles on a drawing's anchors.
@@ -73,6 +74,13 @@ final class ShapePainter {
   final _fill = Paint()..style = PaintingStyle.fill;
   final _border = Paint()..style = PaintingStyle.stroke;
   final _lines = FloatBuffer();
+  final _labels = LabelCache();
+
+  /// Around all [paint] calls of a frame: texts not painted in it are
+  /// forgotten.
+  void beginFrame() => _labels.beginFrame(const TextStyle());
+  void endFrame() => _labels.endFrame();
+  void dispose() => _labels.dispose();
 
   /// Paints [shapes] unless their bounds miss [plot]. Lines are clipped to
   /// [plot]; the caller clips the canvas too.
@@ -138,6 +146,14 @@ final class ShapePainter {
               false,
               _stroke);
         case TextShape():
+          // The estimated box, doubled: wide scripts need more room.
+          final t = textBox(s);
+          final room = t.right - t.left + s.padding;
+          if (!Rect.fromLTRB(t.left, t.top, t.right, t.bottom)
+              .inflate(room)
+              .overlaps(plot)) {
+            continue;
+          }
           _flush(canvas);
           _text(canvas, s, style);
       }
@@ -197,16 +213,9 @@ final class ShapePainter {
         on: on, period: period, phase: (along + skipped) % period);
   }
 
-  // ponytail: one TextPainter per text shape per paint; cache by text, size
-  // and colour if text-heavy drawings show up in profiles.
   void _text(Canvas canvas, TextShape s, DrawingStyle style) {
-    final tp = TextPainter(
-      text: TextSpan(
-          text: s.text,
-          style: TextStyle(
-              color: Color(s.color ?? style.textColor), fontSize: s.size)),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp =
+        _labels.get(s.text, color: s.color ?? style.textColor, size: s.size);
     final left = switch (s.align) {
       ShapeTextAlign.left => s.at.x,
       ShapeTextAlign.center => s.at.x - tp.width / 2,
@@ -225,6 +234,5 @@ final class ShapePainter {
             ..strokeWidth = 1);
     }
     tp.paint(canvas, Offset(left, top));
-    tp.dispose();
   }
 }
