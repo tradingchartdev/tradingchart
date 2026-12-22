@@ -124,4 +124,20 @@ void main() {
     expect(find.text('EMA 5'), findsOneWidget);
     expect(find.text('Vol'), findsOneWidget);
   });
+
+  for (final (name, s) in [
+    ('log', const PriceScaleSettings(mode: ScaleMode.log)),
+    ('percent', const PriceScaleSettings(mode: ScaleMode.percent)),
+    ('indexed', const PriceScaleSettings(mode: ScaleMode.indexed)),
+    ('inverted', const PriceScaleSettings(inverted: true)),
+  ]) {
+    testWidgets('scale $name', (tester) async {
+      final c = await pump(tester);
+      c.setScale('main', s);
+      c.crosshair.value = const Offset(300, 150);
+      await tester.pump();
+      await expectLater(find.byType(TradingChart),
+          matchesGoldenFile('goldens/scale_$name.png'));
+    });
+  }
 }

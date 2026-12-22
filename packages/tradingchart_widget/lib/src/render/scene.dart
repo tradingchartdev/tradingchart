@@ -5,6 +5,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
 import 'frame.dart';
+import '../legend.dart';
 
 /// One pane's rect, scale and visible indicators for one frame.
 final class PaneScene {
@@ -25,6 +26,16 @@ final class PaneScene {
   bool get isMain => pane.id == PaneLayout.mainId;
 
   PriceScale scaleOf(int k) => own[k] ?? price;
+
+  /// Axis text for [p]: percent or index for those modes, else [format] on
+  /// the main pane and a compact number elsewhere.
+  String label(double p, PriceFormatter format) => switch (price.mode) {
+        ScaleMode.percent when price.base > 0 =>
+          '${price.display(p).toStringAsFixed(2)}%',
+        ScaleMode.indexed when price.base > 0 =>
+          price.display(p).toStringAsFixed(2),
+        _ => isMain ? format(p) : formatCompact(p),
+      };
 }
 
 /// What the painters share for one frame: layout, visible bars and scales.
@@ -36,14 +47,21 @@ final class ChartScene {
     final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);
     final v = c.viewport.value;
     final range = v.visibleRange(frame.plotWidth, c.bars.length);
+    // Percent and indexed compare with the first visible drawn close.
+    final base = range == null
+        ? double.nan
+        : c.seriesBars.close(v
+            .xToIndex(0, frame.plotWidth)
+            .ceil()
+            .clamp(range.first, range.last));
     return ChartScene._(frame, v, range, [
       for (var j = 0; j < layout.length; j++)
-        _pane(c, layout[j], frame.panes[j], frame.axes[j], range),
+        _pane(c, layout[j], frame.panes[j], frame.axes[j], range, base),
     ]);
   }
 
   static PaneScene _pane(TradingChartController c, Pane pane, Rect plot,
-      Rect axis, ({int first, int last})? range) {
+      Rect axis, ({int first, int last})? range, double base) {
     final ks = [
       for (final id in pane.indicatorIds)
         if (!pane.hidden.contains(id) && c.indexOfIndicator(id) >= 0)
@@ -90,8 +108,12 @@ final class ChartScene {
             max: hi);
       }
     }
-    final price = PriceScale.fit(
-        top: plot.top, bottom: plot.bottom, low: low, high: high);
+    final price = PriceScale.of(pane.scale,
+        top: plot.top,
+        bottom: plot.bottom,
+        low: low,
+        high: high,
+        base: isMain ? base : double.nan);
     return PaneScene(pane, plot, axis, price, ks, own);
   }
 

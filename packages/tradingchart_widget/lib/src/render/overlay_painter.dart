@@ -47,7 +47,8 @@ class OverlayPainter extends CustomPainter {
       _line.color = Color(lastColor);
       canvas.drawLine(
           Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
-      _priceLabel(canvas, main.axis, ly, formatPrice(lastClose), lastColor);
+      _priceLabel(
+          canvas, main.axis, ly, main.label(lastClose, formatPrice), lastColor);
     }
 
     final pos = c.crosshair.value;
@@ -63,9 +64,12 @@ class OverlayPainter extends CustomPainter {
       }
       _line.color = Color(t.crosshairColor);
       canvas.drawRawPoints(PointMode.lines, _dashes.view, _line);
-      final format = pane.isMain ? formatPrice : formatCompact;
-      _priceLabel(canvas, pane.axis, pos.dy,
-          format(pane.price.yToPrice(pos.dy)), t.labelBackground);
+      _priceLabel(
+          canvas,
+          pane.axis,
+          pos.dy,
+          pane.label(pane.price.yToPrice(pos.dy), formatPrice),
+          t.labelBackground);
       _timeLabel(canvas, scene.frame.timeAxis, x,
           formatTime(c.bars.time(i).toInt()), t.labelBackground);
     }

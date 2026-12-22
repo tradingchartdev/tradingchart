@@ -39,14 +39,11 @@ class BackgroundPainter extends CustomPainter {
     for (final pane in scene.panes) {
       final plot = pane.plot;
       if (plot.height <= 0) continue;
-      final format = pane.isMain ? formatPrice : formatCompact;
-      final ticks = priceTicks(
-          pane.price.min, pane.price.max, math.max(2, plot.height ~/ 40));
-      for (final p in ticks) {
+      for (final p in scaleTicks(pane.price, math.max(2, plot.height ~/ 40))) {
         final y = pane.price.priceToY(p);
         if (y < plot.top || y > plot.bottom) continue;
         _grid.line(plot.left, y, plot.right, y);
-        final label = labels.get(format(p));
+        final label = labels.get(pane.label(p, formatPrice));
         label.paint(canvas, Offset(pane.axis.left + 6, y - label.height / 2));
       }
     }

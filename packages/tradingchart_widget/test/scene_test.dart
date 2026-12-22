@@ -85,4 +85,35 @@ void main() {
     expect(s.panes.length, 5);
     expect(s.panes.every((p) => p.plot.height >= 0), isTrue);
   });
+
+  test('percent: base is the first visible close; labels in percent', () {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    c.setScale('main', const PriceScaleSettings(mode: ScaleMode.percent));
+    final s = ChartScene.compute(c, size);
+    // rightIndex 54, spacing 8, width 236: xToIndex(0) = 25.
+    final base = c.bars.close(25);
+    expect(s.main.price.base, base);
+    expect(s.main.label(base, (p) => 'x'), '0.00%');
+    expect(s.main.label(base * 1.1, (p) => 'x'), '10.00%');
+  });
+
+  test('indexed labels; other panes keep plain labels', () {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    c.setScale('main', const PriceScaleSettings(mode: ScaleMode.indexed));
+    c.addIndicator(Osc());
+    c.setScale('pane_1', const PriceScaleSettings(mode: ScaleMode.percent));
+    final s = ChartScene.compute(c, size);
+    expect(s.main.label(c.bars.close(25) * 1.5, (p) => 'x'), '150.00');
+    expect(s.panes[1].price.base.isNaN, isTrue);
+    expect(s.panes[1].label(1.5, (p) => 'x'), '1.50');
+  });
+
+  test('log and manual scales reach the pane scale', () {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    c.setScale('main', const PriceScaleSettings(mode: ScaleMode.log));
+    expect(ChartScene.compute(c, size).main.price.mode, ScaleMode.log);
+    c.setScale('main', const PriceScaleSettings().manual(50, 150));
+    final p = ChartScene.compute(c, size).main.price;
+    expect((p.min, p.max), (50.0, 150.0));
+  });
 }
