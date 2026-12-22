@@ -1,25 +1,29 @@
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'compare.dart';
 import 'loader.dart';
 
 /// One chart of a terminal while it is in the layout.
 final class ChartCell {
-  ChartCell(this.index, this.controller, this.loader)
-      : look = controller.template;
+  ChartCell(this.index, this.controller, this.loader, this.feed)
+      : look = controller.template,
+        comparison = controller.comparison;
 
   /// Its place in the layout, and in the saved charts.
   final int index;
   final TradingChartController controller;
 
-  /// Another one for another source.
+  /// Others for another source.
   ChartLoader loader;
+  CompareFeed feed;
 
   /// Keeps the chart when it moves to another place of the screen.
   final area = GlobalKey();
 
   /// What was saved last of the chart.
   ChartTemplate look;
+  Comparison comparison;
 
   /// The symbol whose drawings are on the chart.
   String? drawn;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../scaffold.dart';
 import '../tools.dart';
 import '../ui_theme.dart';
 import 'cell.dart';
+import 'compare.dart';
 import 'drawings.dart';
 import 'layout.dart';
 import 'layout_panel.dart';
@@ -144,6 +146,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         onShow: () {
           for (final c in _cells) {
             c.loader.refresh();
+            c.feed.refresh();
           }
         });
     _read();
@@ -165,6 +168,15 @@ class _TradingTerminalState extends State<TradingTerminal> {
       ChartLoader(source: widget.source, controller: c, onError: _report)
         ..addListener(() => setState(() {}));
 
+  CompareFeed _newFeed(TradingChartController c, ChartLoader main) =>
+      CompareFeed(
+          source: widget.source,
+          controller: c,
+          main: main,
+          infos: _infos,
+          translate: (s) => widget.translate?.call(s) ?? s,
+          onError: _report);
+
   @override
   void didUpdateWidget(TradingTerminal old) {
     super.didUpdateWidget(old);
@@ -174,10 +186,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _finding = false;
     for (final c in _cells) {
       _sync.detach(c);
+      c.feed.dispose();
       c.loader.dispose();
       c
         ..run += 1
         ..loader = _newLoader(c.controller)
+        ..feed = _newFeed(c.controller, c.loader)
         ..drawn = null
         ..started = false;
       _sync.attach(c);
@@ -229,7 +243,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
         ok = false;
       }
     }
-    final cell = ChartCell(i, controller, _newLoader(controller));
+    // Before anything is loaded: what is saved next comes from here.
+    final compare = state.charts[i].compare;
+    if (compare.series.isNotEmpty) controller.setComparison(compare);
+    final loader = _newLoader(controller);
+    final cell = ChartCell(i, controller, loader, _newFeed(controller, loader));
     controller.addListener(_listeners[cell] = () => _lookChanged(cell));
     _cells.add(cell);
     _sync.attach(cell);
@@ -243,6 +261,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void _stop(ChartCell c) {
     c.run++;
     _sync.detach(c);
+    c.feed.dispose();
     c.loader.dispose();
     c.controller.removeListener(_listeners.remove(c)!);
   }
@@ -334,7 +353,8 @@ class _TradingTerminalState extends State<TradingTerminal> {
   }
 
   Future<void> _read() async {
-    final saved = await _load('terminal', TerminalState.fromJson);
+    final saved = await _load(
+        'terminal', (json) => TerminalState.fromJson(json, onError: _report));
     if (!mounted) return;
     final lists = widget.initialWatchlists ?? const [];
     var state = saved ??
@@ -373,7 +393,9 @@ class _TradingTerminalState extends State<TradingTerminal> {
   TerminalState _withLooks() => _state!.copyWith(charts: [
         for (final (i, c) in _state!.charts.indexed)
           i < _cells.length
-              ? c.copyWith(template: _cells[i].controller.template.toJson())
+              ? c.copyWith(
+                  template: _cells[i].controller.template.toJson(),
+                  compare: _cells[i].controller.comparison)
               : c
       ]);
 
@@ -403,6 +425,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
         a.indicators.length == b.indicators.length;
     for (var i = 0; same && i < a.indicators.length; i++) {
       same = identical(a.indicators[i], b.indicators[i]);
+    }
+    final was = c.comparison, now = c.controller.comparison;
+    if (!identical(was, now)) {
+      c.comparison = now;
+      // Names and notes are not saved.
+      same = same && jsonEncode(was.toJson()) == jsonEncode(now.toJson());
     }
     if (same) return;
     c.look = b;
@@ -634,6 +662,34 @@ class _TradingTerminalState extends State<TradingTerminal> {
     if (mounted && s != null) _pick(s);
   }
 
+  /// Lets the user choose what the active chart is compared with.
+  void _compare() {
+    final c = _active.controller;
+    var full = false;
+    showSymbolSearch(_inside.currentContext!,
+        source: widget.source,
+        title: 'Compare',
+        recent: _recent,
+        logoBuilder: widget.logoBuilder,
+        isAdded: (id) => c.comparison.series.any((s) => s.id == id),
+        onToggle: (s) {
+          final now = c.comparison;
+          if (now.series.any((old) => old.id == s.id)) {
+            full = false;
+            return c.removeCompared(s.id);
+          }
+          full = now.series.length >= Comparison.maxSeries;
+          if (full) return;
+          _infos[s.id] = s;
+          c.addCompared(ComparedSeries(
+              id: s.id, name: s.name, color: freeCompareColor(now)));
+        },
+        notice: () => full
+            ? 'Up to ${Comparison.maxSeries} symbols can be compared'
+            : null,
+        onError: _report);
+  }
+
   void _add() => showSymbolSearch(_inside.currentContext!,
       source: widget.source,
       recent: _recent,
@@ -727,6 +783,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             timeZoneOffset: widget.timeZoneOffset,
             onNeedHistory: (_) => c.loader.loadOlder(),
             priceFormatter: c.format,
+            onComparedRetry: c.feed.retry,
             onDrawingsChanged: (set) => _drawingsChanged(c, set),
             clock: widget.clock,
             overlay: _Status(
@@ -796,6 +853,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         controller: _active.controller,
         title: loader.symbol?.name ?? '',
         onTitle: _find,
+        onCompare: _compare,
         timeframeBuilder: (_) => TimeframeBar(
             source: widget.source,
             current: loader.timeframe,

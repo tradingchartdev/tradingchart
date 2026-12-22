@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'compare_settings.dart';
 import 'context_menu.dart';
 import 'drawing_settings.dart';
 import 'indicator_settings.dart';
@@ -20,6 +21,7 @@ class ChartArea extends StatefulWidget {
     this.timeFormatter,
     this.onDrawingsChanged,
     this.onDrawingPlaced,
+    this.onComparedRetry,
     this.clock = DateTime.now,
   });
 
@@ -41,6 +43,9 @@ class ChartArea extends StatefulWidget {
 
   /// The user has placed a drawing.
   final void Function(Drawing d)? onDrawingPlaced;
+
+  /// As in TradingChart.
+  final void Function(String id)? onComparedRetry;
   final DateTime Function() clock;
 
   @override
@@ -100,6 +105,9 @@ class _ChartAreaState extends State<ChartArea> {
             clock: widget.clock,
             onIndicatorSettings: (id) => showIndicatorSettings(context,
                 controller: _c, id: id, registry: widget.registry),
+            onComparedSettings: (id) =>
+                showCompareSettings(context, controller: _c, id: id),
+            onComparedRetry: widget.onComparedRetry,
             onContextMenu: (at, id) => showChartMenu(context,
                 controller: _c,
                 at: at,

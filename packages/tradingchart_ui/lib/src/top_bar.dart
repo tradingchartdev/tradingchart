@@ -27,6 +27,7 @@ class ChartTopBar extends StatelessWidget {
     this.timeframeBuilder,
     this.onTitle,
     this.onInstruments,
+    this.onCompare,
     this.indicators,
     this.actions = const [],
   });
@@ -51,6 +52,10 @@ class ChartTopBar extends StatelessWidget {
   /// A button for the instrument list: [title] itself, unless [onTitle] uses
   /// it. Null: none.
   final VoidCallback? onInstruments;
+
+  /// A button to compare symbols, after [title]; on phones in the menu.
+  /// Null: none.
+  final VoidCallback? onCompare;
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
@@ -99,6 +104,8 @@ class ChartTopBar extends StatelessWidget {
   void _more(BuildContext context) {
     final dark = UiColors(controller.theme).background.computeLuminance() < 0.5;
     showUiMenu(context, items: [
+      if (onCompare != null && uiIsPhone(context))
+        UiMenuItem('Compare', icon: UiIcons.plus, onTap: onCompare),
       if (uiIsPhone(context))
         UiMenuItem('Redo',
             icon: UiIcons.redo,
@@ -157,6 +164,8 @@ class ChartTopBar extends StatelessWidget {
                 : symbol))
       else if (title.isNotEmpty && onInstruments == null)
         pad(symbol),
+      if (onCompare != null && !phone)
+        UiButton(label: 'Compare', icon: UiIcons.plus, onTap: onCompare),
       if (timeframeBuilder case final build?)
         Builder(builder: build)
       else if (timeframes.isNotEmpty)

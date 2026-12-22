@@ -7,6 +7,7 @@ export 'package:tradingchart_widget/tradingchart_widget.dart';
 export 'src/basics.dart';
 export 'src/chart_area.dart';
 export 'src/color_picker.dart';
+export 'src/compare_settings.dart';
 export 'src/context_menu.dart';
 export 'src/drawing_settings.dart';
 export 'src/drawing_toolbar.dart' hide StarButton, floatingBar;

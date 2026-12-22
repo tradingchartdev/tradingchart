@@ -57,6 +57,7 @@ class SplitTester {
   void save(String layout, List<String> symbols,
           {int active = 0,
           List<String>? timeframes,
+          List<Comparison>? compare,
           SyncSwitches sync = const SyncSwitches()}) =>
       storage.values['terminal'] = jsonEncode(TerminalState(
           watchlists: const [
@@ -69,7 +70,9 @@ class SplitTester {
           charts: [
             for (final (i, s) in symbols.indexed)
               ChartSetup(
-                  symbol: s, timeframe: Timeframe.parse(timeframes?[i] ?? '1'))
+                  symbol: s,
+                  timeframe: Timeframe.parse(timeframes?[i] ?? '1'),
+                  compare: compare?[i] ?? const Comparison())
           ]));
 
   Future<void> open(WidgetTester tester, String? layout,

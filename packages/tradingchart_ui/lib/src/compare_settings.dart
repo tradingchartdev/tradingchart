@@ -1,0 +1,42 @@
+import 'package:flutter/widgets.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+import 'color_picker.dart';
+import 'fields.dart';
+import 'panel.dart';
+
+/// Opens the settings of compared symbol [id]. Changes show at once.
+Future<void> showCompareSettings(BuildContext context,
+    {required TradingChartController controller, required String id}) async {
+  ComparedSeries? find() =>
+      controller.comparison.series.where((s) => s.id == id).firstOrNull;
+  bool gone() => find() == null;
+  if (gone()) return;
+  Widget whileThere(Widget child) =>
+      UiCloseWhen(listenable: controller, gone: gone, child: child);
+  await showUiPanel<void>(context,
+      width: 320,
+      builder: (_) => whileThere(StatefulBuilder(builder: (context, set) {
+            final s = find();
+            if (s == null) return const SizedBox();
+            void change({int? color, double? width}) => set(() => controller
+                .changeCompared(find()!.copyWith(color: color, width: width)));
+            return UiPanelBody(
+              title: s.name,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                UiField('Colour',
+                    child: UiColorButton(
+                        label: 'Colour',
+                        color: s.color,
+                        wrap: whileThere,
+                        onChanged: (v) => change(color: v))),
+                UiNumberField(
+                    label: 'Line width',
+                    value: s.width,
+                    min: 1,
+                    max: 4,
+                    onChanged: (v) => change(width: v)),
+              ]),
+            );
+          })));
+}

@@ -29,6 +29,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.onTimeframe,
     this.timeframeBuilder,
     this.onTitle,
+    this.onCompare,
     this.leftBuilder,
     this.leftWidth = 260,
     this.overlay,
@@ -70,6 +71,9 @@ class TradingChartScaffold extends StatefulWidget {
   /// Makes [title] a button to find a symbol. The left panel then gets a
   /// button of its own.
   final VoidCallback? onTitle;
+
+  /// The user wants to compare symbols. Null: no button for it.
+  final VoidCallback? onCompare;
 
   /// The app's instrument list. `close` hides it on phones, where it lies
   /// over the chart; on wide screens it does nothing. Null: no left panel.
@@ -211,6 +215,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
             onTimeframe: widget.onTimeframe,
             timeframeBuilder: widget.timeframeBuilder,
             onTitle: widget.onTitle,
+            onCompare: widget.onCompare,
             onInstruments:
                 widget.leftBuilder == null ? null : () => _toggleLeft(context),
             indicators: widget.indicators,

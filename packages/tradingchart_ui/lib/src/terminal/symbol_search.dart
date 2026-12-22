@@ -15,24 +15,29 @@ typedef LogoBuilder = Widget Function(SymbolInfo symbol);
 /// Lets the user find a symbol. Completes with it, or with null. With
 /// [onToggle] a tap calls it instead and the search stays open; [isAdded]
 /// then tells which ones have a check mark. [initial]: what was typed so far.
+/// [notice]: a line over the list, asked for again after every tap.
 Future<SymbolInfo?> showSymbolSearch(BuildContext context,
         {required SymbolSource source,
+        String title = 'Symbol search',
         String initial = '',
         List<SymbolInfo> recent = const [],
         LogoBuilder? logoBuilder,
         bool Function(String id)? isAdded,
         ValueChanged<SymbolInfo>? onToggle,
+        String? Function()? notice,
         void Function(Object error, StackTrace stack)? onError}) =>
     showUiPanel<SymbolInfo>(context,
         width: 560,
         fullOnPhone: true,
         builder: (_) => SymbolSearch(
             source: source,
+            title: title,
             initial: initial,
             recent: recent,
             logoBuilder: logoBuilder,
             isAdded: isAdded,
             onToggle: onToggle,
+            notice: notice,
             onError: onError));
 
 /// Scrolls no further than needed to show the whole row [index] of a list with
@@ -50,19 +55,25 @@ class SymbolSearch extends StatefulWidget {
   const SymbolSearch(
       {super.key,
       required this.source,
+      this.title = 'Symbol search',
       this.initial = '',
       this.recent = const [],
       this.logoBuilder,
       this.isAdded,
       this.onToggle,
+      this.notice,
       this.onError});
 
   final SymbolSource source;
+  final String title;
   final String initial;
   final List<SymbolInfo> recent;
   final LogoBuilder? logoBuilder;
   final bool Function(String id)? isAdded;
   final ValueChanged<SymbolInfo>? onToggle;
+
+  /// English; null: nothing to say.
+  final String? Function()? notice;
 
   /// Hears of failed searches; the user sees a button to try again.
   final void Function(Object error, StackTrace stack)? onError;
@@ -233,7 +244,7 @@ class _SymbolSearchState extends State<SymbolSearch> {
     final room = MediaQuery.sizeOf(context).height -
         MediaQuery.viewInsetsOf(context).bottom;
     return UiPanelBody(
-      title: 'Symbol search',
+      title: widget.title,
       scrolls: false,
       header: CallbackShortcuts(
         bindings: {
@@ -257,6 +268,16 @@ class _SymbolSearchState extends State<SymbolSearch> {
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // Results matter more when a keyboard leaves little room.
           if (tabs != null && room >= 280) tabs,
+          if (widget.notice?.call() case final notice?)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(uiTr(context, notice),
+                    style: TextStyle(color: Color(c.theme.downColor))),
+              ),
+            ),
           Expanded(child: list),
         ]),
       ),
