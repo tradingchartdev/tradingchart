@@ -7,14 +7,16 @@ import 'package:flutter/rendering.dart';
 
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import '../compare.dart';
 import '../controller.dart';
 import '../legend.dart';
 import 'drawing_painter.dart';
 import 'geometry.dart';
 import 'label_cache.dart';
 import 'scene.dart';
+import 'tags.dart';
 
-/// Last-price line and label, crosshair and its axis labels. Only this layer
+/// Last-price line and label, compared symbols' tags, crosshair and its axis labels. Only this layer
 /// repaints when the crosshair moves.
 class OverlayPainter extends CustomPainter {
   OverlayPainter(this.controller,
@@ -64,14 +66,19 @@ class OverlayPainter extends CustomPainter {
     final lastClose = c.bars.close(n - 1);
     final lastColor = lastClose >= c.bars.open(n - 1) ? t.upColor : t.downColor;
     final ly = main.price.priceToY(lastClose);
-    if (main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom) {
+    final shown =
+        main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom;
+    final left = shown
+        ? countdownText(c.bars.time(n - 1).toInt(), c.interval,
+            clock().millisecondsSinceEpoch)
+        : null;
+    _tags(canvas, scene, shown ? ly : null, left == null ? 1 : 2);
+    if (shown) {
       _line.color = Color(lastColor);
       canvas.drawLine(
           Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
       final h = _priceLabel(
           canvas, main.axis, ly, main.label(lastClose, formatPrice), lastColor);
-      final left = countdownText(c.bars.time(n - 1).toInt(), c.interval,
-          clock().millisecondsSinceEpoch);
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
@@ -103,6 +110,36 @@ class OverlayPainter extends CustomPainter {
     }
     if (pos == null) _mark(canvas, scene);
     labels.endFrame();
+  }
+
+  /// The changes of the compared symbols at the last bar, clear of the main
+  /// price at [price] and its [rows].
+  void _tags(Canvas canvas, ChartScene scene, double? price, int rows) {
+    final main = scene.main, i = controller.bars.length - 1;
+    final tags = <(ComparedSeries, String, double)>[];
+    for (final l in scene.lines) {
+      final close = controller.comparedCloses(l.series.id, i)(i);
+      final y = main.price.priceToY(close * l.factor);
+      if (y >= main.plot.top && y <= main.plot.bottom) {
+        tags.add((l.series, changeText(l.change(close)), y));
+      }
+    }
+    if (tags.isEmpty) return;
+    final h = labels.get(tags.first.$2).height + 4;
+    final at = spreadTags([for (final (_, _, y) in tags) y], h,
+        top: main.plot.top,
+        bottom: main.plot.bottom,
+        taken: price == null
+            ? null
+            : (top: price - h / 2, bottom: price + h * (rows - 0.5)));
+    for (final (k, (s, text, _)) in tags.indexed) {
+      if (at[k] case final y?) {
+        _priceLabel(canvas, main.axis, y, text, s.color,
+            color: Color(s.color).computeLuminance() > 0.4
+                ? 0xFF000000
+                : 0xFFFFFFFF);
+      }
+    }
   }
 
   /// The bar at [TradingChartController.markedTime].
@@ -180,8 +217,9 @@ class OverlayPainter extends CustomPainter {
   }
 
   double _priceLabel(
-      Canvas canvas, Rect axis, double y, String text, int background) {
-    final p = labels.get(text);
+      Canvas canvas, Rect axis, double y, String text, int background,
+      {int? color}) {
+    final p = labels.get(text, color: color);
     final rect = Rect.fromLTWH(
         axis.left, y - p.height / 2 - 2, axis.width, p.height + 4);
     _fill.color = Color(background);

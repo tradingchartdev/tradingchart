@@ -10,8 +10,8 @@ import 'drawing_painter.dart';
 import 'geometry.dart';
 import 'scene.dart';
 
-/// Per pane: own-scale indicators (volume), candles (main pane), then the
-/// other indicators' fills, plots and levels. A few batched draw calls each.
+/// Per pane: own-scale indicators (volume), compared symbols and candles (main
+/// pane), then the other indicators' fills, plots and levels. A few batched draw calls each.
 class SeriesPainter extends CustomPainter {
   SeriesPainter(this.controller, {required this.formatPrice})
       : super(
@@ -45,7 +45,12 @@ class SeriesPainter extends CustomPainter {
       for (final k in pane.indicators) {
         if (pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
-      if (pane.isMain) _series(canvas, scene, pane, t);
+      if (pane.isMain) {
+        for (final line in scene.lines) {
+          _compared(canvas, scene, pane, line);
+        }
+        _series(canvas, scene, pane, t);
+      }
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
@@ -148,6 +153,23 @@ class SeriesPainter extends CustomPainter {
     }
   }
 
+  void _compared(
+      Canvas canvas, ChartScene scene, PaneScene pane, ComparedLine line) {
+    final s = line.series, f = line.factor;
+    final close = controller.comparedCloses(s.id, scene.range!.first);
+    buildPolyline(_buffer, (i) => close(i) * f, scene, pane.price);
+    _path(canvas, s.color, s.width);
+  }
+
+  /// The segments in [_buffer] as one line.
+  void _path(Canvas canvas, int color, double width) {
+    if (_buffer.isEmpty) return;
+    _stroke
+      ..color = Color(color)
+      ..strokeWidth = width;
+    canvas.drawPath(linePath(_buffer), _stroke);
+  }
+
   void _indicator(
       Canvas canvas, ChartScene scene, PaneScene pane, int k, ChartTheme t) {
     final ind = controller.indicatorAt(k);
@@ -173,11 +195,7 @@ class SeriesPainter extends CustomPainter {
           _points(canvas, _buffer, color, width);
         case LinePlot(:final color, :final width, :final shift):
           buildLine(_buffer, values[p], scene, s, shift);
-          if (_buffer.isEmpty) continue;
-          _stroke
-            ..color = Color(color)
-            ..strokeWidth = width;
-          canvas.drawPath(linePath(_buffer), _stroke);
+          _path(canvas, color, width);
         case final HistogramPlot h:
           buildHistogram(_byColor, values[p], h, controller.bars, scene, s, t);
           _byColor.forEach((color, b) => _vertices(canvas, b, color));

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import '../compare.dart';
 import '../controller.dart';
 import 'frame.dart';
 import '../legend.dart';
@@ -41,31 +42,85 @@ final class PaneScene {
       };
 }
 
+/// A compared symbol that is on the screen for one frame.
+final class ComparedLine {
+  const ComparedLine(
+      this.series, this.base, this.factor, this._low, this._high);
+
+  final ComparedSeries series;
+
+  /// Its close where all lines meet.
+  final double base;
+
+  /// Turns its prices into places on the main price scale.
+  final double factor;
+  final double _low;
+  final double _high;
+
+  /// From [base], in percent.
+  double change(double close) => (close / base - 1) * 100;
+}
+
 /// What the painters share for one frame: layout, visible bars and scales.
 final class ChartScene {
-  const ChartScene._(
-      this.frame, this.viewport, this.range, this._length, this.panes);
+  const ChartScene._(this.frame, this.viewport, this.range, this._length,
+      this.panes, this.baseIndex, this.lines);
 
   static ChartScene compute(TradingChartController c, Size size) {
     final layout = c.panes.panes;
     final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);
     final v = c.viewport.value;
     final range = v.visibleRange(frame.plotWidth, c.bars.length);
-    // Percent and indexed compare with the first visible drawn close.
-    final base = range == null
-        ? double.nan
-        : c.seriesBars.close(v
-            .xToIndex(0, frame.plotWidth)
-            .ceil()
-            .clamp(range.first, range.last));
-    return ChartScene._(frame, v, range, c.bars.length, [
-      for (var j = 0; j < layout.length; j++)
-        _pane(c, layout[j], frame, j, range, base),
-    ]);
+    // Percent, indexed and compared symbols start at the first visible bar.
+    final at = range == null
+        ? null
+        : v.xToIndex(0, frame.plotWidth).ceil().clamp(range.first, range.last);
+    final base = at == null ? double.nan : c.seriesBars.close(at);
+    final lines = [
+      if (at != null && base > 0)
+        for (final s in c.comparison.series)
+          if (!s.hidden)
+            if (_line(c, s, range!, at, base) case final line?) line
+    ];
+    return ChartScene._(
+        frame,
+        v,
+        range,
+        c.bars.length,
+        [
+          for (var j = 0; j < layout.length; j++)
+            _pane(c, layout[j], frame, j, range, base, lines),
+        ],
+        at,
+        lines);
   }
 
-  static PaneScene _pane(TradingChartController c, Pane pane, ChartFrame frame,
-      int index, ({int first, int last})? range, double base) {
+  /// Null when [s] has nothing to show from bar [at] on.
+  static ComparedLine? _line(TradingChartController c, ComparedSeries s,
+      ({int first, int last}) range, int at, double mainBase) {
+    final close = c.comparedCloses(s.id, range.first);
+    var base = double.nan;
+    var low = double.infinity, high = double.negativeInfinity;
+    for (var i = range.first; i <= range.last; i++) {
+      final v = close(i);
+      if (!v.isFinite) continue;
+      if (i >= at && base.isNaN) base = v;
+      low = math.min(low, v);
+      high = math.max(high, v);
+    }
+    if (!(base > 0)) return null;
+    final f = mainBase / base;
+    return ComparedLine(s, base, f, low * f, high * f);
+  }
+
+  static PaneScene _pane(
+      TradingChartController c,
+      Pane pane,
+      ChartFrame frame,
+      int index,
+      ({int first, int last})? range,
+      double base,
+      List<ComparedLine> lines) {
     final plot = frame.panes[index];
     final ks = [
       for (final id in pane.indicatorIds)
@@ -88,6 +143,10 @@ final class ChartScene {
       final r = c.priceRange.query(range.first, range.last);
       low = r.low;
       high = r.high;
+      for (final l in lines) {
+        low = math.min(low, l._low);
+        high = math.max(high, l._high);
+      }
     }
     for (final k in alone ? ks : rest) {
       final r = _indicatorRange(c, k, frame.plotWidth);
@@ -162,6 +221,12 @@ final class ChartScene {
   final ({int first, int last})? range;
   final int _length;
   final List<PaneScene> panes;
+
+  /// The first bar with its centre on the screen. Null without bars there.
+  final int? baseIndex;
+
+  /// Compared symbols with a value on the screen, bottom to top.
+  final List<ComparedLine> lines;
 
   /// Bars whose values are on screen when drawn [shift] bars further right.
   ({int first, int last})? rangeOf(int shift) => shift == 0
