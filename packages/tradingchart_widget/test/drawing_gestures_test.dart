@@ -204,4 +204,176 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(c.drawings.value.drawings.length, 1);
   });
+
+  Future<TradingChartController> withLine(WidgetTester tester,
+      {bool locked = false}) async {
+    final c = await pump(tester);
+    c.addDrawing(
+        Drawing(id: 'line', tool: 'trendLine', locked: locked, anchors: [
+      anchorAt(c, const Offset(300, 150)),
+      anchorAt(c, const Offset(500, 250)),
+    ]));
+    return c;
+  }
+
+  Future<void> mouseDrag(WidgetTester tester, Offset from, Offset by) async {
+    final g = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    await g.moveBy(by);
+    await g.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a tap selects the drawing under it, a tap elsewhere clears',
+      (tester) async {
+    final c = await withLine(tester);
+    await click(tester, const Offset(400, 200));
+    expect(c.selectedDrawing, 'line');
+    await click(tester, const Offset(400, 300));
+    expect(c.selectedDrawing, isNull);
+  });
+
+  testWidgets('dragging a drawing moves it as one undo step and does not pan',
+      (tester) async {
+    final c = await withLine(tester);
+    final view = c.viewport.value;
+    await mouseDrag(tester, const Offset(400, 200), const Offset(40, 30));
+    final d = c.drawings.value.byId('line')!;
+    expectAt(c, d.anchors[0], const Offset(340, 180));
+    expectAt(c, d.anchors[1], const Offset(540, 280));
+    expect(c.viewport.value, view);
+    expect(c.selectedDrawing, 'line');
+    c.undo();
+    expectAt(
+        c, c.drawings.value.byId('line')!.anchors[0], const Offset(300, 150));
+  });
+
+  testWidgets('dragging a handle of the selected drawing moves that anchor',
+      (tester) async {
+    final c = await withLine(tester);
+    c.select('line');
+    await mouseDrag(tester, const Offset(300, 150), const Offset(-40, 20));
+    final d = c.drawings.value.byId('line')!;
+    expectAt(c, d.anchors[0], const Offset(260, 170));
+    expectAt(c, d.anchors[1], const Offset(500, 250));
+  });
+
+  testWidgets('locked drawings select, but a drag pans', (tester) async {
+    final c = await withLine(tester, locked: true);
+    final anchors = c.drawings.value.byId('line')!.anchors;
+    await click(tester, const Offset(400, 200));
+    expect(c.selectedDrawing, 'line');
+    final before = c.viewport.value.rightIndex;
+    await mouseDrag(tester, const Offset(400, 200), const Offset(80, 0));
+    expect(c.viewport.value.rightIndex, lessThan(before));
+    expect(c.drawings.value.byId('line')!.anchors, anchors);
+  });
+
+  testWidgets('lock all: a drag pans', (tester) async {
+    final c = await withLine(tester);
+    c.lockAll = true;
+    final anchors = c.drawings.value.byId('line')!.anchors;
+    await mouseDrag(tester, const Offset(400, 200), const Offset(80, 0));
+    expect(c.drawings.value.byId('line')!.anchors, anchors);
+  });
+
+  testWidgets('a mouse must be within 8 px', (tester) async {
+    final c = await withLine(tester);
+    await click(tester, const Offset(400, 212)); // 10.7 px from the line
+    expect(c.selectedDrawing, isNull);
+  });
+
+  testWidgets('a finger may be 16 px off', (tester) async {
+    final c = await withLine(tester);
+    await tester.tapAt(const Offset(400, 212));
+    expect(c.selectedDrawing, 'line');
+  });
+
+  testWidgets('removing the drawing mid-drag does not throw', (tester) async {
+    final c = await withLine(tester);
+    final g = await tester.startGesture(const Offset(400, 200),
+        kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(16, 0));
+    c.removeDrawing('line');
+    await g.moveBy(const Offset(16, 0));
+    await g.up();
+    expect(tester.takeException(), isNull);
+    expect(c.drawings.value.drawings, isEmpty);
+  });
+
+  testWidgets('the topmost drawing wins; hidden ones are not hit',
+      (tester) async {
+    final c = await withLine(tester);
+    c.addDrawing(Drawing(id: 'cross', tool: 'trendLine', anchors: [
+      anchorAt(c, const Offset(300, 250)),
+      anchorAt(c, const Offset(500, 150)),
+    ]));
+    await click(tester, const Offset(400, 200));
+    expect(c.selectedDrawing, 'cross');
+    c.bringToFront('line');
+    await click(tester, const Offset(400, 200));
+    expect(c.selectedDrawing, 'line');
+    for (final id in ['line', 'cross']) {
+      c.updateDrawing(c.drawings.value.byId(id)!.copyWith(hidden: true));
+    }
+    await click(tester, const Offset(430, 140)); // away from the last tap
+    await click(tester, const Offset(400, 200));
+    expect(c.selectedDrawing, isNull);
+  });
+
+  testWidgets('Delete removes the selected drawing, not a locked one',
+      (tester) async {
+    final c = await withLine(tester, locked: true);
+    await click(tester, const Offset(400, 200));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    expect(c.drawings.value.drawings.length, 1);
+    c.updateDrawing(c.drawings.value.byId('line')!.copyWith(locked: false));
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    expect(c.drawings.value.drawings, isEmpty);
+  });
+
+  testWidgets('Cmd+Z and Ctrl+Z undo, with Shift they redo', (tester) async {
+    final c = await withLine(tester);
+    await click(tester, const Offset(400, 200));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(c.drawings.value.drawings.length, 1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(c.drawings.value.drawings, isEmpty);
+  });
+
+  testWidgets('Esc cancels the tool, then clears the selection',
+      (tester) async {
+    final c = await withLine(tester);
+    await click(tester, const Offset(400, 200));
+    await tester.pump();
+    c.startDrawing('polyline');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(c.activeTool, isNull);
+    c.select('line');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(c.selectedDrawing, isNull);
+  });
+
+  testWidgets('Enter finishes a polyline', (tester) async {
+    final c = await pump(tester);
+    c.startDrawing('polyline');
+    for (final p in const [
+      Offset(300, 150),
+      Offset(400, 100),
+      Offset(500, 200)
+    ]) {
+      await click(tester, p);
+    }
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(c.drawings.value.drawings.single.anchors.length, 3);
+  });
 }

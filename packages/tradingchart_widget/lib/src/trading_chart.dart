@@ -100,6 +100,7 @@ class TradingChartState extends State<TradingChart>
   int? _resizing;
   late DrawingInput _input;
   int? _drawPointer;
+  final _focus = FocusNode(debugLabel: 'TradingChart');
   int? _resizePointer;
 
   /// Pane id whose price axis is being dragged, the pointer doing it and the
@@ -231,6 +232,7 @@ class TradingChartState extends State<TradingChart>
     _legendIndex.dispose();
     _clock?.cancel();
     _clockTick.dispose();
+    _focus.dispose();
     _disposePainters();
     super.dispose();
   }
@@ -242,39 +244,45 @@ class TradingChartState extends State<TradingChart>
         constraints.hasBoundedWidth ? constraints.maxWidth : 400,
         constraints.hasBoundedHeight ? constraints.maxHeight : 300,
       );
-      return MouseRegion(
-        cursor: _cursor,
-        onHover: _hover,
-        onExit: (_) => _c.crosshair.value = null,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _down,
-          onPointerMove: _move,
-          onPointerUp: _up,
-          onPointerCancel: _up,
-          onPointerSignal: _signal,
-          onPointerPanZoomStart: (_) => _trackpadScale = 1,
-          onPointerPanZoomUpdate: _panZoom,
-          child: SizedBox.fromSize(
-            size: _size,
-            child: Stack(children: [
-              Positioned.fill(
-                  child: RepaintBoundary(
-                      child: CustomPaint(painter: _background))),
-              Positioned.fill(
-                  child: RepaintBoundary(child: CustomPaint(painter: _series))),
-              Positioned.fill(
-                  child:
-                      RepaintBoundary(child: CustomPaint(painter: _overlay))),
-              Positioned.fill(
-                // Runs before the chart's Listener, so a press on a legend
-                // button never pans, scrubs or double-taps the chart.
-                child: Listener(
-                  onPointerDown: (e) => _legendPointers.add(e.pointer),
-                  child: _legends(),
+      return Focus(
+        focusNode: _focus,
+        onKeyEvent: (_, e) =>
+            _input.key(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+        child: MouseRegion(
+          cursor: _cursor,
+          onHover: _hover,
+          onExit: (_) => _c.crosshair.value = null,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _down,
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            onPointerSignal: _signal,
+            onPointerPanZoomStart: (_) => _trackpadScale = 1,
+            onPointerPanZoomUpdate: _panZoom,
+            child: SizedBox.fromSize(
+              size: _size,
+              child: Stack(children: [
+                Positioned.fill(
+                    child: RepaintBoundary(
+                        child: CustomPaint(painter: _background))),
+                Positioned.fill(
+                    child:
+                        RepaintBoundary(child: CustomPaint(painter: _series))),
+                Positioned.fill(
+                    child:
+                        RepaintBoundary(child: CustomPaint(painter: _overlay))),
+                Positioned.fill(
+                  // Runs before the chart's Listener, so a press on a legend
+                  // button never pans, scrubs or double-taps the chart.
+                  child: Listener(
+                    onPointerDown: (e) => _legendPointers.add(e.pointer),
+                    child: _legends(),
+                  ),
                 ),
-              ),
-            ]),
+              ]),
+            ),
           ),
         ),
       );
@@ -337,6 +345,7 @@ class TradingChartState extends State<TradingChart>
 
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
+    if (!_focus.hasFocus) _focus.requestFocus();
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null || _stretchPane != null || _drawPointer != null) {
