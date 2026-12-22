@@ -74,7 +74,9 @@ class OverlayPainter extends CustomPainter {
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
+    _shapes.beginFrame();
     _drawingOverlay(canvas, scene);
+    _shapes.endFrame();
 
     final pos = c.crosshair.value;
     final j = pos == null ? null : scene.frame.paneAt(pos);
@@ -107,16 +109,28 @@ class OverlayPainter extends CustomPainter {
     final p = c.placing.value;
     if (p != null) {
       final pane = scene.paneFor(p.paneId);
-      final space = scene.space(c, pane);
       final tool = c.drawingTools[p.tool];
+      final space =
+          scene.space(c, pane, formatPrice).fixedIf(tool?.paneFixed ?? false);
       canvas
         ..save()
         ..clipRect(pane.plot);
       if (tool != null && p.anchors.length >= tool.minAnchors) {
         _shapes.paint(canvas, tool.build(p, space), p.style, pane.plot);
+      } else {
+        // Too few anchors for the tool yet: join them.
+        _shapes.paint(
+            canvas,
+            [
+              Polyline([for (final a in p.anchors) space.toPixel(a)])
+            ],
+            p.style,
+            pane.plot);
       }
-      for (final a in p.anchors) {
-        _handle(canvas, space.toPixel(a), p.style.lineColor);
+      if (tool?.hasHandles ?? true) {
+        for (final a in p.anchors) {
+          _handle(canvas, space.toPixel(a), p.style.lineColor);
+        }
       }
       canvas.restore();
     }
@@ -124,11 +138,14 @@ class OverlayPainter extends CustomPainter {
     final d = id == null ? null : c.drawings.value.byId(id);
     if (d == null || !isShown(c, d)) return;
     final pane = scene.paneFor(d.paneId);
-    final space = scene.space(c, pane);
+    final tool = c.drawingTools[d.tool]!;
+    final space = scene.space(c, pane).fixedIf(tool.paneFixed);
     canvas
       ..save()
       ..clipRect(pane.plot);
-    for (final a in d.anchors) {
+    // Without handles, both ends still show that it is selected.
+    for (final a
+        in tool.hasHandles ? d.anchors : [d.anchors.first, d.anchors.last]) {
       _handle(canvas, space.toPixel(a), d.style.lineColor);
     }
     canvas.restore();
@@ -172,7 +189,10 @@ class OverlayPainter extends CustomPainter {
       oldDelegate.formatPrice != formatPrice ||
       oldDelegate.formatTime != formatTime;
 
-  void dispose() => labels.dispose();
+  void dispose() {
+    labels.dispose();
+    _shapes.dispose();
+  }
 }
 
 /// Time left in the bar that opened at [lastTime] (UTC ms), as `mm:ss` or

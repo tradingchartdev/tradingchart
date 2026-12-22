@@ -3,8 +3,8 @@ import 'package:flutter/painting.dart';
 /// Laid-out labels reused across frames. Labels not used during a frame are
 /// dropped at [endFrame]; a new style drops everything.
 final class LabelCache {
-  final _live = <String, TextPainter>{};
-  final _used = <String>{};
+  final _live = <(String, int?, double?), TextPainter>{};
+  final _used = <(String, int?, double?)>{};
   TextStyle? _style;
 
   void beginFrame(TextStyle style) {
@@ -15,12 +15,20 @@ final class LabelCache {
     _used.clear();
   }
 
-  TextPainter get(String text) {
-    _used.add(text);
+  /// [text] in the frame's style, with its own [color] or [size] if given.
+  TextPainter get(String text, {int? color, double? size}) {
+    final key = (text, color, size);
+    _used.add(key);
     return _live.putIfAbsent(
-        text,
+        key,
         () => TextPainter(
-              text: TextSpan(text: text, style: _style),
+              text: TextSpan(
+                  text: text,
+                  style: color == null && size == null
+                      ? _style
+                      : (_style ?? const TextStyle()).copyWith(
+                          color: color == null ? null : Color(color),
+                          fontSize: size)),
               textDirection: TextDirection.ltr,
             )..layout());
   }

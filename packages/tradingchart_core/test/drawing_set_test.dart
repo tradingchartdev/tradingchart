@@ -21,8 +21,8 @@ void main() {
       Drawing(id: tool, tool: tool, anchors: anchors);
 
   test('standard registry and minimum anchors', () {
-    expect(
-        tools.types, ['trendLine', 'horizontalLine', 'rectangle', 'polyline']);
+    expect(tools.types,
+        containsAll(['trendLine', 'horizontalLine', 'rectangle', 'polyline']));
     expect(tools['trendLine']!.minAnchors, 2);
     expect(tools['horizontalLine']!.minAnchors, 1);
     expect(tools['polyline']!.anchorCount, -1);

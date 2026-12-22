@@ -341,14 +341,16 @@ void buildBand(FloatBuffer out, double Function(int i) a,
   }
 }
 
-/// A dashed line ([on] px on, then off until [period]) appended to [out].
+/// A dashed line ([on] px on, then off until [period]) appended to [out],
+/// starting [phase] px (0 to [period]) into the pattern.
 void dashLine(FloatBuffer out, double x1, double y1, double x2, double y2,
-    {double on = 4, double period = 8}) {
+    {double on = 4, double period = 8, double phase = 0}) {
   final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
   if (length == 0) return;
   final dx = (x2 - x1) / length, dy = (y2 - y1) / length;
-  for (var d = 0.0; d < length; d += period) {
-    final e = math.min(d + on, length);
-    out.line(x1 + dx * d, y1 + dy * d, x1 + dx * e, y1 + dy * e);
+  for (var d = -phase; d < length; d += period) {
+    final s = math.max(d, 0.0), e = math.min(d + on, length);
+    if (e <= s) continue;
+    out.line(x1 + dx * s, y1 + dy * s, x1 + dx * e, y1 + dy * e);
   }
 }

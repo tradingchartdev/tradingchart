@@ -165,26 +165,54 @@ mixin DrawingControls on ChangeNotifier {
   /// Places the next anchor of the active tool. The first anchor picks the
   /// pane ([paneId]). Adds the drawing once the tool has all its anchors.
   /// Ignores an anchor equal to the last one, or not finite.
-  void placeAnchor(Anchor a, String paneId) {
+  ///
+  /// Tools that store more anchors than they take clicks need [space], the
+  /// pane they are placed in; without it they throw [ArgumentError].
+  void placeAnchor(Anchor a, String paneId, {PaneSpace? space}) {
     final type = _activeTool;
     final tool = type == null ? null : drawingTools[type];
     if (type == null || tool == null || !_finite(a)) return;
     final p = _placing.value;
     if (p != null && _placed > 0 && p.anchors[_placed - 1] == a) return;
+    final last = tool.anchorCount > 0 && _placed + 1 >= tool.anchorCount;
+    if (last && space == null && tool.minAnchors > tool.anchorCount) {
+      throw ArgumentError('tool "$type" needs a space to be placed');
+    }
     final anchors = [...?p?.anchors.take(_placed), a];
     _placed = anchors.length;
-    _placing.value = p == null
-        ? Drawing(
-            id: _freeId(),
-            tool: type,
-            paneId: paneId,
-            anchors: anchors,
-            style: tool.defaultStyle,
-            props: tool.defaultProps,
-            z: _topZ())
-        : p.copyWith(anchors: anchors);
-    if (tool.anchorCount > 0 && _placed >= tool.anchorCount) _complete();
+    _placing.value =
+        p?.copyWith(anchors: anchors) ?? _new(tool, paneId, anchors);
+    if (last) _complete(tool, space);
   }
+
+  /// Freehand tools: [anchors] is the stroke so far, all of them placed.
+  /// [finishDrawing] adds it.
+  void placeStroke(List<Anchor> anchors, String paneId) {
+    final type = _activeTool;
+    final tool = type == null ? null : drawingTools[type];
+    if (tool == null || !anchors.every(_finite)) return;
+    _placed = anchors.length;
+    _placing.value = _placing.value?.copyWith(anchors: [...anchors]) ??
+        _new(tool, paneId, [...anchors]);
+  }
+
+  /// Drops the anchors placed so far; the tool stays active.
+  void clearPlacing() {
+    if (_placing.value == null) return;
+    _placing.value = null;
+    _placed = 0;
+    notifyListeners();
+  }
+
+  Drawing _new(DrawingTool tool, String paneId, List<Anchor> anchors) =>
+      Drawing(
+          id: _freeId(),
+          tool: tool.type,
+          paneId: paneId,
+          anchors: anchors,
+          style: tool.defaultStyle,
+          props: tool.defaultProps,
+          z: _topZ());
 
   /// Moves the anchor that is not placed yet (pointer hover, touch drag).
   /// Ignored before the first anchor.
@@ -200,13 +228,8 @@ mixin DrawingControls on ChangeNotifier {
     final p = _placing.value;
     if (p == null) return;
     final tool = drawingTools[p.tool];
-    if (tool == null || _placed < tool.minAnchors) {
-      _placing.value = null;
-      _placed = 0;
-      notifyListeners();
-      return;
-    }
-    _complete();
+    if (tool == null || _placed < tool.minAnchors) return clearPlacing();
+    _complete(tool, null);
   }
 
   /// For gestures: [dragDrawing] then changes drawings live, without undo
@@ -234,14 +257,15 @@ mixin DrawingControls on ChangeNotifier {
     notifyListeners();
   }
 
-  void _complete() {
+  void _complete(DrawingTool tool, PaneSpace? space) {
     final p = _placing.value!;
+    final placed = p.anchors.take(_placed).toList();
     // The id is chosen now: a redo while placing may have taken p.id.
     final d = Drawing(
         id: _freeId(),
         tool: p.tool,
         paneId: p.paneId,
-        anchors: p.anchors.take(_placed).toList(),
+        anchors: space == null ? placed : tool.complete(placed, space),
         style: p.style,
         props: p.props,
         z: p.z);

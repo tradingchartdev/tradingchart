@@ -1,9 +1,16 @@
-import 'dart:ui';
+import 'dart:typed_data';
+import 'dart:ui' hide TextStyle;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+import 'package:flutter/services.dart' show JSONMessageCodec;
+import 'package:flutter/widgets.dart' show CustomPaint, CustomPainter;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/src/render/drawing_painter.dart';
 import 'package:tradingchart_widget/src/render/geometry.dart';
+import 'package:tradingchart_widget/src/render/overlay_painter.dart';
 import 'package:tradingchart_widget/src/render/scene.dart';
+import 'package:tradingchart_widget/src/render/series_painter.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -71,4 +78,218 @@ void main() {
     c.hideAll = true;
     expect(drawingsIn(c, scene, scene.main), isEmpty);
   });
+
+  group('ShapePainter', () {
+    const plot = Rect.fromLTRB(0, 0, 400, 200);
+    Calls paint(List<Shape> shapes,
+        {DrawingStyle style = const DrawingStyle()}) {
+      final calls = Calls();
+      ShapePainter().paint(calls, shapes, style, plot);
+      return calls;
+    }
+
+    const a = (x: 0.0, y: 0.0), b = (x: 100.0, y: 0.0);
+
+    test('a shape colour replaces the style colour', () {
+      final calls = paint(const [
+        Segment(a, b, color: 0xFF112233),
+        Segment(a, b),
+        FillShape([a, b, (x: 50, y: 50)], color: 0xFF445566),
+      ]);
+      expect(calls.lines.map((l) => l.$1), [0xFF112233, 0xFF2962FF]);
+      expect(calls.paths.single.$1, 0xFF445566);
+    });
+
+    test('a segment dash replaces the style dash', () {
+      final calls = paint(const [Segment(a, b, dash: LineDash.dashed)]);
+      expect(calls.lines.single.$2.length, 4 * 10); // 6 on, 4 off
+    });
+
+    const dashed = DrawingStyle(dash: LineDash.dashed);
+    double painted(Calls c) {
+      var sum = 0.0;
+      for (final (_, p) in c.lines) {
+        for (var k = 0; k < p.length; k += 4) {
+          sum += (Offset(p[k + 2], p[k + 3]) - Offset(p[k], p[k + 1])).distance;
+        }
+      }
+      return sum;
+    }
+
+    test('dashes run on across the points of a curve', () {
+      final short = [for (var i = 0; i <= 100; i++) (x: i * 2.0, y: 10.0)];
+      expect(painted(paint([Polyline(short)], style: dashed)), closeTo(120, 1));
+      const c = (x: 200.0, y: 100.0);
+      expect(painted(paint(const [Arc(c, 50, 0, 3.14159265)], style: dashed)),
+          closeTo(157 * 0.6, 4));
+      expect(painted(paint(const [Ellipse(c, 50, 50)], style: dashed)),
+          closeTo(314 * 0.6, 4));
+    });
+
+    test('a translucent stroke is one path', () {
+      final calls = paint(const [
+        Polyline([a, b, (x: 100, y: 50)], color: 0x66FF0000)
+      ]);
+      expect(calls.paths.length, 1);
+      expect(calls.lines, isEmpty);
+    });
+
+    test('a text box fits the measured text', () {
+      final tp = TextPainter(
+          text: const TextSpan(text: 'Hello', style: TextStyle(fontSize: 12)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      final calls = paint(const [
+        TextShape((x: 100, y: 100), 'Hello',
+            size: 12, background: 0xFF000000, border: 0xFFFFFFFF, padding: 6)
+      ]);
+      expect(calls.rects.length, 2); // background, then border
+      for (final (_, r) in calls.rects) {
+        expect(r.width, closeTo(tp.width + 12, 0.01));
+        expect(r.left, 94);
+      }
+    });
+
+    test('texts are laid out once and only near the pane', () {
+      final painter = ShapePainter();
+      final calls = Calls();
+      const shapes = [
+        Segment(a, b, extendEnd: true),
+        TextShape((x: 100, y: 100), 'Same', size: 12),
+        TextShape((x: 100, y: 120), 'Same', size: 12),
+        TextShape((x: 5000, y: 100), 'Far', size: 12),
+      ];
+      void frame(List<Shape> shapes) {
+        painter.beginFrame();
+        painter.paint(calls, shapes, const DrawingStyle(), plot);
+        painter.endFrame();
+      }
+
+      frame(shapes);
+      frame(shapes);
+      expect(calls.paragraphs.length, 4);
+      expect(calls.paragraphs.toSet().length, 1);
+      frame(const [
+        TextShape((x: 100, y: 100), 'Same', size: 12, color: 0xFFFF0000),
+        TextShape((x: 100, y: 100), 'Same', size: 13),
+      ]);
+      expect(calls.paragraphs.toSet().length, 3);
+      painter.dispose();
+    });
+
+    test('far anchors: the part in the pane is painted', () {
+      const far = -1.6e7;
+      final calls = paint(const [
+        Segment((x: far, y: 50), (x: 200, y: 50)),
+        FillShape([
+          (x: far, y: 0),
+          (x: 100, y: 0),
+          (x: 100, y: 100),
+          (x: far, y: 100),
+        ]),
+      ]);
+      expect(calls.lines.single.$2, [0, 50, 200, 50]);
+      final box = calls.paths.single.$2.getBounds();
+      expect(box.left, -10);
+      expect((box.top, box.right, box.bottom), (0, 100, 100));
+      final translucent = paint(const [
+        Polyline([(x: far, y: 50), (x: 200, y: 50)], color: 0x662962FF)
+      ]);
+      expect(translucent.lines.single.$2, [0, 50, 200, 50]);
+    });
+
+    test('wide text is painted while part of it can be in the pane', () {
+      // The test font is 1 em per character, as in Chinese or Japanese.
+      expect(
+          paint([TextShape((x: -350, y: 100), 'M' * 40, size: 14)])
+              .paragraphs
+              .length,
+          1);
+      expect(
+          paint([TextShape((x: 100, y: 330), 'M\n' * 20, size: 14)])
+              .paragraphs
+              .length,
+          1);
+    });
+
+    test('unusable shapes are skipped, the rest is painted', () {
+      final calls = paint(const [
+        Segment((x: double.nan, y: 0), b),
+        FillShape([a, b, (x: 0, y: double.negativeInfinity)]),
+        Segment(a, b),
+      ]);
+      expect(calls.lines.single.$2, [0, 0, 100, 0]);
+      expect(calls.paths, isEmpty);
+    });
+  });
+
+  testWidgets('a font that loads late is used', (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    await tester.pumpWidget(host(TradingChart(controller: c)));
+    List<CustomPainter?> painters() => [
+          for (final p in tester.widgetList<CustomPaint>(find.descendant(
+              of: find.byType(TradingChart),
+              matching: find.byType(CustomPaint))))
+            p.painter
+        ];
+    final before = painters().whereType<SeriesPainter>().single;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/system',
+        const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}),
+        (_) {});
+    await tester.pump();
+    expect(painters().whereType<SeriesPainter>().single, isNot(same(before)));
+  });
+
+  testWidgets('clicks placed so far are joined until the tool can draw',
+      (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(100));
+    c.drawingTools.register(const FiveClicks());
+    c.startDrawing('five');
+    final times = [for (var i = 60; i < 63; i++) c.bars.time(i)];
+    for (final t in times) {
+      c.placeAnchor((time: t, price: 100), 'main');
+    }
+    final overlay = OverlayPainter(c,
+        formatPrice: (p) => '$p',
+        formatTime: (t) => '$t',
+        clock: DateTime.now,
+        tick: ValueNotifier(0));
+    final calls = Calls();
+    overlay.paint(calls, const Size(800, 400));
+    // Two joining lines in the style's colour.
+    expect(calls.lines.where((l) => l.$1 == 0xFF2962FF).single.$2.length, 8);
+  });
+}
+
+final class FiveClicks extends DrawingTool {
+  const FiveClicks();
+  @override
+  String get type => 'five';
+  @override
+  int get anchorCount => 5;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => const [];
+}
+
+/// Records colours and geometry instead of painting.
+class Calls extends Fake implements Canvas {
+  final lines = <(int, List<double>)>[];
+  final paths = <(int, Path)>[];
+  final rects = <(int, Rect)>[];
+  final paragraphs = <Paragraph>[];
+
+  @override
+  void drawRawPoints(PointMode mode, Float32List points, Paint paint) =>
+      lines.add((paint.color.toARGB32(), [...points]));
+  @override
+  void drawPath(Path path, Paint paint) =>
+      paths.add((paint.color.toARGB32(), path));
+  @override
+  void drawRect(Rect rect, Paint paint) =>
+      rects.add((paint.color.toARGB32(), rect));
+  @override
+  void drawParagraph(Paragraph p, Offset offset) => paragraphs.add(p);
+  @override
+  void noSuchMethod(Invocation i) {}
 }

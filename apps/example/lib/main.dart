@@ -183,17 +183,20 @@ class _ChartPageState extends State<ChartPage> {
           icon: const Icon(Icons.edit),
           onSelected: (f) => f(),
           itemBuilder: (_) => [
-            for (final t in _controller.drawingTools.types)
-              PopupMenuItem(
-                value: () => _controller.startDrawing(t),
-                child: Text(t),
-              ),
             PopupMenuItem(value: _controller.undo, child: const Text('Undo')),
             PopupMenuItem(value: _controller.redo, child: const Text('Redo')),
             PopupMenuItem(
               value: _controller.removeAllDrawings,
               child: const Text('Delete all drawings'),
             ),
+            for (final (family, tools) in _toolFamilies) ...[
+              PopupMenuItem(enabled: false, child: Text(family)),
+              for (final t in tools)
+                PopupMenuItem(
+                  value: () => _controller.startDrawing(t.type),
+                  child: Text(t.type),
+                ),
+            ],
           ],
         ),
         IconButton(
@@ -206,3 +209,16 @@ class _ChartPageState extends State<ChartPage> {
     body: TradingChart(controller: _controller, onNeedHistory: _loadOlder),
   );
 }
+
+const _toolFamilies = [
+  ('Lines', lineTools),
+  ('Channels', channelTools),
+  ('Pitchforks', pitchforkTools),
+  ('Fibonacci', fibonacciTools),
+  ('Gann', gannTools),
+  ('Patterns', patternTools),
+  ('Shapes', shapeTools),
+  ('Text', textTools),
+  ('Measure', measureTools),
+  ('Icon', [iconTool]),
+];

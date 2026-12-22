@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
+import '../legend.dart';
 import 'drawing_painter.dart';
 import 'geometry.dart';
 import 'scene.dart';
@@ -12,12 +13,13 @@ import 'scene.dart';
 /// Per pane: own-scale indicators (volume), candles (main pane), then the
 /// other indicators' fills, plots and levels. A few batched draw calls each.
 class SeriesPainter extends CustomPainter {
-  SeriesPainter(this.controller)
+  SeriesPainter(this.controller, {required this.formatPrice})
       : super(
             repaint: Listenable.merge(
                 [controller, controller.viewport, controller.drawings]));
 
   final TradingChartController controller;
+  final PriceFormatter formatPrice;
   final _geometry = SeriesGeometry();
   final _shapes = ShapePainter();
   final _buffer = FloatBuffer();
@@ -34,6 +36,7 @@ class SeriesPainter extends CustomPainter {
     final scene = ChartScene.compute(controller, size);
     if (scene.range == null) return;
     final t = controller.theme;
+    _shapes.beginFrame();
     for (final pane in scene.panes) {
       if (pane.plot.isEmpty) continue;
       canvas.save();
@@ -45,13 +48,17 @@ class SeriesPainter extends CustomPainter {
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
-      final space = scene.space(controller, pane);
+      final space = scene.space(controller, pane, formatPrice);
       for (final (d, tool) in drawingsIn(controller, scene, pane)) {
-        _shapes.paint(canvas, tool.build(d, space), d.style, pane.plot);
+        _shapes.paint(canvas, tool.build(d, space.fixedIf(tool.paneFixed)),
+            d.style, pane.plot);
       }
       canvas.restore();
     }
+    _shapes.endFrame();
   }
+
+  void dispose() => _shapes.dispose();
 
   /// The bars in the main pane, drawn as [TradingChartController.chartType].
   void _series(Canvas canvas, ChartScene scene, PaneScene pane, ChartTheme t) {

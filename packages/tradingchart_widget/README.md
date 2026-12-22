@@ -105,8 +105,15 @@ controller.setDrawings(
 - Add your own tool: extend `DrawingTool` (anchors in, basic shapes out) and
   `controller.drawingTools.register(MyTool())`. Drawings whose tool an app
   does not know are kept and saved back unchanged.
-- Tools in this release: `trendLine`, `horizontalLine`, `rectangle`,
-  `polyline`.
+- 68 tools, in lists for building menus: `lineTools`, `channelTools`,
+  `pitchforkTools`, `fibonacciTools`, `gannTools`, `patternTools`,
+  `shapeTools`, `textTools`, `measureTools` and `iconTool`.
+- `brush` and `highlighter` draw along one press and drag.
+- Settings live in `Drawing.props`: `text` for text tools, `levels`
+  (`[[value, colour, shown], ...]`) for Fibonacci, Gann box and pitchforks,
+  `name` (one of `iconNames`) and `size` for `icon`. Change them with
+  `controller.updateDrawing(d.copyWith(props: {...d.props, 'text': 'Hi'}))`.
+- `anchoredText` keeps its place in the pane while the chart moves.
 
 ## Templates
 

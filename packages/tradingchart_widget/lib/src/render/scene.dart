@@ -155,13 +155,27 @@ final class ChartScene {
     return main;
   }
 
-  /// Time/price to pixels in [pane].
-  PaneSpace space(TradingChartController c, PaneScene pane) => PaneSpace(
-      bars: c.bars,
-      viewport: viewport,
-      width: frame.plotWidth,
-      scale: pane.price,
-      interval: c.interval?.inMilliseconds.toDouble());
+  /// Time/price to pixels in [pane]. [format]: the main pane's prices as
+  /// text; other panes use compact numbers.
+  PaneSpace space(TradingChartController c, PaneScene pane,
+      [PriceFormatter? format]) {
+    final interval = c.interval?.inMilliseconds.toDouble();
+    final text = pane.isMain ? format : formatCompact;
+    return text == null
+        ? PaneSpace(
+            bars: c.bars,
+            viewport: viewport,
+            width: frame.plotWidth,
+            scale: pane.price,
+            interval: interval)
+        : PaneSpace(
+            bars: c.bars,
+            viewport: viewport,
+            width: frame.plotWidth,
+            scale: pane.price,
+            interval: interval,
+            formatPrice: text);
+  }
 
   /// Centre x (box coordinates) of bar [i].
   double xOf(int i) => viewport.indexToX(i.toDouble(), frame.plotWidth);

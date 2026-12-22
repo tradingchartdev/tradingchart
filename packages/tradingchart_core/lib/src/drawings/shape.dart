@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'drawing.dart';
+
 /// A point in pixels in the chart box (x right, y down).
 typedef Pt = ({double x, double y});
 
@@ -9,32 +11,42 @@ typedef ShapeBox = ({double left, double top, double right, double bottom});
 /// What tools draw: a few basic shapes, painted and hit-tested the same way
 /// for every tool. Lines take the drawing's line style, fills its fill colour
 /// and text its text colour.
+///
+/// [color] replaces the style's line, fill or text colour.
 sealed class Shape {
-  const Shape();
+  const Shape({this.color});
+
+  final int? color;
 }
 
 /// A line from [a] to [b], continued past [a] / [b] without end when
 /// [extendStart] / [extendEnd].
 final class Segment extends Shape {
   const Segment(this.a, this.b,
-      {this.extendStart = false, this.extendEnd = false});
+      {this.extendStart = false,
+      this.extendEnd = false,
+      this.dash,
+      super.color});
 
   final Pt a;
   final Pt b;
   final bool extendStart;
   final bool extendEnd;
+
+  /// Replaces the style's dash.
+  final LineDash? dash;
 }
 
 /// Points joined by lines.
 final class Polyline extends Shape {
-  const Polyline(this.points);
+  const Polyline(this.points, {super.color});
 
   final List<Pt> points;
 }
 
 /// A closed outline.
 final class Polygon extends Shape {
-  const Polygon(this.points);
+  const Polygon(this.points, {super.color});
 
   final List<Pt> points;
 }
@@ -42,7 +54,8 @@ final class Polygon extends Shape {
 /// An outline around [center] with radii [rx] and [ry], turned by
 /// [rotation] radians.
 final class Ellipse extends Shape {
-  const Ellipse(this.center, this.rx, this.ry, {this.rotation = 0});
+  const Ellipse(this.center, this.rx, this.ry,
+      {this.rotation = 0, super.color});
 
   final Pt center;
   final double rx;
@@ -53,7 +66,7 @@ final class Ellipse extends Shape {
 /// Part of a circle from angle [start], [sweep] radians long. y grows down,
 /// so a positive sweep turns clockwise on screen.
 final class Arc extends Shape {
-  const Arc(this.center, this.radius, this.start, this.sweep);
+  const Arc(this.center, this.radius, this.start, this.sweep, {super.color});
 
   final Pt center;
   final double radius;
@@ -64,31 +77,78 @@ final class Arc extends Shape {
 enum ShapeTextAlign { left, center, right }
 
 /// Text of font [size] whose vertical middle is on [at]. It starts at, is
-/// centred on or ends at `at.x` as [align] says. [background]: a box colour
-/// behind it.
+/// centred on or ends at `at.x` as [align] says. [background] and [border]
+/// draw a box [padding] px around it.
 final class TextShape extends Shape {
   const TextShape(this.at, this.text,
-      {required this.size, this.align = ShapeTextAlign.left, this.background});
+      {required this.size,
+      this.align = ShapeTextAlign.left,
+      this.background,
+      this.border,
+      this.padding = 4,
+      super.color});
 
   final Pt at;
   final String text;
   final double size;
   final ShapeTextAlign align;
   final int? background;
+  final int? border;
+  final double padding;
 }
 
 /// A filled area, no outline.
 final class FillShape extends Shape {
-  const FillShape(this.points);
+  const FillShape(this.points, {super.color});
 
   final List<Pt> points;
+}
+
+/// Points along an ellipse from angle [start], [sweep] radians long, about
+/// one per 6 degrees. For curves and for filling circles.
+List<Pt> ellipsePoints(Pt c, double rx, double ry,
+    {double rotation = 0, double start = 0, double sweep = 2 * math.pi}) {
+  final n = math.max(2, (sweep.abs() / (math.pi / 30)).ceil());
+  final cr = math.cos(rotation), sr = math.sin(rotation);
+  return [
+    for (var k = 0; k <= n; k++)
+      () {
+        final a = start + sweep * k / n;
+        final x = rx * math.cos(a), y = ry * math.sin(a);
+        return (x: c.x + x * cr - y * sr, y: c.y + x * sr + y * cr);
+      }()
+  ];
+}
+
+/// [shapes] without those that have a coordinate that is not finite or too
+/// large to draw: over 1e7 px for circles and arcs, over 1e12 for the rest.
+/// Lines and areas reach far: a year of one-minute bars can be 5e7 px wide.
+/// Clip them to the screen before drawing.
+List<Shape> drawable(List<Shape> shapes) => [...shapes.where(_isDrawable)];
+
+bool _isDrawable(Shape s) {
+  // Both are false for NaN.
+  bool ok(double v) => v.abs() <= 1e7;
+  bool pt(Pt p) => p.x.abs() <= 1e12 && p.y.abs() <= 1e12;
+  return switch (s) {
+    Segment(:final a, :final b) => pt(a) && pt(b),
+    Polyline(:final points) ||
+    Polygon(:final points) ||
+    FillShape(:final points) =>
+      points.every(pt),
+    Ellipse(:final center, :final rx, :final ry, :final rotation) =>
+      ok(center.x) && ok(center.y) && ok(rx) && ok(ry) && ok(rotation),
+    Arc(:final center, :final radius, :final start, :final sweep) =>
+      ok(center.x) && ok(center.y) && ok(radius) && ok(start) && ok(sweep),
+    TextShape(:final at) => pt(at),
+  };
 }
 
 /// True when [p] is within [tolerance] px of any outline, inside a
 /// [FillShape], or on a [TextShape]'s estimated box.
 bool hitTest(List<Shape> shapes, Pt p, double tolerance) {
   for (final s in shapes) {
-    if (_hit(s, p, tolerance)) return true;
+    if (_isDrawable(s) && _hit(s, p, tolerance)) return true;
   }
   return false;
 }
@@ -107,6 +167,7 @@ ShapeBox? shapeBounds(List<Shape> shapes) {
   }
 
   for (final s in shapes) {
+    if (!_isDrawable(s)) continue;
     switch (s) {
       case Segment(:final a, b: final e, :final extendStart, :final extendEnd):
         if (extendStart || extendEnd) {

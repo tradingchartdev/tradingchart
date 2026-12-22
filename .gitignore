@@ -9,3 +9,6 @@ apps/example/lib/local/
 
 # Golden test diff output
 **/test/failures/
+
+# Our design notes and plans stay local.
+docs/superpowers/

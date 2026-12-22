@@ -145,6 +145,81 @@ final class Gizmo extends DrawingTool {
   }
 }
 
+/// A square around its anchor, fixed to a place in the pane.
+final class PinnedTool extends DrawingTool {
+  const PinnedTool();
+  @override
+  String get type => 'pinned';
+  @override
+  int get anchorCount => 1;
+  @override
+  bool get paneFixed => true;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) {
+    final p = space.toPixel(d.anchors[0]);
+    return [
+      FillShape([
+        (x: p.x - 10, y: p.y - 10),
+        (x: p.x + 10, y: p.y - 10),
+        (x: p.x + 10, y: p.y + 10),
+        (x: p.x - 10, y: p.y + 10),
+      ])
+    ];
+  }
+}
+
+/// One click, three stored anchors: the click, 5 bars on, 10 bars on.
+final class OneClickTool extends DrawingTool {
+  const OneClickTool();
+  @override
+  String get type => 'oneClick';
+  @override
+  int get anchorCount => 1;
+  @override
+  int get minAnchors => 3;
+  @override
+  List<Anchor> complete(List<Anchor> placed, PaneSpace space) => [
+        for (final bars in const [0, 5, 10])
+          (
+            time: space.timeOf(space.indexOf(placed[0].time) + bars),
+            price: placed[0].price
+          )
+      ];
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => [
+        Polyline([for (final a in d.anchors) space.toPixel(a)])
+      ];
+}
+
+/// A freehand stroke.
+final class ScribbleTool extends DrawingTool {
+  const ScribbleTool();
+  @override
+  String get type => 'scribble';
+  @override
+  int get anchorCount => -1;
+  @override
+  Placement get placement => Placement.freehand;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => [
+        Polyline([for (final a in d.anchors) space.toPixel(a)])
+      ];
+}
+
+/// A line without handles.
+final class PlainTool extends DrawingTool {
+  const PlainTool();
+  @override
+  String get type => 'plain';
+  @override
+  int get anchorCount => 2;
+  @override
+  bool get hasHandles => false;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) =>
+      [Segment(space.toPixel(d.anchors[0]), space.toPixel(d.anchors[1]))];
+}
+
 /// Where anchor [a] is drawn in pane [pane] of a chart of [size].
 Offset pixelOf(TradingChartController c, Anchor a,
     {Size size = const Size(800, 400), int pane = 0}) {
