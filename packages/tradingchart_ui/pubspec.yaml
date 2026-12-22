@@ -1,0 +1,19 @@
+name: tradingchart_ui
+description: Ready-made trading screen for tradingchart_widget - drawing toolbar, indicator picker, settings, object tree, top bar and a slot for your instrument list.
+version: 0.2.0
+homepage: https://flutter.tradingchart.dev
+repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_ui
+issue_tracker: https://github.com/tradingchartdev/tradingchart/issues
+topics: [chart, finance, trading, candlestick]
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+resolution: workspace
+dependencies:
+  flutter:
+    sdk: flutter
+  tradingchart_widget: ^0.2.0
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

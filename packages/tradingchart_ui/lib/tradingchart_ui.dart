@@ -1,0 +1,10 @@
+/// A ready-made trading screen around tradingchart_widget.
+library;
+
+export 'package:tradingchart_widget/tradingchart_widget.dart';
+
+export 'src/basics.dart';
+export 'src/icons.dart';
+export 'src/prefs.dart';
+export 'src/ui_select.dart';
+export 'src/ui_theme.dart';

@@ -1,0 +1,81 @@
+import 'package:flutter/widgets.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
+
+/// Gives the controls below it their colours, taken from the chart's theme,
+/// and the translation of their texts.
+class UiTheme extends StatelessWidget {
+  const UiTheme(
+      {super.key, required this.chart, this.translate, required this.child});
+
+  final ChartTheme chart;
+
+  /// Turns this package's English labels into the app's language.
+  final String Function(String english)? translate;
+  final Widget child;
+
+  static _UiScope _scope(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_UiScope>() ??
+      (throw FlutterError('No UiTheme above this widget'));
+
+  /// [child] with the theme of [context], for overlays and routes.
+  static Widget carry(BuildContext context, Widget child) {
+    final s = _scope(context);
+    return UiTheme(chart: s.chart, translate: s.translate, child: child);
+  }
+
+  @override
+  Widget build(BuildContext context) => _UiScope(
+        chart: chart,
+        translate: translate,
+        child: DefaultTextStyle(
+          style: TextStyle(
+              inherit: false,
+              color: UiColors(chart).text,
+              fontSize: 13,
+              textBaseline: TextBaseline.alphabetic),
+          child: child,
+        ),
+      );
+}
+
+class _UiScope extends InheritedWidget {
+  const _UiScope(
+      {required this.chart, required this.translate, required super.child});
+
+  final ChartTheme chart;
+  final String Function(String)? translate;
+
+  @override
+  bool updateShouldNotify(_UiScope old) =>
+      old.chart != chart || old.translate != translate;
+}
+
+/// [english] in the app's language.
+String tr(BuildContext context, String english) =>
+    UiTheme._scope(context).translate?.call(english) ?? english;
+
+/// Whether the screen is narrower than 600 px.
+bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+
+/// The controls' colours, from a [ChartTheme].
+extension type UiColors(ChartTheme theme) {
+  factory UiColors.of(BuildContext context) =>
+      UiColors(UiTheme._scope(context).chart);
+
+  Color get background => Color(theme.background);
+  Color get text => Color(theme.text);
+  Color get faint => text.withValues(alpha: 0.6);
+  Color get accent => Color(theme.lineColor);
+  Color get border => _mix(0.16);
+  Color get hover => _mix(0.1);
+
+  /// Menus and dialogs: a little lighter or darker than the chart.
+  Color get panel => _mix(0.04);
+
+  /// Text on [accent].
+  Color get onAccent => accent.computeLuminance() > 0.4
+      ? const Color(0xFF000000)
+      : const Color(0xFFFFFFFF);
+
+  Color _mix(double t) => Color.lerp(background, text, t)!;
+}
