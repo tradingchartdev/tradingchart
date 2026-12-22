@@ -191,6 +191,21 @@ final class OneClickTool extends DrawingTool {
       ];
 }
 
+/// A freehand stroke.
+final class ScribbleTool extends DrawingTool {
+  const ScribbleTool();
+  @override
+  String get type => 'scribble';
+  @override
+  int get anchorCount => -1;
+  @override
+  Placement get placement => Placement.freehand;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => [
+        Polyline([for (final a in d.anchors) space.toPixel(a)])
+      ];
+}
+
 /// A line without handles.
 final class PlainTool extends DrawingTool {
   const PlainTool();

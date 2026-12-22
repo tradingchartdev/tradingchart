@@ -677,6 +677,93 @@ void main() {
     await tester.pump();
     expect(seen, {'P1.0'});
   });
+
+  Future<TradingChartController> scribbling(WidgetTester tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const ScribbleTool());
+    c.startDrawing('scribble');
+    return c;
+  }
+
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets('freehand (${kind.name}): press, drag, lift is one drawing',
+        (tester) async {
+      final c = await scribbling(tester);
+      c.magnet = MagnetMode.strong;
+      final view = c.viewport.value;
+      final g = await tester.startGesture(const Offset(300, 150), kind: kind);
+      await g.moveBy(const Offset(1, 1)); // under 3 px: no point
+      await g.moveBy(const Offset(9, 4));
+      await g.moveBy(const Offset(1, 0));
+      await g.moveBy(const Offset(30, 20));
+      await g.up();
+      await tester.pumpAndSettle();
+      final d = c.drawings.value.drawings.single;
+      expect(d.anchors.length, 3);
+      expectAt(c, d.anchors[0], const Offset(300, 150));
+      expectAt(c, d.anchors[1], const Offset(310, 155)); // between two bars
+      expectAt(c, d.anchors[2], const Offset(341, 175));
+      expect(c.viewport.value, view);
+      expect(c.activeTool, isNull);
+      c.undo();
+      expect(c.drawings.value.drawings, isEmpty);
+    });
+  }
+
+  testWidgets('freehand: a tap makes nothing and keeps the tool',
+      (tester) async {
+    final c = await scribbling(tester);
+    await tester.tapAt(const Offset(300, 150));
+    expect(c.placing.value, isNull);
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.activeTool, 'scribble');
+  });
+
+  testWidgets('freehand: a second finger drops the stroke and zooms',
+      (tester) async {
+    final c = await scribbling(tester);
+    final before = c.viewport.value.barSpacing;
+    final a = await tester.startGesture(const Offset(300, 200), pointer: 11);
+    await a.moveBy(const Offset(20, 0));
+    expect(c.placing.value, isNotNull);
+    final b = await tester.startGesture(const Offset(420, 200), pointer: 12);
+    await b.moveBy(const Offset(80, 0));
+    await b.up();
+    await a.up();
+    await tester.pumpAndSettle();
+    expect(c.viewport.value.barSpacing, greaterThan(before));
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.placing.value, isNull);
+    expect(c.activeTool, 'scribble');
+  });
+
+  testWidgets('freehand: Esc mid-stroke drops it', (tester) async {
+    final c = await scribbling(tester);
+    final g = await tester.startGesture(const Offset(300, 150),
+        kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await g.moveBy(const Offset(20, 0));
+    await g.up();
+    expect(c.drawings.value.drawings, isEmpty);
+    expect(c.placing.value, isNull);
+  });
+
+  testWidgets('freehand: at most 2000 points, the last one keeps moving',
+      (tester) async {
+    final c = await scribbling(tester);
+    final g = await tester.startGesture(const Offset(300, 150),
+        kind: PointerDeviceKind.mouse);
+    for (var i = 1; i <= 2100; i++) {
+      await g.moveTo(Offset(300.0 + (i.isOdd ? 5 : 0), 150));
+    }
+    await g.moveTo(const Offset(400, 200));
+    await g.up();
+    final anchors = c.drawings.value.drawings.single.anchors;
+    expect(anchors.length, 2000);
+    expectAt(c, anchors.last, const Offset(400, 200));
+  });
 }
 
 final class PriceProbe extends DrawingTool {

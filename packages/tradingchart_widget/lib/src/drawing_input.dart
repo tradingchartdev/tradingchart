@@ -13,6 +13,10 @@ import 'render/scene.dart';
 /// How far [MagnetMode.weak] pulls, in pixels.
 const magnetDistance = 20.0;
 
+/// Freehand strokes: pixels between two points, and the most points.
+const _strokeStep = 3.0;
+const _strokePoints = 2000;
+
 /// Pixels a pointer of [kind] may miss a drawing by: 16 touch, 8 otherwise.
 double hitTolerance(PointerDeviceKind kind) =>
     kind == PointerDeviceKind.touch ? 16 : 8;
@@ -39,11 +43,32 @@ final class DrawingInput {
   /// them) and the drawing at pointer down.
   ({String id, int? handle, Drawing from})? _drag;
 
+  /// The freehand stroke being drawn, and its pane.
+  ({List<Anchor> anchors, String paneId})? _stroke;
+  Offset _strokeEnd = Offset.zero;
+
+  bool get _freehand =>
+      c.drawingTools[c.activeTool ?? '']?.placement == Placement.freehand;
+
   bool down(PointerDownEvent e, ChartScene scene) {
+    _stroke = null;
     _start = e.localPosition;
     _moved = false;
     _pendingFrom = null;
     _drag = null;
+    if (_freehand) {
+      final j = scene.frame.paneAt(e.localPosition);
+      if (j == null) return false;
+      c.clearPlacing();
+      final pane = scene.panes[j];
+      final paneId = pane.pane.id;
+      _stroke = (
+        anchors: [_strokeAnchor(e.localPosition, paneId, scene)],
+        paneId: paneId
+      );
+      _strokeEnd = e.localPosition;
+      return true;
+    }
     if (c.activeTool != null) {
       final p = c.placing.value;
       if (e.kind != PointerDeviceKind.touch || p == null) return false;
@@ -67,12 +92,37 @@ final class DrawingInput {
   /// false when a drawing is already being dragged.
   bool yieldToPinch() {
     if (_drag != null && _moved) return false;
+    if (_stroke != null) {
+      _stroke = null;
+      c.clearPlacing();
+    }
     _drag = null;
     _pendingFrom = null;
     return true;
   }
 
+  Anchor _strokeAnchor(Offset pos, String paneId, ChartScene scene) => scene
+      .space(c, scene.paneFor(paneId))
+      .fixedIf(c.drawingTools[c.activeTool ?? '']?.paneFixed ?? false)
+      .toAnchor((x: pos.dx, y: pos.dy), snap: false);
+
+  void _extendStroke(Offset pos, ChartScene scene) {
+    final s = _stroke!;
+    if ((pos - _strokeEnd).distance < _strokeStep) return;
+    // Cancelled or finished from outside: Esc, Enter, another symbol.
+    if (!_freehand || (_moved && c.placing.value == null)) {
+      _stroke = null;
+      return;
+    }
+    _moved = true;
+    _strokeEnd = pos;
+    if (s.anchors.length == _strokePoints) s.anchors.removeLast();
+    s.anchors.add(_strokeAnchor(pos, s.paneId, scene));
+    c.placeStroke(s.anchors, s.paneId);
+  }
+
   void move(PointerMoveEvent e, ChartScene scene) {
+    if (_stroke != null) return _extendStroke(e.localPosition, scene);
     final delta = e.localPosition - _start;
     if (!_moved) {
       if (delta.distance <= _slop(e.kind)) return;
@@ -115,6 +165,16 @@ final class DrawingInput {
   }
 
   bool up(PointerEvent e, ChartScene scene) {
+    if (_stroke != null) {
+      _stroke = null;
+      if (!_moved) return e is PointerUpEvent;
+      if (e is PointerUpEvent) {
+        c.finishDrawing();
+      } else {
+        c.clearPlacing();
+      }
+      return false;
+    }
     final from = _pendingFrom;
     _pendingFrom = null;
     if (_drag != null) {
@@ -145,6 +205,7 @@ final class DrawingInput {
       if (c.selectedDrawing != null) c.select(null);
       return false;
     }
+    if (_freehand) return true; // a stroke needs a drag
     final p = c.placing.value;
     if (isDouble && p != null) {
       if ((c.drawingTools[type]?.anchorCount ?? 0) < 0) c.finishDrawing();

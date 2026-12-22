@@ -4,6 +4,10 @@ import 'shape.dart';
 import 'tools/lines.dart';
 import 'tools/shapes.dart';
 
+/// How a tool's anchors are placed: one per click or tap, or many along one
+/// press and drag.
+enum Placement { clicks, freehand }
+
 /// Turns a [Drawing] into [Shape]s. One instance per tool type, shared by
 /// all its drawings.
 abstract class DrawingTool {
@@ -19,6 +23,8 @@ abstract class DrawingTool {
   /// Fewest anchors it draws with, counting those [complete] adds. A drawing
   /// with fewer is kept but not drawn.
   int get minAnchors => anchorCount < 0 ? 2 : anchorCount;
+
+  Placement get placement => Placement.clicks;
 
   /// Its anchors keep their place in the pane, not on the chart (see
   /// [PaneSpace.paneFixed]).

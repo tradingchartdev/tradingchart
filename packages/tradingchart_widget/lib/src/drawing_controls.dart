@@ -180,18 +180,39 @@ mixin DrawingControls on ChangeNotifier {
     }
     final anchors = [...?p?.anchors.take(_placed), a];
     _placed = anchors.length;
-    _placing.value = p == null
-        ? Drawing(
-            id: _freeId(),
-            tool: type,
-            paneId: paneId,
-            anchors: anchors,
-            style: tool.defaultStyle,
-            props: tool.defaultProps,
-            z: _topZ())
-        : p.copyWith(anchors: anchors);
+    _placing.value =
+        p?.copyWith(anchors: anchors) ?? _new(tool, paneId, anchors);
     if (last) _complete(tool, space);
   }
+
+  /// Freehand tools: [anchors] is the stroke so far, all of them placed.
+  /// [finishDrawing] adds it.
+  void placeStroke(List<Anchor> anchors, String paneId) {
+    final type = _activeTool;
+    final tool = type == null ? null : drawingTools[type];
+    if (tool == null || !anchors.every(_finite)) return;
+    _placed = anchors.length;
+    _placing.value = _placing.value?.copyWith(anchors: [...anchors]) ??
+        _new(tool, paneId, [...anchors]);
+  }
+
+  /// Drops the anchors placed so far; the tool stays active.
+  void clearPlacing() {
+    if (_placing.value == null) return;
+    _placing.value = null;
+    _placed = 0;
+    notifyListeners();
+  }
+
+  Drawing _new(DrawingTool tool, String paneId, List<Anchor> anchors) =>
+      Drawing(
+          id: _freeId(),
+          tool: tool.type,
+          paneId: paneId,
+          anchors: anchors,
+          style: tool.defaultStyle,
+          props: tool.defaultProps,
+          z: _topZ());
 
   /// Moves the anchor that is not placed yet (pointer hover, touch drag).
   /// Ignored before the first anchor.
@@ -207,12 +228,7 @@ mixin DrawingControls on ChangeNotifier {
     final p = _placing.value;
     if (p == null) return;
     final tool = drawingTools[p.tool];
-    if (tool == null || _placed < tool.minAnchors) {
-      _placing.value = null;
-      _placed = 0;
-      notifyListeners();
-      return;
-    }
+    if (tool == null || _placed < tool.minAnchors) return clearPlacing();
     _complete(tool, null);
   }
 
