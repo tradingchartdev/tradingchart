@@ -30,6 +30,8 @@ class TradingChart extends StatefulWidget {
     this.timeFormatter,
     this.onIndicatorSettings,
     this.clock = DateTime.now,
+    this.onDrawingsChanged,
+    this.onSelectionChanged,
   });
 
   final TradingChartController controller;
@@ -56,6 +58,14 @@ class TradingChart extends StatefulWidget {
 
   /// Now, for the bar countdown under the last price. Override in tests.
   final DateTime Function() clock;
+
+  /// Called after every committed drawing change (add, update, remove,
+  /// restack, remove all, undo, redo, end of a drag), not while dragging and
+  /// not on [TradingChartController.setDrawings]. Save the set here.
+  final void Function(DrawingSet drawings)? onDrawingsChanged;
+
+  /// Called when the selected drawing changes (null: none).
+  final void Function(String? id)? onSelectionChanged;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -139,6 +149,8 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.addListener(_updateLegendIndex);
     }
+    c.drawingEdits.addListener(_drawingsEdited);
+    c.selection.addListener(_selectionChanged);
     _legendInputs = Listenable.merge([c, _legendIndex]);
     _updateLegendIndex();
   }
@@ -147,7 +159,13 @@ class TradingChartState extends State<TradingChart>
     for (final l in [c, c.viewport, c.crosshair]) {
       l.removeListener(_updateLegendIndex);
     }
+    c.drawingEdits.removeListener(_drawingsEdited);
+    c.selection.removeListener(_selectionChanged);
   }
+
+  void _drawingsEdited() => widget.onDrawingsChanged?.call(_c.drawings.value);
+  void _selectionChanged() =>
+      widget.onSelectionChanged?.call(_c.selectedDrawing);
 
   void _updateLegendIndex() {
     final pos = _c.crosshair.value;

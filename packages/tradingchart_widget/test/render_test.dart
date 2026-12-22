@@ -267,4 +267,19 @@ void main() {
     await expectLater(
         find.byType(TradingChart), matchesGoldenFile('goldens/drawings.png'));
   });
+
+  testWidgets('drawing being placed and selection handles', (tester) async {
+    final c = await pump(tester);
+    Anchor at(int i, [double dp = 0]) =>
+        (time: c.bars.time(i), price: c.bars.close(i) + dp);
+    c.addDrawing(Drawing(
+        id: 'rect', tool: 'rectangle', anchors: [at(70, 1), at(80, -1)]));
+    c.startDrawing('trendLine');
+    c.placeAnchor(at(90), 'main');
+    c.movePendingAnchor(at(110, 2));
+    c.select('rect');
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/drawing_overlay.png'));
+  });
 }

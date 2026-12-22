@@ -5,8 +5,11 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/rendering.dart';
 
+import 'package:tradingchart_core/tradingchart_core.dart';
+
 import '../controller.dart';
 import '../legend.dart';
+import 'drawing_painter.dart';
 import 'geometry.dart';
 import 'label_cache.dart';
 import 'scene.dart';
@@ -20,8 +23,15 @@ class OverlayPainter extends CustomPainter {
       required this.clock,
       required Listenable tick})
       : super(
-            repaint: Listenable.merge(
-                [controller, controller.viewport, controller.crosshair, tick]));
+            repaint: Listenable.merge([
+          controller,
+          controller.viewport,
+          controller.crosshair,
+          tick,
+          controller.drawings,
+          controller.selection,
+          controller.placing
+        ]));
 
   final TradingChartController controller;
   final PriceFormatter formatPrice;
@@ -33,6 +43,10 @@ class OverlayPainter extends CustomPainter {
   final _dashes = FloatBuffer();
   final _line = Paint()..strokeWidth = 1;
   final _fill = Paint();
+  final _shapes = ShapePainter();
+  final _ring = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -60,6 +74,8 @@ class OverlayPainter extends CustomPainter {
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
+    _drawingOverlay(canvas, scene);
+
     final pos = c.crosshair.value;
     final j = pos == null ? null : scene.frame.paneAt(pos);
     if (pos != null && j != null) {
@@ -83,6 +99,47 @@ class OverlayPainter extends CustomPainter {
           formatTime(c.bars.time(i).toInt()), t.labelBackground);
     }
     labels.endFrame();
+  }
+
+  /// The drawing being placed, then the selected drawing's handles.
+  void _drawingOverlay(Canvas canvas, ChartScene scene) {
+    final c = controller;
+    final p = c.placing.value;
+    if (p != null) {
+      final pane = scene.paneFor(p.paneId);
+      final space = scene.space(c, pane);
+      final tool = c.drawingTools[p.tool];
+      canvas
+        ..save()
+        ..clipRect(pane.plot);
+      if (tool != null && p.anchors.length >= tool.minAnchors) {
+        _shapes.paint(canvas, tool.build(p, space), p.style, pane.plot);
+      }
+      for (final a in p.anchors) {
+        _handle(canvas, space.toPixel(a), p.style.lineColor);
+      }
+      canvas.restore();
+    }
+    final id = c.selectedDrawing;
+    final d = id == null ? null : c.drawings.value.byId(id);
+    if (d == null || d.hidden || c.hideAll) return;
+    final pane = scene.paneFor(d.paneId);
+    final space = scene.space(c, pane);
+    canvas
+      ..save()
+      ..clipRect(pane.plot);
+    for (final a in d.anchors) {
+      _handle(canvas, space.toPixel(a), d.style.lineColor);
+    }
+    canvas.restore();
+  }
+
+  void _handle(Canvas canvas, Pt p, int color) {
+    final o = Offset(p.x, p.y);
+    _fill.color = Color(controller.theme.background);
+    canvas.drawCircle(o, handleRadius, _fill);
+    _ring.color = Color(color);
+    canvas.drawCircle(o, handleRadius, _ring);
   }
 
   double _priceLabel(
