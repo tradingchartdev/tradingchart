@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradingchart_ui/src/terminal/state.dart';
 import 'package:tradingchart_ui/src/terminal/storage.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradingchart_ui/src/terminal/symbol_search.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'helpers.dart';

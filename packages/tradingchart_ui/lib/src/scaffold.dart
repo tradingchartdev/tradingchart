@@ -33,6 +33,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.onTitle,
     this.leftBuilder,
     this.leftWidth = 260,
+    this.overlay,
     this.families = toolFamilies,
     this.indicators,
     this.registry,
@@ -74,6 +75,10 @@ class TradingChartScaffold extends StatefulWidget {
   /// over the chart; on wide screens it does nothing. Null: no left panel.
   final Widget Function(BuildContext context, VoidCallback close)? leftBuilder;
   final double leftWidth;
+
+  /// Lies over the chart, such as a message while there are no bars. Where it
+  /// is empty the chart gets the touches.
+  final Widget? overlay;
 
   /// The drawing toolbar's tools. Add a family for the app's own:
   /// `[...toolFamilies, mine]`.
@@ -269,6 +274,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 timeZoneOffset: widget.timeZoneOffset),
           ),
         ),
+        if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
         Positioned.fill(
           child: UiFloat(
             // One of them is empty: placing clears the selection.
@@ -335,7 +341,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                     excluding: !_over,
                     child: ExcludeSemantics(
                       excluding: !_over,
-                      child: ColoredBox(color: c.panel, child: _list()),
+                      child: TickerMode(
+                          enabled: _over,
+                          child: ColoredBox(color: c.panel, child: _list())),
                     ),
                   ),
                 ),

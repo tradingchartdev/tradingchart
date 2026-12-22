@@ -1,9 +1,11 @@
 # tradingchart_ui
 
 A ready-made trading screen around [tradingchart_widget](https://pub.dev/packages/tradingchart_widget):
-drawing toolbar, indicator picker, settings, object tree, top bar and a slot for your own
-instrument list.
+symbol search, watchlists, timeframes, drawing toolbar, indicator picker, settings and object tree.
+Bring your prices; it does the rest.
 
+- Watchlists with live prices, sections, sorting and drag to move
+- Symbol search, and timeframes from 1 second to 12 months with favourites
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
 - A style bar for the selected drawing, and settings for every tool: style, text, levels,
   coordinates, and the timeframes it shows on
@@ -12,7 +14,7 @@ instrument list.
 - Right click menus, undo and redo, 12 chart types, 4 price scales, light and dark
 - Wide screens and phones from the same widget, down to 320 px
 - Every label can be translated
-- No dependencies besides Flutter and tradingchart_widget, no fonts, no images
+- No dependencies besides Flutter and the other tradingchart packages, no fonts, no images
 - Panning, zooming, drawing and live prices rebuild none of its widgets
 
 ## Quick start
@@ -21,9 +23,79 @@ instrument list.
 flutter pub add tradingchart_ui
 ```
 
+Write a source for your prices and give it to a `TradingTerminal`:
+
 ```dart
 import 'package:tradingchart_ui/tradingchart_ui.dart'; // the chart comes with it
 
+class MySource extends ListSymbolSource {
+  @override
+  final symbols = [
+    SymbolInfo(id: 'EURUSD', description: 'Euro / US dollar', category: 'Forex', precision: 5),
+    SymbolInfo(id: 'XAUUSD', name: 'GOLD', category: 'Metals'),
+  ];
+
+  /// What your server has. Bigger ones are built from these.
+  @override
+  final timeframes = [Timeframe.minutes(1), Timeframe.minutes(60), Timeframe(BarUnit.day, 1)];
+
+  /// The newest page, or the one just before [before]. Empty: no more.
+  @override
+  Future<List<Bar>> bars(SymbolInfo s, Timeframe t, {int? before}) =>
+      api.bars(s.id, t.text, before: before);
+
+  @override
+  Stream<PriceTick> ticks(SymbolInfo s) => api.ticks(s.id);
+
+  /// For the watchlist: first all, then only what changed.
+  @override
+  Stream<Map<String, SymbolQuote>> quotes(Set<String> ids) => api.quotes(ids);
+}
+
+final source = MySource(); // keep it: another one starts again
+
+TradingTerminal(
+  source: source,
+  storage: PrefsStorage(prefs), // see below; default: in memory
+  initialSymbol: 'EURUSD',
+  initialWatchlists: const [
+    Watchlist('Main', [WatchSymbol('EURUSD'), WatchSymbol('XAUUSD')]),
+  ],
+);
+```
+
+With thousands of symbols on a server, implement `SymbolSource` itself, with your own `search` and
+`lookup`. Times are UTC milliseconds. A stream that ends or fails is opened again by the terminal,
+which then fills in the missing bars.
+
+It needs a `Navigator` above it, which any app widget with routes has. The package never contacts a
+server itself.
+
+### Keeping the user's lists, settings and drawings
+
+The package depends on no storage. With shared_preferences:
+
+```dart
+class PrefsStorage implements TerminalStorage {
+  PrefsStorage(this.prefs);
+  final SharedPreferences prefs;
+
+  @override
+  Future<String?> read(String key) async => prefs.getString(key);
+
+  @override
+  Future<void> write(String key, String value) => prefs.setString(key, value);
+}
+```
+
+Saved data that cannot be read is copied to `<key>.bad` before anything is written over it.
+
+## Full control: TradingChartScaffold
+
+`TradingTerminal` is built on `TradingChartScaffold`, which leaves loading, lists and saving to
+your app:
+
+```dart
 final controller = TradingChartController(pricePrecision: 5)..setBars(bars);
 
 TradingChartScaffold(
@@ -44,8 +116,7 @@ TradingChartScaffold(
 );
 ```
 
-It needs a `Navigator` above it, which any app widget with routes has. The package never fetches
-data: see tradingchart_widget for live prices and history.
+See tradingchart_widget for live prices and history.
 
 ## Layout
 

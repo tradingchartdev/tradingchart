@@ -1,3 +1,11 @@
+## 0.4.0
+
+- New `TradingTerminal`: a complete screen for a `SymbolSource` of yours. It loads bars, follows live prices, builds bigger timeframes from smaller ones, comes back after broken connections, and keeps what the user sets up in a `TerminalStorage`.
+- Symbol search with categories, recent symbols and the keyboard. Typing a letter over the chart opens it.
+- Watchlists with live prices, sections, sorting and drag to move.
+- A "Chart interval" panel with search, favourites and timeframes of the user's own, seconds included.
+- `TradingChartScaffold`: `onTitle` makes the symbol a button, `timeframeBuilder` takes your own timeframe buttons, and `overlay` lies over the chart.
+
 ## 0.3.0
 
 - The indicator picker offers 36 indicators from the new package tradingchart_indicators, in five categories. Their settings work without a registry.
