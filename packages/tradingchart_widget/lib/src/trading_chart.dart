@@ -85,6 +85,12 @@ class TradingChartState extends State<TradingChart>
   int? _resizing;
   int? _resizePointer;
 
+  /// Pane id whose price axis is being dragged, the pointer doing it and the
+  /// pane's scale when it started.
+  String? _stretchPane;
+  int? _stretchPointer;
+  PriceScale? _stretchFrom;
+
   /// Pointers that went down on a legend button: not chart gestures.
   final _legendPointers = <int>{};
   double _resizeY = 0;
@@ -223,9 +229,12 @@ class TradingChartState extends State<TradingChart>
 
   void _hover(PointerHoverEvent e) {
     _c.crosshair.value = e.localPosition;
-    final cursor = _frame.dividerAt(e.localPosition.dy) != null
+    final f = _frame;
+    final cursor = f.dividerAt(e.localPosition.dy) != null
         ? SystemMouseCursors.resizeRow
-        : MouseCursor.defer;
+        : f.axisAt(e.localPosition) != null
+            ? SystemMouseCursors.resizeUpDown
+            : MouseCursor.defer;
     if (cursor != _cursor) setState(() => _cursor = cursor);
   }
 
@@ -250,6 +259,21 @@ class TradingChartState extends State<TradingChart>
     });
   }
 
+  /// Down stretches (more range), up squeezes, around the range's centre.
+  void _stretch(double y) {
+    final panes = _c.panes.panes;
+    final j = panes.indexWhere((p) => p.id == _stretchPane);
+    if (j < 0) {
+      _stretchPane = null;
+      return;
+    }
+    if ((y - _downPos.dy).abs() > kTouchSlop) _moved = true;
+    if (!_moved) return;
+    final r = _stretchFrom!.stretched(math.exp((y - _downPos.dy) / 200));
+    if (!(r.min.isFinite && r.max.isFinite && r.min < r.max)) return;
+    _c.setScale(panes[j].id, panes[j].scale.manual(r.min, r.max));
+  }
+
   void _setViewport(ChartViewport v) {
     _c.viewport.value = v.clamp(_c.bars.length, _plotWidth);
     _maybeLoadHistory(_plotWidth);
@@ -259,13 +283,22 @@ class TradingChartState extends State<TradingChart>
     if (_legendPointers.contains(e.pointer)) return;
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
-    if (_resizing != null) return;
+    if (_resizing != null || _stretchPane != null) return;
     if (_pointers.length == 1) {
       final d = _frame.dividerAt(e.localPosition.dy);
       if (d != null) {
         _resizing = d;
         _resizePointer = e.pointer;
         _resizeY = e.localPosition.dy;
+        return;
+      }
+      final a = _frame.axisAt(e.localPosition);
+      if (a != null) {
+        _stretchPane = _c.panes.panes[a].id;
+        _stretchPointer = e.pointer;
+        _stretchFrom = ChartScene.compute(_c, _size).panes[a].price;
+        _downPos = e.localPosition;
+        _moved = false;
         return;
       }
     }
@@ -292,6 +325,10 @@ class TradingChartState extends State<TradingChart>
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null) {
       if (e.pointer == _resizePointer) _resize(e.localPosition.dy);
+      return;
+    }
+    if (_stretchPane != null) {
+      if (e.pointer == _stretchPointer) _stretch(e.localPosition.dy);
       return;
     }
     if (_pointers.length >= 2) {
@@ -322,6 +359,13 @@ class TradingChartState extends State<TradingChart>
       if (e.pointer == _resizePointer) _resizing = null;
       return;
     }
+    if (_stretchPane != null) {
+      if (e.pointer == _stretchPointer) {
+        _stretchPane = null;
+        if (!_moved && e is PointerUpEvent) _tap(e);
+      }
+      return;
+    }
     _longPress?.cancel();
     if (_pointers.isNotEmpty) {
       _pinchDistance = _pointers.length >= 2 ? _spread() : null;
@@ -346,7 +390,13 @@ class TradingChartState extends State<TradingChart>
     final now = e.timeStamp.inMilliseconds;
     if (now - _lastTapMs < 300 &&
         (e.localPosition - _lastTapPos).distance < 20) {
-      _c.scrollToLast();
+      final a = _frame.axisAt(e.localPosition);
+      if (a != null) {
+        final p = _c.panes.panes[a];
+        _c.setScale(p.id, p.scale.automatic);
+      } else {
+        _c.scrollToLast();
+      }
       _lastTapMs = -1000;
     } else {
       _lastTapMs = now;

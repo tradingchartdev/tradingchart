@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/src/render/scene.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -279,5 +280,53 @@ void main() {
     await tester.pump();
     expect(opened, 2);
     expect(c.viewport.value.rightIndex, 100);
+  });
+
+  testWidgets('dragging the price axis stretches it; double tap resets',
+      (tester) async {
+    final c = await pump(tester);
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
+    await tester.pump();
+    final v = c.viewport.value;
+    final before = ChartScene.compute(c, const Size(800, 400)).main.price;
+    await tester.dragFrom(const Offset(770, 150), const Offset(0, 100));
+    await tester.pump();
+    final s = c.panes.main.scale;
+    expect(s.auto, isFalse);
+    expect(s.max! - s.min!, greaterThan(before.max - before.min));
+    expect(c.viewport.value, v); // the drag did not pan
+    await tester.dragFrom(const Offset(770, 150), const Offset(0, -200));
+    await tester.pump();
+    final t = c.panes.main.scale;
+    expect(t.max! - t.min!, lessThan(before.max - before.min));
+    await tester.tapAt(const Offset(770, 150));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(770, 150));
+    await tester.pump();
+    expect(c.panes.main.scale.auto, isTrue);
+    expect(c.viewport.value, v); // no jump to the last bar
+  });
+
+  testWidgets('a pane closing during an axis drag does not throw',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    final a = await tester.startGesture(const Offset(770, 330));
+    c.removeIndicator('volume');
+    await tester.pump();
+    await a.moveBy(const Offset(0, 40));
+    await a.up();
+    expect(tester.takeException(), isNull);
+    expect(c.panes.main.scale.auto, isTrue);
+  });
+
+  test('axisAt finds the pane whose price axis holds a point', () {
+    final c = TradingChartController()..moveIndicator('volume', newPane: true);
+    final f = ChartScene.compute(c, const Size(800, 400)).frame;
+    expect(f.axisAt(const Offset(770, 10)), 0);
+    expect(f.axisAt(const Offset(770, 330)), 1);
+    expect(f.axisAt(const Offset(300, 10)), isNull);
+    expect(f.axisAt(const Offset(770, 390)), isNull); // time axis
   });
 }

@@ -74,6 +74,14 @@ final class ChartFrame {
     return null;
   }
 
+  /// Pane whose price axis contains [p], or null.
+  int? axisAt(Offset p) {
+    for (var i = 0; i < axes.length; i++) {
+      if (axes[i].contains(p)) return i;
+    }
+    return null;
+  }
+
   /// Divider whose band contains [y], or null.
   int? dividerAt(double y) {
     for (var i = 0; i < dividers.length; i++) {
