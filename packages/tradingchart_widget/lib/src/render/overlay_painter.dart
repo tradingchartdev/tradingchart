@@ -15,14 +15,20 @@ import 'scene.dart';
 /// repaints when the crosshair moves.
 class OverlayPainter extends CustomPainter {
   OverlayPainter(this.controller,
-      {required this.formatPrice, required this.formatTime})
+      {required this.formatPrice,
+      required this.formatTime,
+      required this.clock,
+      required Listenable tick})
       : super(
             repaint: Listenable.merge(
-                [controller, controller.viewport, controller.crosshair]));
+                [controller, controller.viewport, controller.crosshair, tick]));
 
   final TradingChartController controller;
   final PriceFormatter formatPrice;
   final TimeFormatter formatTime;
+
+  /// Now, for the countdown.
+  final DateTime Function() clock;
   final labels = LabelCache();
   final _dashes = FloatBuffer();
   final _line = Paint()..strokeWidth = 1;
@@ -47,8 +53,11 @@ class OverlayPainter extends CustomPainter {
       _line.color = Color(lastColor);
       canvas.drawLine(
           Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
-      _priceLabel(
+      final h = _priceLabel(
           canvas, main.axis, ly, main.label(lastClose, formatPrice), lastColor);
+      final left = countdownText(c.bars.time(n - 1).toInt(), c.interval,
+          clock().millisecondsSinceEpoch);
+      if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
     final pos = c.crosshair.value;
@@ -76,7 +85,7 @@ class OverlayPainter extends CustomPainter {
     labels.endFrame();
   }
 
-  void _priceLabel(
+  double _priceLabel(
       Canvas canvas, Rect axis, double y, String text, int background) {
     final p = labels.get(text);
     final rect = Rect.fromLTWH(
@@ -84,6 +93,7 @@ class OverlayPainter extends CustomPainter {
     _fill.color = Color(background);
     canvas.drawRect(rect, _fill);
     p.paint(canvas, Offset(rect.left + 6, rect.top + 2));
+    return rect.height;
   }
 
   void _timeLabel(
@@ -101,8 +111,23 @@ class OverlayPainter extends CustomPainter {
   @override
   bool shouldRepaint(OverlayPainter oldDelegate) =>
       oldDelegate.controller != controller ||
+      oldDelegate.clock != clock ||
       oldDelegate.formatPrice != formatPrice ||
       oldDelegate.formatTime != formatTime;
 
   void dispose() => labels.dispose();
+}
+
+/// Time left in the bar that opened at [lastTime] (UTC ms), as `mm:ss` or
+/// `hh:mm:ss`. Null when [interval] is unknown, the bar is over or it has
+/// not started yet.
+String? countdownText(int lastTime, Duration? interval, int nowMs) {
+  if (interval == null) return null;
+  final length = interval.inMilliseconds;
+  final left = lastTime + length - nowMs;
+  if (left <= 0 || left > length) return null;
+  final s = (left / 1000).ceil();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final h = s ~/ 3600, m = s % 3600 ~/ 60, sec = s % 60;
+  return h > 0 ? '${two(h)}:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
 }

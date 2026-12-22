@@ -29,6 +29,7 @@ class TradingChart extends StatefulWidget {
     this.priceFormatter,
     this.timeFormatter,
     this.onIndicatorSettings,
+    this.clock = DateTime.now,
   });
 
   final TradingChartController controller;
@@ -52,6 +53,9 @@ class TradingChart extends StatefulWidget {
   /// Called when the user taps an indicator's settings button. Without it the
   /// button is hidden.
   final void Function(String id)? onIndicatorSettings;
+
+  /// Now, for the bar countdown under the last price. Override in tests.
+  final DateTime Function() clock;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -96,6 +100,11 @@ class TradingChartState extends State<TradingChart>
   double _resizeY = 0;
   MouseCursor _cursor = MouseCursor.defer;
 
+  /// Bumped once a second while a countdown shows; repaints the overlay only.
+  final _clockTick = ValueNotifier(0);
+  Timer? _clock;
+  bool _countdownShown = false;
+
   TradingChartController get _c => widget.controller;
 
   @override
@@ -103,6 +112,27 @@ class TradingChartState extends State<TradingChart>
     super.initState();
     _makePainters();
     _listen(_c);
+    _startClock();
+  }
+
+  /// Fires on the next whole second, then every second.
+  void _startClock() {
+    _clock =
+        Timer(Duration(milliseconds: 1000 - widget.clock().millisecond), () {
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tickClock());
+      _tickClock();
+    });
+  }
+
+  void _tickClock() {
+    final c = _c, n = c.bars.length;
+    final shown = n > 0 &&
+        countdownText(c.bars.time(n - 1).toInt(), c.interval,
+                widget.clock().millisecondsSinceEpoch) !=
+            null;
+    if (!shown && !_countdownShown) return;
+    _countdownShown = shown;
+    _clockTick.value++;
   }
 
   void _listen(TradingChartController c) {
@@ -139,7 +169,8 @@ class TradingChartState extends State<TradingChart>
     if (old.controller != widget.controller ||
         old.priceFormatter != widget.priceFormatter ||
         old.timeFormatter != widget.timeFormatter ||
-        old.timeZoneOffset != widget.timeZoneOffset) {
+        old.timeZoneOffset != widget.timeZoneOffset ||
+        old.clock != widget.clock) {
       _disposePainters();
       _makePainters();
     }
@@ -154,8 +185,11 @@ class TradingChartState extends State<TradingChart>
     _background = BackgroundPainter(_c,
         formatPrice: _formatPrice, timeZoneOffset: widget.timeZoneOffset);
     _series = SeriesPainter(_c);
-    _overlay =
-        OverlayPainter(_c, formatPrice: _formatPrice, formatTime: formatTime);
+    _overlay = OverlayPainter(_c,
+        formatPrice: _formatPrice,
+        formatTime: formatTime,
+        clock: widget.clock,
+        tick: _clockTick);
   }
 
   void _disposePainters() {
@@ -170,6 +204,8 @@ class TradingChartState extends State<TradingChart>
     _fling?.dispose();
     _unlisten(_c);
     _legendIndex.dispose();
+    _clock?.cancel();
+    _clockTick.dispose();
     _disposePainters();
     super.dispose();
   }

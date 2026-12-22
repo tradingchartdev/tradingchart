@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/src/render/overlay_painter.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -182,4 +183,41 @@ void main() {
           matchesGoldenFile('goldens/type_${type.name}.png'));
     });
   }
+
+  test('countdownText', () {
+    const m = Duration(minutes: 1);
+    expect(countdownText(0, m, 23000), '00:37');
+    expect(countdownText(0, const Duration(hours: 1), 1000), '59:59');
+    expect(countdownText(0, const Duration(days: 1), 1000), '23:59:59');
+    expect(countdownText(0, null, 1000), isNull); // interval unknown
+    expect(countdownText(0, m, 60000), isNull); // bar is over
+    expect(countdownText(0, m, 90000), isNull); // stale data
+    expect(countdownText(5000, m, 0), isNull); // bar in the future
+  });
+
+  testWidgets('countdown under the last price', (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(120));
+    final last = c.bars.time(119).toInt();
+    await tester.pumpWidget(host(
+        TradingChart(
+            controller: c,
+            clock: () =>
+                DateTime.fromMillisecondsSinceEpoch(last + 23000, isUtc: true)),
+        size: const Size(600, 300)));
+    await expectLater(
+        find.byType(TradingChart), matchesGoldenFile('goldens/countdown.png'));
+  });
+
+  testWidgets('the countdown ticks without rebuilding or blocking settle',
+      (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(120));
+    var now = c.bars.time(119).toInt() + 1000;
+    await tester.pumpWidget(host(TradingChart(
+        controller: c,
+        clock: () => DateTime.fromMillisecondsSinceEpoch(now, isUtc: true))));
+    now += 1000;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
