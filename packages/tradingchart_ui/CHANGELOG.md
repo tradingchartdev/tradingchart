@@ -1,3 +1,11 @@
+## 0.7.0
+
+- Bar replay in `TradingTerminal`: a button in the top bar, then pick a bar, step or play at a speed of your choice, or go to a date. All charts replay together, each in its own interval; older bars load when they are needed. Drawing works as always, and prices of the watchlist stay live.
+- Chart settings: colours, line width, grid, crosshair, text size, price line, countdown, legend and time zone, for all charts together and saved with the rest. In the menu and by a right click on the chart. Also as `showChartSettings` for your own screen.
+- The light and the dark look each keep their own colours.
+- `chartTimeZones` and `timeZoneOf`: the time zones to choose from, without summer time.
+- `TradingChartScaffold` and `ChartTopBar`: `onReplay`, `onSettings`, `onThemeSwitch` and `dark`. `ChartArea`: `onPickBar` and `onSettings`.
+
 ## 0.6.0
 
 - Compare: up to 5 more symbols as lines over each chart of a `TradingTerminal`, in percent from the left edge of the screen. A button next to the symbol opens the search; on phones it is in the "More" menu. Each line has a price tag, and a row in the legend to hide, change or remove it.

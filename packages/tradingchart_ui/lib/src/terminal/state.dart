@@ -1,6 +1,7 @@
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../prefs.dart';
+import '../time_zones.dart';
 import 'layout.dart';
 import 'replay.dart';
 
@@ -140,6 +141,9 @@ final class TerminalState {
     this.customTimeframes = const [],
     this.prefs = const ChartUiPrefs(),
     this.replaySpeed = 1000,
+    this.otherLook,
+    this.dark,
+    this.timeZone = 'Default',
   })  : assert(watchlists.isNotEmpty),
         layout = layout ?? ChartLayout.single,
         active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
@@ -154,8 +158,8 @@ final class TerminalState {
             ];
 
   /// Missing keys take the defaults. Throws [FormatException] for another
-  /// version and for wrong types. What is broken of compared symbols and of
-  /// the replay speed is left out, and [onError] hears of it.
+  /// version and for wrong types. What is broken of compared symbols, looks,
+  /// time zone and replay speed is left out, and [onError] hears of it.
   factory TerminalState.fromJson(Object? json,
       {void Function(Object error, StackTrace stack)? onError}) {
     if (json is! Map<String, Object?> || json['version'] != version) {
@@ -187,18 +191,32 @@ final class TerminalState {
     }
 
     /// A broken value costs only itself.
-    T own<T extends Object>(String key, T missing, bool Function(T) isValid) {
+    T? own<T extends Object>(String key, [List<T>? allowed]) {
       try {
-        final v = read<T>(key) ?? missing;
-        return isValid(v) ? v : throw FormatException('"$key": $v');
+        final v = read<T>(key);
+        return v == null || (allowed?.contains(v) ?? true)
+            ? v
+            : throw FormatException('"$key": $v');
       } on FormatException catch (e, s) {
         onError?.call(e, s);
-        return missing;
+        return null;
       }
     }
 
+    ChartTheme? otherLook;
+    try {
+      if (read<Map<String, Object?>>('otherLook') case final look?) {
+        otherLook = ChartTheme.fromJson(look);
+      }
+    } on FormatException catch (e, s) {
+      onError?.call(e, s);
+    }
+
     return TerminalState(
-      replaySpeed: own('replaySpeed', 1000, Replay.speeds.contains),
+      replaySpeed: own('replaySpeed', Replay.speeds) ?? 1000,
+      otherLook: otherLook,
+      dark: own('dark'),
+      timeZone: own('timeZone', chartTimeZones) ?? 'Default',
       watchlists: lists.isEmpty ? const [Watchlist('Watchlist')] : lists,
       openList: readOptInt(json, 'openList') ?? 0,
       charts: charts,
@@ -270,6 +288,16 @@ final class TerminalState {
   /// Milliseconds for one bar of a replay, one of a fixed list.
   final int replaySpeed;
 
+  /// The look that is not on, light or dark. That of the charts is in their
+  /// templates. Null: the default.
+  final ChartTheme? otherLook;
+
+  /// Which of the two is on. Null: told from the background.
+  final bool? dark;
+
+  /// One of [chartTimeZones].
+  final String timeZone;
+
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
@@ -283,6 +311,9 @@ final class TerminalState {
     List<Timeframe>? customTimeframes,
     ChartUiPrefs? prefs,
     int? replaySpeed,
+    ChartTheme? otherLook,
+    bool? dark,
+    String? timeZone,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
@@ -297,6 +328,9 @@ final class TerminalState {
         customTimeframes: customTimeframes ?? this.customTimeframes,
         prefs: prefs ?? this.prefs,
         replaySpeed: replaySpeed ?? this.replaySpeed,
+        otherLook: otherLook ?? this.otherLook,
+        dark: dark ?? this.dark,
+        timeZone: timeZone ?? this.timeZone,
       );
 
   /// With [id] as the open symbol of [charts] (indexes). Default: of the
@@ -340,5 +374,8 @@ final class TerminalState {
         'customTimeframes': [for (final t in customTimeframes) t.text],
         'prefs': prefs,
         if (replaySpeed != 1000) 'replaySpeed': replaySpeed,
+        if (otherLook != null) 'otherLook': otherLook!.toJson(),
+        if (dark != null) 'dark': dark,
+        if (timeZone != 'Default') 'timeZone': timeZone,
       };
 }

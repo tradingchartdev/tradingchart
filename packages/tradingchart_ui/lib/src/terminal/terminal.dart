@@ -9,8 +9,10 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../basics.dart';
 import '../chart_area.dart';
+import '../chart_settings.dart';
 import '../icons.dart';
 import '../scaffold.dart';
+import '../time_zones.dart';
 import '../tools.dart';
 import '../ui_select.dart';
 import '../ui_theme.dart';
@@ -143,6 +145,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   @override
   void initState() {
     super.initState();
+    _own = _c.theme;
     _app = AppLifecycleListener(
         onHide: () {
           _replay.pause();
@@ -481,6 +484,42 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _save();
   }
 
+  // Settings.
+
+  /// The app's own colours, before a saved look is applied.
+  late final ChartTheme _own;
+
+  bool get _isDark => _state!.dark ?? isDarkLook(_active.controller.theme);
+
+  /// What "Reset to default" brings: the app's colours in its own mode.
+  ChartTheme _defaultLook(bool dark) => isDarkLook(_own) == dark
+      ? _own
+      : dark
+          ? ChartTheme.dark
+          : ChartTheme.light;
+
+  void _switchLook() {
+    final dark = !_isDark, c = _active.controller;
+    final next = _state!.otherLook ?? _defaultLook(dark);
+    _set(_state!.copyWith(otherLook: c.theme, dark: dark));
+    c.theme = next; // the others follow
+  }
+
+  /// For labels and dates everywhere.
+  Duration get _offset =>
+      timeZoneOf(_state!.timeZone, widget.clock()) ?? widget.timeZoneOffset;
+
+  void _settings() {
+    final dark = _isDark;
+    // From now on the background does not tell any more.
+    if (_state!.dark == null) _set(_state!.copyWith(dark: dark));
+    showChartSettings(_inside.currentContext!,
+        controller: _active.controller,
+        defaults: _defaultLook(dark),
+        timeZone: _state!.timeZone,
+        onTimeZone: (zone) => _set(_state!.copyWith(timeZone: zone)));
+  }
+
   // Drawings.
 
   /// Reads [key], once at a time, and shows what comes in the charts of [id],
@@ -803,8 +842,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             chartBuilder: (context, i) =>
                 _chart(context, _cells[i], header: many && !_phone)),
       ),
-      if (_replay.on)
-        ReplayBar(replay: _replay, timeZoneOffset: widget.timeZoneOffset),
+      if (_replay.on) ReplayBar(replay: _replay, timeZoneOffset: _offset),
     ]);
   }
 
@@ -829,10 +867,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
             controller: c.controller,
             registry: widget.registry,
             autofocus: active,
-            timeZoneOffset: widget.timeZoneOffset,
+            timeZoneOffset: _offset,
             onNeedHistory: (_) => c.loader.loadOlder(),
             priceFormatter: c.format,
             onComparedRetry: c.feed.retry,
+            onSettings: _settings,
             onPickBar:
                 _replay.picking ? (time) => _replay.picked(c, time) : null,
             onDrawingsChanged: (set) => _drawingsChanged(c, set),
@@ -913,6 +952,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
         onTitle: _find,
         onCompare: _compare,
         onReplay: _toggleReplay,
+        onSettings: _settings,
+        onThemeSwitch: _switchLook,
+        dark: _isDark,
+        timeZoneOffset: _offset,
         timeframeBuilder: (_) => TimeframeBar(
             source: widget.source,
             current: loader.timeframe,

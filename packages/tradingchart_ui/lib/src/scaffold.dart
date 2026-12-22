@@ -31,6 +31,9 @@ class TradingChartScaffold extends StatefulWidget {
     this.onTitle,
     this.onCompare,
     this.onReplay,
+    this.onSettings,
+    this.onThemeSwitch,
+    this.dark,
     this.leftBuilder,
     this.leftWidth = 260,
     this.overlay,
@@ -78,6 +81,17 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// The user wants a bar replay, or to end it. Null: no button for it.
   final VoidCallback? onReplay;
+
+  /// Opens settings, such as [showChartSettings], from the menu and by a right
+  /// click on the chart. Null: no menu item.
+  final VoidCallback? onSettings;
+
+  /// The user wants the other look, light or dark. Default: the controller
+  /// gets [ChartTheme.light] or [ChartTheme.dark].
+  final VoidCallback? onThemeSwitch;
+
+  /// Which one is on. Default: told from the background.
+  final bool? dark;
 
   /// The app's instrument list. `close` hides it on phones, where it lies
   /// over the chart; on wide screens it does nothing. Null: no left panel.
@@ -221,6 +235,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
             onTitle: widget.onTitle,
             onCompare: widget.onCompare,
             onReplay: widget.onReplay,
+            onSettings: widget.onSettings,
+            onThemeSwitch: widget.onThemeSwitch,
+            dark: widget.dark,
             onInstruments:
                 widget.leftBuilder == null ? null : () => _toggleLeft(context),
             indicators: widget.indicators,
@@ -257,6 +274,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 timeFormatter: widget.timeFormatter,
                 onDrawingsChanged: widget.onDrawingsChanged,
                 onDrawingPlaced: widget.onDrawingPlaced,
+                onSettings: widget.onSettings,
                 clock: widget.clock,
               ),
         ),

@@ -99,6 +99,10 @@ bool get uiIsTouch =>
     defaultTargetPlatform == TargetPlatform.android ||
     defaultTargetPlatform == TargetPlatform.iOS;
 
+/// Whether [theme] has a dark background.
+bool isDarkLook(ChartTheme theme) =>
+    UiColors(theme).background.computeLuminance() < 0.5;
+
 /// Whether the screen is narrower than 600 px.
 bool uiIsPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 

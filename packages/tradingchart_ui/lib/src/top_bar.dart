@@ -29,6 +29,9 @@ class ChartTopBar extends StatelessWidget {
     this.onInstruments,
     this.onCompare,
     this.onReplay,
+    this.onSettings,
+    this.onThemeSwitch,
+    this.dark,
     this.indicators,
     this.actions = const [],
   });
@@ -61,6 +64,16 @@ class ChartTopBar extends StatelessWidget {
   /// A button for a bar replay, after the indicators; on phones in the menu.
   /// Null: none.
   final VoidCallback? onReplay;
+
+  /// Settings in the menu, such as [showChartSettings]. Null: none.
+  final VoidCallback? onSettings;
+
+  /// The user wants the other look, light or dark. Default: the controller
+  /// gets [ChartTheme.light] or [ChartTheme.dark].
+  final VoidCallback? onThemeSwitch;
+
+  /// Which one is on. Default: told from the background.
+  final bool? dark;
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
@@ -107,7 +120,7 @@ class ChartTopBar extends StatelessWidget {
   }
 
   void _more(BuildContext context) {
-    final dark = UiColors(controller.theme).background.computeLuminance() < 0.5;
+    final dark = this.dark ?? isDarkLook(controller.theme);
     showUiMenu(context, items: [
       if (onCompare != null && uiIsPhone(context))
         UiMenuItem('Compare', icon: UiIcons.plus, onTap: onCompare),
@@ -121,11 +134,14 @@ class ChartTopBar extends StatelessWidget {
           icon: UiIcons.scale, onTap: () => _priceScale(context)),
       UiMenuItem(dark ? 'Light' : 'Dark',
           icon: UiIcons.sun,
-          onTap: () =>
-              controller.theme = dark ? ChartTheme.light : ChartTheme.dark),
+          onTap: onThemeSwitch ??
+              () =>
+                  controller.theme = dark ? ChartTheme.light : ChartTheme.dark),
       UiMenuItem('Object tree',
           icon: UiIcons.tree,
           onTap: () => showObjectTree(context, controller: controller)),
+      if (onSettings != null)
+        UiMenuItem('Settings', icon: UiIcons.gear, onTap: onSettings),
     ]);
   }
 

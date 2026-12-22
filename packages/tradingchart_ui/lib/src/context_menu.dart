@@ -8,12 +8,14 @@ import 'live_drawing.dart';
 import 'panel.dart';
 
 /// The right click menu at [at] on the screen, for [TradingChart.onContextMenu]:
-/// of drawing [drawingId], which gets selected, or of the chart.
+/// of drawing [drawingId], which gets selected, or of the chart. [onSettings]
+/// opens the chart's settings; null: no such item.
 void showChartMenu(BuildContext context,
     {required TradingChartController controller,
     required Offset at,
     String? drawingId,
-    Duration timeZoneOffset = Duration.zero}) {
+    Duration timeZoneOffset = Duration.zero,
+    VoidCallback? onSettings}) {
   final c = controller;
   void show(Widget Function(BuildContext) menu) => showUiPanel<void>(context,
       anchor: at & Size.zero, width: 220, builder: menu);
@@ -50,6 +52,8 @@ void showChartMenu(BuildContext context,
         UiMenuItem('Delete all drawings',
             icon: UiIcons.trash,
             onTap: empty ? null : () => askDeleteAll(context, c)),
+        if (onSettings != null)
+          UiMenuItem('Settings', icon: UiIcons.gear, onTap: onSettings),
       ])));
 }
 

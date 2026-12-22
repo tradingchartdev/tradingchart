@@ -23,6 +23,7 @@ class ChartArea extends StatefulWidget {
     this.onDrawingPlaced,
     this.onComparedRetry,
     this.onPickBar,
+    this.onSettings,
     this.clock = DateTime.now,
   });
 
@@ -48,6 +49,9 @@ class ChartArea extends StatefulWidget {
   /// As in TradingChart.
   final void Function(String id)? onComparedRetry;
   final void Function(int time)? onPickBar;
+
+  /// As in TradingChartScaffold.
+  final VoidCallback? onSettings;
   final DateTime Function() clock;
 
   @override
@@ -115,7 +119,8 @@ class _ChartAreaState extends State<ChartArea> {
                 controller: _c,
                 at: at,
                 drawingId: id,
-                timeZoneOffset: widget.timeZoneOffset),
+                timeZoneOffset: widget.timeZoneOffset,
+                onSettings: widget.onSettings),
           ),
         ),
         if (widget.overlay case final overlay?) Positioned.fill(child: overlay),

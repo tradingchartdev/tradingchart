@@ -1,0 +1,498 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
+
+import 'helpers.dart';
+import 'split_helpers.dart';
+
+Finder toggle(String label) =>
+    find.byWidgetPredicate((w) => w is UiToggle && w.label == label);
+Finder field(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is UiTextField && w.label == label),
+    matching: find.byType(EditableText));
+
+Future<void> tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f.last);
+  await tester.tap(f.last);
+  await tester.pumpAndSettle();
+}
+
+/// The keys of [b] that differ from [a].
+Set<String> changed(ChartTheme a, ChartTheme b) {
+  final x = a.toJson(), y = b.toJson();
+  return {
+    for (final k in {...x.keys, ...y.keys})
+      if (x[k] != y[k]) k
+  };
+}
+
+void main() {
+  group('the dialog', () {
+    late TradingChartController c;
+    late String zone;
+
+    Future<void> show(WidgetTester tester,
+        {Size size = wide,
+        double textScale = 1,
+        bool zones = true,
+        ChartTheme defaults = ChartTheme.dark}) async {
+      c = TradingChartController()..setBars(sampleBars(100));
+      addTearDown(c.dispose);
+      zone = 'Default';
+      await pumpUi(
+          tester,
+          Builder(
+              builder: (context) => Center(
+                  child: UiButton(
+                      label: 'Open',
+                      showLabel: true,
+                      onTap: () => showChartSettings(context,
+                          controller: c,
+                          defaults: defaults,
+                          timeZone: zones ? zone : null,
+                          onTimeZone: (z) => zone = z)))),
+          size: size,
+          textScale: textScale);
+      await tap(tester, button('Open'));
+    }
+
+    Future<void> color(WidgetTester tester, String label, String hex) async {
+      await tap(tester, button(label));
+      await tester.enterText(find.byType(EditableText).last, hex);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tap(tester, button('Close'));
+    }
+
+    testWidgets('every control changes its part, and what follows it',
+        (tester) async {
+      await show(tester);
+      Future<void> check(Future<void> Function() act, Set<String> keys) async {
+        final before = c.theme;
+        await act();
+        expect(changed(before, c.theme), keys);
+      }
+
+      await check(() => color(tester, 'Up body', '0000FF'), {
+        'upColor',
+        'baselineUpLineColor',
+        'baselineUpFillColor',
+        'hlcUpFillColor'
+      });
+      expect(c.theme.upColor, 0xFF0000FF);
+      expect(c.theme.hlcUpFillColor, 0x330000FF, reason: 'its own opacity');
+      await check(() => color(tester, 'Down body', 'FF00FF'), {
+        'downColor', 'baselineDownLineColor', 'baselineDownFillColor', //
+        'hlcDownFillColor'
+      });
+      await check(() => color(tester, 'Up wick', '0000F1'), {'upWickColor'});
+      await check(
+          () => color(tester, 'Down wick', '0000F2'), {'downWickColor'});
+      await check(() => color(tester, 'Line', '00FF00'),
+          {'lineColor', 'areaTopColor', 'areaBottomColor'});
+      expect(c.theme.areaTopColor, 0x6600FF00);
+      expect(c.theme.areaBottomColor, 0x0000FF00);
+      await check(
+          () => tester.enterText(field('Line width'), '3'), {'lineWidth'});
+      await check(() => tester.enterText(field('Line width'), 'x'), {});
+      await check(() => tester.enterText(field('Line width'), '99'), {});
+
+      await tap(tester, button('Canvas'));
+      await check(
+          () => color(tester, 'Background', '80112233'), {'background'});
+      expect(c.theme.background, 0xFF112233, reason: 'never see-through');
+      await check(() => tap(tester, toggle('Grid lines')), {'showGrid'});
+      await check(() => color(tester, 'Grid colour', '0000F3'), {'grid'});
+      await check(
+          () => color(tester, 'Crosshair', '0000F4'), {'crosshairColor'});
+      await check(() => color(tester, 'Text colour', '0000F5'), {'text'});
+      await check(
+          () => tester.enterText(field('Text size'), '14'), {'textSize'});
+      await check(() => tester.enterText(field('Text size'), '3'), {});
+
+      await tap(tester, button('Scales'));
+      await check(() => tap(tester, toggle('Price line')), {'showPriceLine'});
+      await check(() => tap(tester, toggle('Countdown')), {'showCountdown'});
+      await check(() async {
+        await tap(tester, button('Time zone'));
+        await tap(tester, find.text('UTC+05:45'));
+      }, {});
+      expect(zone, 'UTC+05:45');
+      expect(find.text('UTC+05:45'), findsOneWidget);
+
+      await tap(tester, button('Legend'));
+      await check(
+          () => tap(tester, toggle('Open, high, low, close')), {'showOhlc'});
+      await check(() => tap(tester, toggle('Change')), {'showChange'});
+      await check(() => tap(tester, toggle('Indicator values')),
+          {'showIndicatorValues'});
+      final chosen = c.theme;
+      await tap(tester, button('OK'));
+      expect(find.byType(UiPanelBody), findsNothing);
+      expect((c.theme, zone), (chosen, 'UTC+05:45'));
+    });
+
+    for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('Cancel', (t) => tap(t, button('Cancel'))),
+      ('the close button', (t) => tap(t, button('Close'))),
+      (
+        'Escape',
+        (t) async {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+        }
+      ),
+      (
+        'a press outside',
+        (t) async {
+          await t.tapAt(const Offset(5, 5));
+          await t.pumpAndSettle();
+        }
+      ),
+    ]) {
+      testWidgets('$name brings all back', (tester) async {
+        await show(tester);
+        final before = c.theme;
+        await tap(tester, button('Canvas'));
+        await tap(tester, toggle('Grid lines'));
+        await tap(tester, button('Scales'));
+        await tap(tester, button('Time zone'));
+        await tap(tester, find.text('UTC'));
+        await tap(tester, button('Canvas'));
+        await tester.enterText(field('Text size'), '20'); // still focused
+        await tester.pump();
+        expect(c.theme, isNot(before));
+        await leave(tester);
+        expect(find.byType(UiPanelBody), findsNothing);
+        expect((c.theme, zone), (before, 'Default'));
+      });
+    }
+
+    testWidgets('OK with a focused field keeps it', (tester) async {
+      await show(tester);
+      await tester.enterText(field('Line width'), '4');
+      await tap(tester, button('OK'));
+      expect(c.theme.lineWidth, 4);
+    });
+
+    testWidgets('reset is about all tabs, and can be cancelled',
+        (tester) async {
+      final own = ChartTheme.dark.copyWith(upColor: 0xFF123456);
+      await show(tester, defaults: own);
+      final before = c.theme;
+      await tester.enterText(field('Line width'), '4');
+      await tap(tester, button('Canvas'));
+      await tap(tester, toggle('Grid lines'));
+      await tap(tester, button('Scales'));
+      await tap(tester, button('Time zone'));
+      await tap(tester, find.text('Device'));
+      await tap(tester, button('Reset to default'));
+      expect((c.theme, zone), (own, 'Default'));
+      await tap(tester, button('Symbol'));
+      expect(tester.widget<EditableText>(field('Line width')).controller.text,
+          '2');
+      await tap(tester, button('Cancel'));
+      expect((c.theme, zone), (before, 'Default'));
+    });
+
+    testWidgets('without a time zone', (tester) async {
+      await show(tester, zones: false);
+      await tap(tester, button('Scales'));
+      expect(button('Time zone'), findsNothing);
+      expect(toggle('Price line'), findsOneWidget);
+    });
+
+    testWidgets('big letters, a small phone and a low screen', (tester) async {
+      for (final (size, scale) in [
+        (phone, 2.0),
+        (const Size(320, 480), 1.0),
+        (const Size(740, 250), 1.0)
+      ]) {
+        await show(tester, size: size, textScale: scale);
+        for (final tab in ['Symbol', 'Canvas', 'Scales', 'Legend']) {
+          await tap(tester, button(tab));
+          expect(tester.takeException(), null, reason: '$tab $size');
+        }
+        await tap(tester, button('Reset to default'));
+        await tester.tap(button('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.byType(UiPanelBody), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('goldens', (tester) async {
+      for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+        await show(tester, size: size);
+        for (final tab in ['Symbol', 'Canvas', 'Scales', 'Legend']) {
+          await tap(tester, button(tab));
+          await expectLater(
+              find.byType(WidgetsApp),
+              matchesGoldenFile(
+                  'goldens/chart_settings_${tab.toLowerCase()}_$name.png'));
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  test('time zones: every one is read, in order, once', () {
+    final now = DateTime.utc(2026, 12, 1);
+    expect(chartTimeZones.take(3), ['Default', 'Device', 'UTC']);
+    expect(chartTimeZones.toSet(), hasLength(chartTimeZones.length));
+    expect(timeZoneOf('Default', now), null);
+    expect(timeZoneOf('Device', now), now.toLocal().timeZoneOffset);
+    expect(timeZoneOf('UTC', now), Duration.zero);
+    final offsets = [
+      for (final z in chartTimeZones.skip(3)) timeZoneOf(z, now)!.inMinutes
+    ];
+    expect(offsets, [...offsets]..sort());
+    expect((offsets.first, offsets.last), (-12 * 60, 14 * 60));
+    expect(timeZoneOf('UTC+05:45', now)!.inMinutes, 345);
+    expect(timeZoneOf('UTC-03:30', now)!.inMinutes, -210);
+    expect(() => timeZoneOf('UTC+05:44', now), throwsArgumentError);
+    expect(() => timeZoneOf('', now), throwsArgumentError);
+  });
+
+  group('in the terminal', () {
+    late SplitTester t;
+    setUp(() => t = SplitTester());
+
+    Future<void> menu(WidgetTester tester, String item) async {
+      await tap(tester, button('More'));
+      await tap(tester, find.text(item));
+    }
+
+    ChartTheme look(WidgetTester tester, [int i = 0]) =>
+        t.chart(tester, i).theme;
+    Future<void> save(WidgetTester tester) =>
+        tester.pump(const Duration(milliseconds: 600));
+
+    testDesktop('all charts change together, also later ones', (tester) async {
+      await t.open(tester, 'c1,1', symbol: 'AAA');
+      await menu(tester, 'Settings');
+      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Canvas'));
+      await tap(tester, toggle('Grid lines'));
+      expect(look(tester, 1), look(tester));
+      expect(look(tester).showGrid, isFalse);
+      await tap(tester, button('OK'));
+      await t.layout(tester, 'r1,1,1,1');
+      for (var i = 0; i < 4; i++) {
+        expect(
+            (look(tester, i).lineWidth, look(tester, i).showGrid), (5, false));
+      }
+      await save(tester);
+      await t.restart(tester);
+      expect((look(tester, 3).lineWidth, look(tester).showGrid), (5, false));
+    });
+
+    testDesktop('cancelled: the storage has the old look', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      await save(tester);
+      final before = look(tester);
+      await menu(tester, 'Settings');
+      await tester.enterText(field('Line width'), '5');
+      await save(tester);
+      await tap(tester, button('Cancel'));
+      await save(tester);
+      expect(look(tester), before);
+      await t.restart(tester);
+      expect(look(tester), before);
+    });
+
+    testDesktop('light and dark keep their own colours', (tester) async {
+      await t.open(tester, 'c1,1', symbol: 'AAA');
+      Future<void> width(String text) async {
+        await menu(tester, 'Settings');
+        await tester.enterText(field('Line width'), text);
+        await tap(tester, button('OK'));
+      }
+
+      await width('5');
+      await menu(tester, 'Light');
+      expect(look(tester), ChartTheme.light);
+      expect(look(tester, 1), ChartTheme.light);
+      await width('6');
+      await menu(tester, 'Dark');
+      expect(look(tester), ChartTheme.dark.copyWith(lineWidth: 5));
+      await save(tester);
+      await t.restart(tester);
+      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 5));
+      await menu(tester, 'Light');
+      expect(look(tester), ChartTheme.light.copyWith(lineWidth: 6));
+      // Reset is about the one that is on.
+      await menu(tester, 'Settings');
+      await tap(tester, button('Reset to default'));
+      await tap(tester, button('OK'));
+      expect(look(tester), ChartTheme.light);
+      await save(tester);
+      await t.restart(tester);
+      expect(look(tester), ChartTheme.light);
+      await menu(tester, 'Dark');
+      expect(look(tester).lineWidth, 5);
+    });
+
+    testDesktop('a light background in the dark look', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      await menu(tester, 'Settings');
+      await tap(tester, button('Canvas'));
+      await tap(tester, button('Background'));
+      await tester.enterText(find.byType(EditableText).last, 'FFFFFF');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tap(tester, button('Close'));
+      await tap(tester, button('OK'));
+      await save(tester);
+      await t.restart(tester);
+      await tap(tester, button('More'));
+      expect(find.text('Light'), findsOneWidget, reason: 'dark is on');
+      await tap(tester, find.text('Settings'));
+      await tap(tester, button('Reset to default'));
+      expect(look(tester), ChartTheme.dark);
+    });
+
+    testDesktop('an app with colours of its own', (tester) async {
+      final own = ChartTheme.light.copyWith(upColor: 0xFF0000FF);
+      final controller = TradingChartController(theme: own);
+      addTearDown(controller.dispose);
+      await t.open(tester, null, symbol: 'AAA', controller: controller);
+      await menu(tester, 'Settings');
+      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Reset to default'));
+      await tap(tester, button('OK'));
+      expect(look(tester), own);
+      await menu(tester, 'Dark');
+      expect(look(tester), ChartTheme.dark);
+      await menu(tester, 'Light');
+      expect(look(tester), own);
+    });
+
+    testDesktop('time zone: charts, drawings, replay, restart', (tester) async {
+      await t.open(tester, 'c1,1', symbol: 'AAA');
+      Duration offset(int i) => tester
+          .widget<TradingChart>(find.byType(TradingChart).at(i))
+          .timeZoneOffset;
+      expect(offset(0), Duration.zero);
+      await menu(tester, 'Settings');
+      await tap(tester, button('Scales'));
+      await tap(tester, button('Time zone'));
+      await tap(tester, find.text('UTC+05:45'));
+      const nepal = Duration(hours: 5, minutes: 45);
+      expect((offset(0), offset(1)), (nepal, nepal), reason: 'at once');
+      await tap(tester, button('OK'));
+      expect(t.scaffold(tester).timeZoneOffset, nepal);
+      await tap(tester, button('Replay'));
+      await tap(tester, button('Go to date'));
+      expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText).last)
+              .controller
+              .text,
+          '2026-12-01 09:05');
+      await save(tester);
+      await t.restart(tester);
+      expect(offset(1), nepal);
+      await menu(tester, 'Settings');
+      await tap(tester, button('Scales'));
+      await tap(tester, button('Time zone'));
+      await tap(tester, find.text('UTC-12:00'));
+      await tap(tester, button('Cancel'));
+      expect(offset(0), nepal);
+    });
+
+    testDesktop('from the right click menu', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      await tester.tapAt(t.middle(tester, 0),
+          kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Settings'));
+      expect(button('Reset to default'), findsOneWidget);
+    });
+
+    testDesktop('a state of 0.6 opens unchanged', (tester) async {
+      final text = File('test/state_0_6.json').readAsStringSync();
+      t.storage.values['terminal'] = text;
+      await t.open(tester, null);
+      expect(look(tester), ChartTheme.light);
+      expect(find.byType(TradingChart), findsNWidgets(2));
+      // Something is saved again: no new keys, nothing lost.
+      t.chart(tester, 0).chartType = ChartType.line;
+      await save(tester);
+      t.chart(tester, 0).chartType = ChartType.candles;
+      await save(tester);
+      expect(jsonDecode(t.storage.values['terminal']!), jsonDecode(text));
+      expect(t.errors, isEmpty);
+      await menu(tester, 'Dark');
+      expect(look(tester), ChartTheme.dark);
+    });
+  });
+
+  test('state: new values, and broken ones that cost only themselves', () {
+    final state = TerminalState(
+        otherLook: ChartTheme.light.copyWith(lineWidth: 5),
+        dark: true,
+        timeZone: 'UTC+07:00',
+        replaySpeed: 200);
+    final json = jsonDecode(jsonEncode(state)) as Map<String, Object?>;
+    final read = TerminalState.fromJson(json);
+    expect(jsonEncode(read), jsonEncode(state));
+    expect(read.otherLook, state.otherLook);
+    expect((read.dark, read.timeZone), (true, 'UTC+07:00'));
+    expect(jsonEncode(state.copyWith(active: 0)), jsonEncode(state));
+    final plain = TerminalState().toJson();
+    for (final (key, broken) in <(String, List<Object>)>[
+      (
+        'otherLook',
+        [
+          1,
+          'x',
+          <String, Object?>{},
+          {'background': 'red'}
+        ]
+      ),
+      ('dark', [1, 'yes']),
+      ('timeZone', ['Mars', 7, '']),
+      ('replaySpeed', [3]),
+    ]) {
+      expect(plain, isNot(contains(key)));
+      for (final value in broken) {
+        final errors = <Object>[];
+        final some = TerminalState.fromJson({...json, key: value},
+            onError: (e, _) => errors.add(e));
+        expect(errors, hasLength(1), reason: '$key $value');
+        final rest = jsonDecode(jsonEncode(some)) as Map<String, Object?>;
+        expect(rest, {...json}..remove(key));
+      }
+    }
+  });
+
+  testWidgets('one\'s own screen: items only with a callback', (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(50));
+    addTearDown(c.dispose);
+    await pumpUi(tester, TradingChartScaffold(controller: c));
+    await tap(tester, button('More'));
+    expect(find.text('Settings'), findsNothing);
+    await tap(tester, find.text('Light'));
+    expect(c.theme, ChartTheme.light, reason: 'as before');
+    var opened = 0, switched = 0;
+    await pumpUi(
+        tester,
+        TradingChartScaffold(
+            controller: c,
+            onSettings: () => opened++,
+            dark: true,
+            onThemeSwitch: () => switched++));
+    await tap(tester, button('More'));
+    await tap(tester, find.text('Settings'));
+    await tap(tester, button('More'));
+    await tap(tester, find.text('Light'));
+    expect((opened, switched), (1, 1));
+    expect(c.theme, ChartTheme.light);
+  });
+}
