@@ -8,5 +8,5 @@
 - [x] 7 Indicator picker and settings
 - [x] 8 Object tree and right click
 - [x] 9 Top bar and scaffold
-- [ ] 10 Example, docs, final check
+- [x] 10 Example, docs, final check
 Plans 1-4 done and merged.

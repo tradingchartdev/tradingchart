@@ -23,3 +23,5 @@ samples, guidance on mobile development, and a full API reference.
 With 3 panes and 200 drawings of all 68 tools (the v0.2 target is p90 under 8 ms at 50k bars on the benchmark phone):
 
     flutter run --profile --dart-define=DRAWINGS=200
+
+Add `--dart-define=UI=true` to run it inside the whole trading screen of tradingchart_ui.

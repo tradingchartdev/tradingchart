@@ -8,6 +8,9 @@ Scenario: 5 s pan + 5 s zoom, EMA 20, 10 ticks/s. Profile mode. Times in ms (bui
 | Apple M1 (macOS, 2026-12-21) | 50,000 | 991 | 0.68 / 1.66 | 1.11 / 2.67 | 1.71 / 3.23 |
 | Apple M1 (macOS, 2026-12-21) | 200,000 | 980 | 0.67 / 1.56 | 1.03 / 2.64 | 1.54 / 3.12 |
 
+With 3 panes and 200 drawings of all 68 tools, inside the whole trading screen of tradingchart_ui
+(Apple M1, macOS, 2026-12-22, 50,000 bars, 947 frames): p50 2.58 / 1.28, p90 2.91 / 2.36, p99 3.32 / 2.54.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.

@@ -13,6 +13,9 @@ Fast, customisable financial charts for Flutter, with indicator panes and drawin
 - No dependencies besides Flutter; runs on Android, iOS, web, macOS, Windows and Linux
 - Frame cost stays flat from 10k to 200k bars (about 3.7 ms build + raster at p90 on an Apple M1)
 
+Want the whole trading screen, with toolbar, menus and settings? See
+[tradingchart_ui](https://pub.dev/packages/tradingchart_ui).
+
 ## Quick start
 
 ```
@@ -120,6 +123,7 @@ controller.setDrawings(
   `fibArcs`, `counterclockwise` for `fibSpiral`, `account` and `risk`
   (percent) for positions, which then show the quantity. Change them with
   `controller.updateDrawing(d.copyWith(props: {...d.props, 'text': 'Hi'}))`.
+- `controller.onDrawingPlaced` tells you when the user has placed a drawing.
 - `onContextMenu` tells you about right clicks and the drawing under them;
   `DrawingToolIcon` draws the icon of any tool for your own menus.
 - `anchoredText` keeps its place in the pane while the chart moves.

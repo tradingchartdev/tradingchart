@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:tradingchart_widget/tradingchart_widget.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 typedef Tick = ({int time, double price});
 
@@ -42,17 +42,71 @@ Bar mergeTick(Bar last, int time, double price, int periodMs) {
   );
 }
 
+/// Joins [bars] into bars of [periodMs]. A first one that may miss its
+/// beginning is left out: older history brings it, whole.
+List<Bar> aggregate(List<Bar> bars, int periodMs) {
+  final out = <Bar>[];
+  for (final b in bars) {
+    final start = b.time - b.time % periodMs;
+    if (out.isEmpty && b.time != start) continue;
+    if (out.isEmpty || out.last.time != start) {
+      out.add(
+        Bar(
+          time: start,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume,
+        ),
+      );
+    } else {
+      final last = out.removeLast();
+      out.add(
+        Bar(
+          time: start,
+          open: last.open,
+          high: max(last.high, b.high),
+          low: min(last.low, b.low),
+          close: b.close,
+          volume: last.volume + b.volume,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/// Five made-up instruments.
+List<Feed> demoFeeds() => [
+  FakeFeed(),
+  FakeFeed(title: 'BOREAS', seed: 11, price: 78.4, precision: 2),
+  FakeFeed(title: 'COMET', seed: 13, price: 41250, precision: 1),
+  FakeFeed(title: 'DRIFT', seed: 17, price: 152.35, precision: 3),
+  FakeFeed(title: 'EMBER', seed: 19, price: 2310, precision: 2),
+];
+
 /// Random-walk 1-minute bars: works offline, used by tests and the demo.
 class FakeFeed implements Feed {
-  FakeFeed({int count = 50000}) : _all = _randomWalk(count);
+  FakeFeed({
+    this.title = 'AURORA',
+    this.precision = 5,
+    double price = 1.1,
+    int seed = 7,
+    int count = 20000,
+  }) : _step = price / 1100,
+       _all = _randomWalk(count, seed, price);
+
+  /// How far a bar can move.
+  final double _step;
 
   static const _page = 2000;
   final List<Bar> _all;
 
   @override
-  String get title => 'EURUSD 1m (fake data)';
+  final String title;
   @override
-  int get precision => 5;
+  final int precision;
   @override
   int get periodMs => 60000;
 
@@ -78,23 +132,24 @@ class FakeFeed implements Feed {
     var price = _all.last.close;
     return Stream.periodic(const Duration(milliseconds: 250), (_) {
       time += 3000;
-      price += (rng.nextDouble() - 0.5) * 0.0002;
+      price += (rng.nextDouble() - 0.5) * _step / 5;
       return (time: time, price: price);
     });
   }
 
-  static List<Bar> _randomWalk(int count) {
-    final rng = Random(7);
+  static List<Bar> _randomWalk(int count, int seed, double price) {
+    final rng = Random(seed);
+    final step = price / 1100;
     final start = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
-    var close = 1.1;
+    var close = price;
     return List.generate(count, (i) {
       final open = close;
-      close = open + (rng.nextDouble() - 0.5) * 0.001;
+      close = open + (rng.nextDouble() - 0.5) * step;
       return Bar(
         time: start + i * 60000,
         open: open,
-        high: max(open, close) + rng.nextDouble() * 0.0005,
-        low: min(open, close) - rng.nextDouble() * 0.0005,
+        high: max(open, close) + rng.nextDouble() * step / 2,
+        low: min(open, close) - rng.nextDouble() * step / 2,
         close: close,
         volume: 100 + rng.nextDouble() * 900,
       );

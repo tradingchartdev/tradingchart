@@ -5,11 +5,12 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:tradingchart_widget/tradingchart_widget.dart';
+import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 const barCount = int.fromEnvironment('BARS', defaultValue: 50000);
 const exitWhenDone = bool.fromEnvironment('EXIT');
 const drawingCount = int.fromEnvironment('DRAWINGS');
+const withUi = bool.fromEnvironment('UI');
 
 void main() => runApp(const MaterialApp(home: BenchPage()));
 
@@ -149,6 +150,7 @@ class _BenchPageState extends State<BenchPage>
       'bars': barCount,
       'panes': _controller.panes.panes.length,
       'drawings': drawingCount,
+      'ui': withUi,
       'frames': _timings.length,
       for (final p in [50, 90, 99]) ...{
         'build_p$p': pct(build, p),
@@ -175,7 +177,15 @@ class _BenchPageState extends State<BenchPage>
   Widget build(BuildContext context) => Scaffold(
     body: Column(
       children: [
-        Expanded(child: TradingChart(controller: _controller)),
+        Expanded(
+          child: withUi
+              ? TradingChartScaffold(
+                  controller: _controller,
+                  title: 'BENCH',
+                  leftBuilder: (_, _) => const Text('list'),
+                )
+              : TradingChart(controller: _controller),
+        ),
         Padding(padding: const EdgeInsets.all(8), child: Text(_result)),
       ],
     ),
