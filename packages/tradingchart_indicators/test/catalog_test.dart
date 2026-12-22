@@ -24,6 +24,22 @@ void main() {
     expect(ids, containsAll(['sma', 'ema', 'volume']));
   });
 
+  test('trend entries', () {
+    expect([
+      for (final e in indicatorCatalog)
+        if (e.category == 'Trend') e.id
+    ], [
+      'boll',
+      'keltner',
+      'donchian',
+      'sar',
+      'supertrend',
+      'ichimoku',
+      'vwap',
+      'adx'
+    ]);
+  });
+
   test('the list and the factories cannot be changed', () {
     expect(() => indicatorCatalog.clear(), throwsUnsupportedError);
     expect(() => catalogFactories.clear(), throwsUnsupportedError);

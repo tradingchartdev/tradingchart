@@ -4,3 +4,4 @@ library;
 export 'src/averages.dart' hide MovingAverage;
 export 'src/base.dart' show CatalogIndicator;
 export 'src/catalog.dart';
+export 'src/trend.dart';

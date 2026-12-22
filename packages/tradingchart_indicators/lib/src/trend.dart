@@ -1,0 +1,613 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:tradingchart_core/tradingchart_core.dart';
+
+import 'base.dart';
+import 'math.dart' as m;
+
+const _band = 0xFF4C8DF6, _middle = 0xFFF2A93B;
+const _up = 0xFF1DB98A, _down = 0xFFE5484D;
+
+/// [color] as a light shade behind the bars.
+int _shade(int color) => argbWithAlpha(color, 0x1F);
+
+/// An upper, a middle and a lower line with the space between them shaded.
+sealed class _Channel extends CatalogIndicator {
+  _Channel(this.bandColor, this.middleColor);
+
+  final int bandColor;
+  final int middleColor;
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'Upper', color: bandColor),
+    LinePlot(name: 'Middle', color: middleColor),
+    LinePlot(name: 'Lower', color: bandColor),
+  ];
+
+  @override
+  late final List<PlotFill> fills = [
+    PlotFill.plots(0, 2, color: _shade(bandColor)),
+  ];
+}
+
+/// Bollinger bands: an average with lines [multiplier] standard deviations
+/// above and below.
+final class Bollinger extends _Channel {
+  Bollinger(this.length,
+      {this.multiplier = 2,
+      this.source = PriceSource.close,
+      int bandColor = _band,
+      int middleColor = _middle})
+      : super(bandColor, middleColor) {
+    period(length, 'period');
+    positive(multiplier, 'multiplier');
+  }
+
+  Bollinger.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 20),
+            multiplier: numOf(j, 'multiplier', 2),
+            source: sourceOf(j),
+            bandColor: intOf(j, 'bandColor', _band),
+            middleColor: intOf(j, 'middleColor', _middle));
+
+  final int length;
+  final double multiplier;
+  final PriceSource source;
+
+  @override
+  String get type => 'boll';
+
+  @override
+  String get title => 'BB $length ${idText(multiplier)}';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': length,
+        'multiplier': multiplier,
+        'source': source.name,
+        'bandColor': bandColor,
+        'middleColor': middleColor,
+      };
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    double v(int i) => source.of(bars, i);
+    final [up, mid, down] = out;
+    m.average(v, mid, fromIndex, bars.length, length);
+    for (var i = fromIndex; i < bars.length; i++) {
+      final d = mid[i].isNaN
+          ? double.nan
+          : multiplier * m.deviation(v, i, length, mid[i]);
+      up[i] = mid[i] + d;
+      down[i] = mid[i] - d;
+    }
+  }
+}
+
+/// Keltner channels: an exponential average with lines [multiplier] average
+/// true ranges above and below.
+final class Keltner extends _Channel {
+  Keltner(this.length,
+      {this.multiplier = 2,
+      this.atrPeriod = 10,
+      this.source = PriceSource.close,
+      int bandColor = _band,
+      int middleColor = _middle})
+      : super(bandColor, middleColor) {
+    period(length, 'period');
+    period(atrPeriod, 'atrPeriod');
+    positive(multiplier, 'multiplier');
+  }
+
+  Keltner.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 20),
+            multiplier: numOf(j, 'multiplier', 2),
+            atrPeriod: intOf(j, 'atrPeriod', 10),
+            source: sourceOf(j),
+            bandColor: intOf(j, 'bandColor', _band),
+            middleColor: intOf(j, 'middleColor', _middle));
+
+  final int length;
+  final double multiplier;
+  final int atrPeriod;
+  final PriceSource source;
+
+  @override
+  String get type => 'keltner';
+
+  @override
+  String get title => 'KC $length ${idText(multiplier)}';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': length,
+        'multiplier': multiplier,
+        'atrPeriod': atrPeriod,
+        'source': source.name,
+        'bandColor': bandColor,
+        'middleColor': middleColor,
+      };
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [up, mid, down, average, atr] = out;
+    m.ema((i) => source.of(bars, i), average, fromIndex, n, length);
+    m.rma((i) => m.trueRange(bars, i), atr, fromIndex, n, atrPeriod);
+    for (var i = fromIndex; i < n; i++) {
+      up[i] = average[i] + multiplier * atr[i];
+      down[i] = average[i] - multiplier * atr[i];
+      mid[i] = atr[i].isNaN ? double.nan : average[i];
+    }
+  }
+}
+
+/// Donchian channels: the highest high, the lowest low and their middle.
+final class Donchian extends _Channel {
+  Donchian(this.length, {int bandColor = _band, int middleColor = _middle})
+      : super(bandColor, middleColor) {
+    period(length, 'period');
+  }
+
+  Donchian.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 20),
+            bandColor: intOf(j, 'bandColor', _band),
+            middleColor: intOf(j, 'middleColor', _middle));
+
+  final int length;
+
+  @override
+  String get type => 'donchian';
+
+  @override
+  String get title => 'DC $length';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': length,
+        'bandColor': bandColor,
+        'middleColor': middleColor,
+      };
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [up, mid, down] = out;
+    m.extreme(bars.high, up, fromIndex, n, length, 1);
+    m.extreme(bars.low, down, fromIndex, n, length, -1);
+    for (var i = fromIndex; i < n; i++) {
+      mid[i] = (up[i] + down[i]) / 2;
+    }
+  }
+}
+
+/// Parabolic SAR: dots under a rising market and above a falling one.
+final class ParabolicSar extends CatalogIndicator {
+  ParabolicSar(
+      {this.start = 0.02,
+      this.step = 0.02,
+      this.max = 0.2,
+      this.color = _band}) {
+    positive(start, 'start');
+    positive(step, 'step');
+    positive(max, 'max');
+  }
+
+  ParabolicSar.fromJson(Map<String, Object?> j)
+      : this(
+            start: numOf(j, 'start', 0.02),
+            step: numOf(j, 'step', 0.02),
+            max: numOf(j, 'max', 0.2),
+            color: intOf(j, 'color', _band));
+
+  final double start;
+  final double step;
+  final double max;
+  final int color;
+
+  @override
+  String get type => 'sar';
+
+  @override
+  String get title => 'SAR';
+
+  @override
+  Map<String, Object> get inputs =>
+      {'start': start, 'step': step, 'max': max, 'color': color};
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'SAR', color: color, width: 3, dots: true),
+  ];
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [sar, extremes, speeds, trend] = out;
+    for (var i = fromIndex; i < bars.length; i++) {
+      if (i == 0) {
+        sar[0] = extremes[0] = speeds[0] = trend[0] = double.nan;
+        continue;
+      }
+      final high = bars.high(i), low = bars.low(i);
+      final begins = i == 1;
+      var up = begins ? bars.close(1) > bars.close(0) : trend[i - 1] > 0;
+      var s = begins ? (up ? bars.low(0) : bars.high(0)) : sar[i - 1];
+      var extreme = begins ? (up ? high : low) : extremes[i - 1];
+      var speed = begins ? start : speeds[i - 1];
+      s += speed * (extreme - s);
+      if (up ? s > low : s < high) {
+        s = up ? math.max(high, extreme) : math.min(low, extreme);
+        up = !up;
+        extreme = up ? high : low;
+        speed = start;
+      } else if (!begins && (up ? high > extreme : low < extreme)) {
+        extreme = up ? high : low;
+        speed = math.min(speed + step, max);
+      }
+      for (var j = i - 1; j >= math.max(0, i - 2); j--) {
+        s = up ? math.min(s, bars.low(j)) : math.max(s, bars.high(j));
+      }
+      sar[i] = s;
+      extremes[i] = extreme;
+      speeds[i] = speed;
+      trend[i] = up ? 1 : -1;
+    }
+  }
+}
+
+/// Supertrend: a line under the bars in an up-trend, above them in a
+/// down-trend, [multiplier] average true ranges away.
+final class Supertrend extends CatalogIndicator {
+  Supertrend(this.length,
+      {this.multiplier = 3, this.upColor = _up, this.downColor = _down}) {
+    period(length, 'atrPeriod');
+    positive(multiplier, 'multiplier');
+  }
+
+  Supertrend.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'atrPeriod', 10),
+            multiplier: numOf(j, 'multiplier', 3),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int length;
+  final double multiplier;
+  final int upColor;
+  final int downColor;
+
+  @override
+  String get type => 'supertrend';
+
+  @override
+  String get title => 'Supertrend $length ${idText(multiplier)}';
+
+  @override
+  Map<String, Object> get inputs => {
+        'atrPeriod': length,
+        'multiplier': multiplier,
+        'upColor': upColor,
+        'downColor': downColor,
+      };
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'Up', color: upColor, width: 2),
+    LinePlot(name: 'Down', color: downColor, width: 2),
+  ];
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [up, down, atr, upper, lower] = out;
+    m.rma((i) => m.trueRange(bars, i), atr, fromIndex, bars.length, length);
+    for (var i = fromIndex; i < bars.length; i++) {
+      final mid = (bars.high(i) + bars.low(i)) / 2;
+      var hi = mid + multiplier * atr[i], lo = mid - multiplier * atr[i];
+      final goesOn = i > 0 && upper[i - 1].isFinite;
+      if (goesOn) {
+        // A band only moves towards the price, until a close crosses it.
+        final before = bars.close(i - 1);
+        if (hi >= upper[i - 1] && before <= upper[i - 1]) hi = upper[i - 1];
+        if (lo <= lower[i - 1] && before >= lower[i - 1]) lo = lower[i - 1];
+      }
+      final wasUp = goesOn && up[i - 1].isFinite;
+      final isUp = goesOn && (wasUp ? bars.close(i) >= lo : bars.close(i) > hi);
+      upper[i] = hi;
+      lower[i] = lo;
+      up[i] = isUp ? lo : double.nan;
+      down[i] = isUp ? double.nan : hi;
+    }
+  }
+}
+
+/// Ichimoku cloud. The two spans are drawn [displacement] bars ahead and the
+/// closes as many back, counting the current bar as the first.
+final class Ichimoku extends CatalogIndicator {
+  Ichimoku(
+      {this.conversionPeriod = 9,
+      this.basePeriod = 26,
+      this.spanPeriod = 52,
+      this.displacement = 26,
+      this.conversionColor = _band,
+      this.baseColor = _middle,
+      this.laggingColor = 0xFFB07CF0,
+      this.upColor = _up,
+      this.downColor = _down}) {
+    period(conversionPeriod, 'conversionPeriod');
+    period(basePeriod, 'basePeriod');
+    period(spanPeriod, 'spanPeriod');
+    period(displacement, 'displacement');
+  }
+
+  Ichimoku.fromJson(Map<String, Object?> j)
+      : this(
+            conversionPeriod: intOf(j, 'conversionPeriod', 9),
+            basePeriod: intOf(j, 'basePeriod', 26),
+            spanPeriod: intOf(j, 'spanPeriod', 52),
+            displacement: intOf(j, 'displacement', 26),
+            conversionColor: intOf(j, 'conversionColor', _band),
+            baseColor: intOf(j, 'baseColor', _middle),
+            laggingColor: intOf(j, 'laggingColor', 0xFFB07CF0),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int conversionPeriod;
+  final int basePeriod;
+  final int spanPeriod;
+  final int displacement;
+  final int conversionColor;
+  final int baseColor;
+  final int laggingColor;
+  final int upColor;
+  final int downColor;
+
+  @override
+  String get type => 'ichimoku';
+
+  @override
+  String get title => 'Ichimoku $conversionPeriod $basePeriod $spanPeriod';
+
+  @override
+  Map<String, Object> get inputs => {
+        'conversionPeriod': conversionPeriod,
+        'basePeriod': basePeriod,
+        'spanPeriod': spanPeriod,
+        'displacement': displacement,
+        'conversionColor': conversionColor,
+        'baseColor': baseColor,
+        'laggingColor': laggingColor,
+        'upColor': upColor,
+        'downColor': downColor,
+      };
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'Conversion', color: conversionColor),
+    LinePlot(name: 'Base', color: baseColor),
+    LinePlot(name: 'Span A', color: upColor, width: 1, shift: displacement - 1),
+    LinePlot(
+        name: 'Span B', color: downColor, width: 1, shift: displacement - 1),
+    LinePlot(
+        name: 'Lagging',
+        color: laggingColor,
+        width: 1,
+        shift: 1 - displacement),
+  ];
+
+  @override
+  late final List<PlotFill> fills = [
+    PlotFill.plots(2, 3, color: _shade(upColor), colorBelow: _shade(downColor)),
+  ];
+
+  @override
+  int get hiddenCount => 6;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [conversion, base, spanA, spanB, lagging, ...hidden] = out;
+    for (final (k, (line, length)) in [
+      (conversion, conversionPeriod),
+      (base, basePeriod),
+      (spanB, spanPeriod),
+    ].indexed) {
+      final high = hidden[2 * k], low = hidden[2 * k + 1];
+      m.extreme(bars.high, high, fromIndex, n, length, 1);
+      m.extreme(bars.low, low, fromIndex, n, length, -1);
+      for (var i = fromIndex; i < n; i++) {
+        line[i] = (high[i] + low[i]) / 2;
+      }
+    }
+    for (var i = fromIndex; i < n; i++) {
+      spanA[i] = (conversion[i] + base[i]) / 2;
+      lagging[i] = bars.close(i);
+    }
+  }
+}
+
+/// When a [Vwap] starts again.
+enum VwapAnchor { day, week, month }
+
+/// Volume weighted average price since the start of the day, week (Monday) or
+/// month: midnight UTC, moved [hourOffset] hours. With 2, days start at 22:00
+/// UTC. No value while there is no volume.
+final class Vwap extends CatalogIndicator {
+  Vwap(
+      {this.anchor = VwapAnchor.day,
+      this.hourOffset = 0,
+      this.source = PriceSource.hlc3,
+      this.color = _middle}) {
+    if (hourOffset < -12 || hourOffset > 14) {
+      throw ArgumentError.value(hourOffset, 'hourOffset', 'must be -12 to 14');
+    }
+  }
+
+  Vwap.fromJson(Map<String, Object?> j)
+      : this(
+            anchor: enumOf(j, 'anchor', VwapAnchor.values, VwapAnchor.day),
+            hourOffset: intOf(j, 'hourOffset', 0),
+            source: sourceOf(j, PriceSource.hlc3),
+            color: intOf(j, 'color', _middle));
+
+  final VwapAnchor anchor;
+  final int hourOffset;
+  final PriceSource source;
+  final int color;
+
+  @override
+  String get type => 'vwap';
+
+  @override
+  Map<String, Object> get inputs => {
+        'anchor': anchor.name,
+        'hourOffset': hourOffset,
+        'source': source.name,
+        'color': color,
+      };
+
+  @override
+  Map<String, List<String>> get choices => {
+        'anchor': [for (final a in VwapAnchor.values) a.name],
+      };
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+
+  @override
+  late final List<PlotSpec> plots = [LinePlot(name: 'VWAP', color: color)];
+
+  @override
+  int get hiddenCount => 2;
+
+  /// The number of the day, week or month [time] is in.
+  int _span(double time) {
+    final t = time.toInt() + hourOffset * Duration.millisecondsPerHour;
+    final day = (t / Duration.millisecondsPerDay).floor();
+    return switch (anchor) {
+      VwapAnchor.day => day,
+      // Day 0, 1970-01-01, was a Thursday.
+      VwapAnchor.week => ((day + 3) / 7).floor(),
+      VwapAnchor.month => _month(t),
+    };
+  }
+
+  static int _month(int t) {
+    final d = DateTime.fromMillisecondsSinceEpoch(t, isUtc: true);
+    return d.year * 12 + d.month;
+  }
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [o, money, volume] = out;
+    var before = fromIndex > 0 ? _span(bars.time(fromIndex - 1)) : null;
+    for (var i = fromIndex; i < bars.length; i++) {
+      final span = _span(bars.time(i));
+      final goesOn = span == before;
+      final v = bars.volume(i);
+      money[i] = (goesOn ? money[i - 1] : 0) + source.of(bars, i) * v;
+      volume[i] = (goesOn ? volume[i - 1] : 0) + v;
+      o[i] = volume[i] > 0 ? money[i] / volume[i] : double.nan;
+      before = span;
+    }
+  }
+}
+
+/// Average directional index with +DI and -DI: how strong a trend is, and
+/// which side leads.
+final class Adx extends CatalogIndicator {
+  Adx(
+      {this.diPeriod = 14,
+      this.adxPeriod = 14,
+      this.plusColor = _up,
+      this.minusColor = _down,
+      this.adxColor = _middle}) {
+    period(diPeriod, 'diPeriod');
+    period(adxPeriod, 'adxPeriod');
+  }
+
+  Adx.fromJson(Map<String, Object?> j)
+      : this(
+            diPeriod: intOf(j, 'diPeriod', 14),
+            adxPeriod: intOf(j, 'adxPeriod', 14),
+            plusColor: intOf(j, 'plusColor', _up),
+            minusColor: intOf(j, 'minusColor', _down),
+            adxColor: intOf(j, 'adxColor', _middle));
+
+  final int diPeriod;
+  final int adxPeriod;
+  final int plusColor;
+  final int minusColor;
+  final int adxColor;
+
+  @override
+  String get type => 'adx';
+
+  @override
+  String get title => 'ADX $diPeriod $adxPeriod';
+
+  @override
+  Map<String, Object> get inputs => {
+        'diPeriod': diPeriod,
+        'adxPeriod': adxPeriod,
+        'plusColor': plusColor,
+        'minusColor': minusColor,
+        'adxColor': adxColor,
+      };
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: '+DI', color: plusColor),
+    LinePlot(name: '-DI', color: minusColor),
+    LinePlot(name: 'ADX', color: adxColor),
+  ];
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [plus, minus, adx, up, down, range] = out;
+    double rise(int i) => bars.high(i) - bars.high(i - 1);
+    double fall(int i) => bars.low(i - 1) - bars.low(i);
+    // The first bar has no bar before it, so everything starts at bar 1.
+    m.rma((i) => rise(i) > fall(i) && rise(i) > 0 ? rise(i) : 0, up, fromIndex,
+        n, diPeriod, 1);
+    m.rma((i) => fall(i) > rise(i) && fall(i) > 0 ? fall(i) : 0, down,
+        fromIndex, n, diPeriod, 1);
+    m.rma((i) => m.trueRange(bars, i), range, fromIndex, n, diPeriod, 1);
+    for (var i = fromIndex; i < n; i++) {
+      plus[i] = range[i] == 0 ? 0 : 100 * up[i] / range[i];
+      minus[i] = range[i] == 0 ? 0 : 100 * down[i] / range[i];
+    }
+    m.rma((i) {
+      final sum = plus[i] + minus[i];
+      return sum == 0 ? 0 : 100 * (plus[i] - minus[i]).abs() / sum;
+    }, adx, fromIndex, n, adxPeriod, diPeriod);
+  }
+}
