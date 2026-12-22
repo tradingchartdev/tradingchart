@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
@@ -8,31 +9,9 @@ import 'prefs.dart';
 import 'ui_select.dart';
 import 'ui_theme.dart';
 
-/// A row of the indicator picker. [id] is stable, for favourites; [create]
-/// makes the indicator with its first settings.
-typedef IndicatorEntry = ({
-  String id,
-  String name,
-  String category,
-  Indicator Function() create,
-});
-
-/// The indicators this version ships. Add the app's own after them.
-final List<IndicatorEntry> builtInIndicators = List.unmodifiable([
-  (
-    id: 'sma',
-    name: 'Simple moving average',
-    category: 'Averages',
-    create: () => Sma(20),
-  ),
-  (
-    id: 'ema',
-    name: 'Exponential moving average',
-    category: 'Averages',
-    create: () => Ema(20),
-  ),
-  (id: 'volume', name: 'Volume', category: 'Volume', create: Volume.new),
-]);
+/// What the picker offers by default: the whole [indicatorCatalog]. Add the
+/// app's own after them.
+final List<IndicatorEntry> builtInIndicators = indicatorCatalog;
 
 /// Opens the [IndicatorPicker].
 Future<void> showIndicatorPicker(BuildContext context,

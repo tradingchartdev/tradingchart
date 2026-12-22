@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';

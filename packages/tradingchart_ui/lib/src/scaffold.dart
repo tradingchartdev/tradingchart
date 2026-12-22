@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'context_menu.dart';
@@ -72,7 +73,8 @@ class TradingChartScaffold extends StatefulWidget {
   /// What the indicator picker offers. Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
 
-  /// For the settings of the app's own indicators.
+  /// For the settings of the app's own indicators:
+  /// `IndicatorRegistry({...catalogFactories, 'mine': Mine.fromJson})`.
   final IndicatorRegistry? registry;
 
   /// Read once, at the start.

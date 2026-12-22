@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
@@ -8,8 +9,8 @@ import 'panel.dart';
 import 'ui_theme.dart';
 
 /// Opens the settings of indicator [id]: one field per value of its JSON.
-/// Changes show at once. [registry] rebuilds it; give yours for the app's own
-/// indicators.
+/// Changes show at once. [registry] rebuilds it; for the app's own indicators
+/// give `IndicatorRegistry({...catalogFactories, 'mine': Mine.fromJson})`.
 Future<void> showIndicatorSettings(BuildContext context,
     {required TradingChartController controller,
     required String id,
@@ -20,7 +21,7 @@ Future<void> showIndicatorSettings(BuildContext context,
       builder: (_) => _IndicatorSettings(
           controller: controller,
           id: id,
-          registry: registry ?? IndicatorRegistry()));
+          registry: registry ?? IndicatorRegistry(catalogFactories)));
 }
 
 class _IndicatorSettings extends StatefulWidget {
@@ -80,11 +81,20 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   bool _isColor(String key) =>
       key.toLowerCase().endsWith('color') || _indicator is Volume;
 
-  /// `bandColor` as "Band color".
+  /// What text setting [key] can be: the indicator's own choices, or the price
+  /// sources when [value] is one. Null: not a choice.
+  Iterable<String>? _choices(String key, String value) =>
+      _indicator.choices[key] ??
+      (PriceSource.values.any((s) => s.name == value)
+          ? PriceSource.values.map((s) => s.name)
+          : null);
+
+  /// `bandColor` as "Band colour".
   static String _name(String key) {
     if (key == 'color') return 'Colour';
-    final words =
-        key.replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}');
+    final words = key
+        .replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}')
+        .replaceFirst(RegExp(r'\bcolor$'), 'colour');
     return words.isEmpty ? key : words[0].toUpperCase() + words.substring(1);
   }
 
@@ -115,16 +125,16 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
           )),
       final bool v =>
         UiToggle(label: name, value: v, onChanged: (v) => _set(key, v)),
-      final String v when PriceSource.values.any((s) => s.name == v) =>
+      final String v when _choices(key, v) != null =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(uiTr(context, name)),
           Wrap(children: [
-            for (final s in PriceSource.values)
+            for (final s in _choices(key, v)!)
               UiButton(
-                  label: s.name,
+                  label: s,
                   showLabel: true,
-                  selected: s.name == v,
-                  onTap: () => _set(key, s.name)),
+                  selected: s == v,
+                  onTap: () => _set(key, s)),
           ]),
         ]),
       _ => const SizedBox.shrink(), // lists and maps: no field for them

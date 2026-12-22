@@ -1,6 +1,7 @@
 /// A ready-made trading screen around tradingchart_widget.
 library;
 
+export 'package:tradingchart_indicators/tradingchart_indicators.dart';
 export 'package:tradingchart_widget/tradingchart_widget.dart';
 
 export 'src/basics.dart';
