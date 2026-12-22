@@ -22,6 +22,10 @@ final class TimeStep {
 }
 
 const timeSteps = [
+  TimeStep.ms(5000),
+  TimeStep.ms(10000),
+  TimeStep.ms(15000),
+  TimeStep.ms(30000),
   TimeStep.ms(_minute),
   TimeStep.ms(5 * _minute),
   TimeStep.ms(15 * _minute),
@@ -77,15 +81,19 @@ String formatTimeLabel(int localMs, TimeStep step) {
   if (step.months >= 12) return '${d.year}';
   if (step.months > 0) return d.month == 1 ? '${d.year}' : month;
   if (step.ms >= _day) return d.day == 1 ? month : '${d.day}';
-  if (d.hour == 0 && d.minute == 0) return '${d.day} $month';
-  return '${_two(d.hour)}:${_two(d.minute)}';
+  if (localMs % _day == 0) return '${d.day} $month';
+  return _clock(d);
 }
 
 /// Full label for the crosshair: `2026-12-21 14:05`.
 String formatTimeFull(int localMs) {
   final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
   return '${d.year}-${_two(d.month)}-${_two(d.day)} '
-      '${_two(d.hour)}:${_two(d.minute)}';
+      '${_clock(d)}';
 }
+
+/// `14:05`, or `14:05:30` with seconds.
+String _clock(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}'
+    '${d.second == 0 ? '' : ':${_two(d.second)}'}';
 
 String _two(int n) => n.toString().padLeft(2, '0');

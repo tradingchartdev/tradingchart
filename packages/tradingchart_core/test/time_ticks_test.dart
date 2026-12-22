@@ -35,6 +35,17 @@ void main() {
     expect(timeTickIndices(s, 0, 5, const TimeStep.ms(2 * 3600000), 0), [2, 4]);
   });
 
+  test('seconds', () {
+    expect(pickTimeStep(100, 80).ms, 10000); // 1-second bars, 10 px each
+    const s15 = TimeStep.ms(15000);
+    final t = utc(2026, 12, 21, 14, 5) + 30000;
+    expect(formatTimeLabel(t, s15), '14:05:30');
+    expect(formatTimeLabel(utc(2026, 12, 21, 14, 5), s15), '14:05');
+    expect(formatTimeLabel(utc(2026, 12, 21) + 15000, s15), '00:00:15');
+    expect(formatTimeLabel(utc(2026, 12, 21), s15), '21 Dec');
+    expect(formatTimeFull(t), '2026-12-21 14:05:30');
+  });
+
   test('labels', () {
     const m15 = TimeStep.ms(15 * 60000);
     expect(formatTimeLabel(utc(2026, 12, 21, 14, 5), m15), '14:05');
