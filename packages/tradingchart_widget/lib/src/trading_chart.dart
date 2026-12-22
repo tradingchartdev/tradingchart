@@ -33,6 +33,7 @@ class TradingChart extends StatefulWidget {
     this.clock = DateTime.now,
     this.onDrawingsChanged,
     this.onSelectionChanged,
+    this.onContextMenu,
   });
 
   final TradingChartController controller;
@@ -67,6 +68,10 @@ class TradingChart extends StatefulWidget {
 
   /// Called when the selected drawing changes (null: none).
   final void Function(String? id)? onSelectionChanged;
+
+  /// Called on a right click, with its place on the screen and the drawing
+  /// under it (null: none).
+  final void Function(Offset globalPosition, String? drawingId)? onContextMenu;
 
   @override
   State<TradingChart> createState() => TradingChartState();
@@ -159,6 +164,7 @@ class TradingChartState extends State<TradingChart>
     c.drawingEdits.addListener(_drawingsEdited);
     c.selection.addListener(_selectionChanged);
     _legendInputs = Listenable.merge([c, _legendIndex]);
+    c.spaceOf = _spaceOf;
     _updateLegendIndex();
   }
 
@@ -168,7 +174,10 @@ class TradingChartState extends State<TradingChart>
     }
     c.drawingEdits.removeListener(_drawingsEdited);
     c.selection.removeListener(_selectionChanged);
+    if (c.spaceOf == _spaceOf) c.spaceOf = null;
   }
+
+  PaneSpace? _spaceOf(Drawing d) => _input.spaceOf(d, _scene);
 
   void _drawingsEdited() => widget.onDrawingsChanged?.call(_c.drawings.value);
   void _selectionChanged() =>
@@ -367,6 +376,11 @@ class TradingChartState extends State<TradingChart>
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
     if (!_focus.hasFocus) _focus.requestFocus();
+    if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
+      widget.onContextMenu
+          ?.call(e.position, _input.drawingAt(e.localPosition, _scene));
+      return;
+    }
     _fling?.stop();
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null || _stretchPane != null) return;
@@ -432,7 +446,11 @@ class TradingChartState extends State<TradingChart>
       return;
     }
     if (_drawPointer != null) {
-      if (e.pointer == _drawPointer) _input.move(e, _scene);
+      if (e.pointer != _drawPointer) return;
+      _input.move(e, _scene);
+      if (e.kind == PointerDeviceKind.mouse) {
+        _c.crosshair.value = e.localPosition;
+      }
       return;
     }
     if (_pointers.length >= 2) {

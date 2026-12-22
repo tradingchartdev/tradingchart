@@ -18,10 +18,13 @@ mixin DrawingControls on ChangeNotifier {
   /// Tools by type. [DrawingToolRegistry.register] adds your own.
   DrawingToolRegistry drawingTools = DrawingToolRegistry.standard();
 
-  MagnetMode magnet = MagnetMode.off;
+  MagnetMode _magnet = MagnetMode.off;
+  bool _stay = false;
 
-  /// Keep the tool active after a drawing is placed.
-  bool stayInDrawingMode = false;
+  /// Set by the chart that shows this controller: where a drawing is, for
+  /// tools that work out their anchors in pixels.
+  @internal
+  PaneSpace? Function(Drawing d)? spaceOf;
 
   final _drawings = ValueNotifier(const DrawingSet());
   final _history = DrawingHistory();
@@ -54,6 +57,21 @@ mixin DrawingControls on ChangeNotifier {
 
   bool get canUndo => _history.canUndo;
   bool get canRedo => _history.canRedo;
+
+  MagnetMode get magnet => _magnet;
+  set magnet(MagnetMode value) {
+    if (value == _magnet) return;
+    _magnet = value;
+    notifyListeners();
+  }
+
+  /// Keep the tool active after a drawing is placed.
+  bool get stayInDrawingMode => _stay;
+  set stayInDrawingMode(bool value) {
+    if (value == _stay) return;
+    _stay = value;
+    notifyListeners();
+  }
 
   /// No drawing moves or is deleted by gestures or keys.
   bool get lockAll => _lockAll;
@@ -108,16 +126,30 @@ mixin DrawingControls on ChangeNotifier {
 
   void removeDrawing(String id) {
     if (_drawings.value.byId(id) == null) return;
-    _commit(_drawings.value.without(id));
     if (_selection.value == id) _selection.value = null;
+    _commit(_drawings.value.without(id));
   }
 
   /// Removes every drawing (unknown records stay). Undoable.
   void removeAllDrawings() {
     final s = _drawings.value;
     if (s.drawings.isEmpty) return;
-    _commit(DrawingSet(const [], s.unknown));
     _selection.value = null;
+    _commit(DrawingSet(const [], s.unknown));
+  }
+
+  /// Restacks all drawings, one undo step. Throws [ArgumentError] unless
+  /// [bottomToTop] holds every drawing's id once.
+  void reorderDrawings(List<String> bottomToTop) {
+    final all = _drawings.value.drawings;
+    final z = {for (final (k, id) in bottomToTop.indexed) id: k};
+    if (bottomToTop.length != all.length ||
+        !all.every((d) => z.containsKey(d.id))) {
+      throw ArgumentError.value(
+          bottomToTop, 'bottomToTop', 'must hold every drawing id once');
+    }
+    _commit(DrawingSet([for (final d in all) d.copyWith(z: z[d.id])],
+        _drawings.value.unknown));
   }
 
   void bringToFront(String id) => _restack(id, front: true);
@@ -229,7 +261,7 @@ mixin DrawingControls on ChangeNotifier {
     if (p == null) return;
     final tool = drawingTools[p.tool];
     if (tool == null || _placed < tool.minAnchors) return clearPlacing();
-    _complete(tool, null);
+    _complete(tool, spaceOf?.call(p));
   }
 
   /// For gestures: [dragDrawing] then changes drawings live, without undo
@@ -255,6 +287,13 @@ mixin DrawingControls on ChangeNotifier {
     _history.push(base);
     _edits.value++;
     notifyListeners();
+  }
+
+  /// Ends the drag and puts the drawings back as they were at [beginDrag].
+  void cancelDrag() {
+    final base = _dragBase;
+    _dragBase = null;
+    if (base != null) _drawings.value = base;
   }
 
   void _complete(DrawingTool tool, PaneSpace? space) {
@@ -285,10 +324,10 @@ mixin DrawingControls on ChangeNotifier {
   }
 
   void _restore(DrawingSet s) {
-    _drawings.value = s;
-    _edits.value++;
     final id = _selection.value;
     if (id != null && s.byId(id) == null) _selection.value = null;
+    _drawings.value = s;
+    _edits.value++;
     notifyListeners();
   }
 

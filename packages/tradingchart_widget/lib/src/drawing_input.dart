@@ -48,7 +48,7 @@ final class DrawingInput {
   Offset _strokeEnd = Offset.zero;
 
   bool get _freehand =>
-      c.drawingTools[c.activeTool ?? '']?.placement == Placement.freehand;
+      c.drawingTools[c.activeTool ?? '']?.placement == ToolPlacement.freehand;
 
   bool down(PointerDownEvent e, ChartScene scene) {
     _stroke = null;
@@ -72,7 +72,7 @@ final class DrawingInput {
     if (c.activeTool != null) {
       final p = c.placing.value;
       if (e.kind != PointerDeviceKind.touch || p == null) return false;
-      _pendingFrom = _space(p, scene).toPixel(p.anchors.last);
+      _pendingFrom = spaceOf(p, scene).toPixel(p.anchors.last);
       return true;
     }
     final tol = hitTolerance(e.kind);
@@ -148,7 +148,7 @@ final class DrawingInput {
     final d = g == null ? null : c.drawings.value.byId(g.id);
     if (g == null || d == null) return;
     final pane = scene.paneFor(d.paneId);
-    final space = _space(d, scene);
+    final space = spaceOf(d, scene);
     final h = g.handle;
     final from0 = g.from.anchors;
     if (h == null) {
@@ -184,7 +184,7 @@ final class DrawingInput {
     if (e is! PointerUpEvent) return false;
     final p = c.placing.value;
     if (from != null && _moved && p != null) {
-      c.placeAnchor(p.anchors.last, p.paneId, space: _space(p, scene));
+      c.placeAnchor(p.anchors.last, p.paneId, space: spaceOf(p, scene));
     }
     return !_moved;
   }
@@ -231,14 +231,14 @@ final class DrawingInput {
   }
 
   void _movePending(Drawing p, Offset pos, ChartScene scene) {
-    final space = _space(p, scene);
+    final space = spaceOf(p, scene);
     c.movePendingAnchor(space.toAnchor(snap(
         pos, scene.paneFor(p.paneId), scene, space,
         ref: _lastPlaced(scene))));
   }
 
   /// Where [d] is: its pane, and its tool's kind of anchors.
-  PaneSpace _space(Drawing d, ChartScene scene) => scene
+  PaneSpace spaceOf(Drawing d, ChartScene scene) => scene
       .space(c, scene.paneFor(d.paneId), formatPrice)
       .fixedIf(c.drawingTools[d.tool]?.paneFixed ?? false);
 
@@ -283,7 +283,7 @@ final class DrawingInput {
     final p = c.placing.value;
     final n = c.placedAnchors;
     if (p == null || n == 0) return null;
-    return _space(p, scene).toPixel(p.anchors[n - 1]);
+    return spaceOf(p, scene).toPixel(p.anchors[n - 1]);
   }
 
   /// Drawing keys. True when used.
@@ -329,7 +329,7 @@ final class DrawingInput {
     if (!c.drawingTools[d.tool]!.hasHandles) return null;
     final pane = scene.paneFor(d.paneId);
     if (!pane.plot.contains(pos)) return null;
-    final space = _space(d, scene);
+    final space = spaceOf(d, scene);
     final r = math.max(tol, handleRadius);
     for (var k = 0; k < d.anchors.length; k++) {
       final p = space.toPixel(d.anchors[k]);
@@ -337,6 +337,10 @@ final class DrawingInput {
     }
     return null;
   }
+
+  /// The id of the topmost shown drawing under [pos], for a mouse.
+  String? drawingAt(Offset pos, ChartScene scene) =>
+      _drawingAt(pos, scene, hitTolerance(PointerDeviceKind.mouse))?.id;
 
   /// The topmost shown drawing under [pos].
   ({String id, int? handle})? _drawingAt(

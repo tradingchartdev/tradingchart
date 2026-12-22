@@ -30,7 +30,7 @@ List<Shape> _plain(Drawing d, PaneSpace s) =>
 TextShape _box(Drawing d, Pt at, String text) => TextShape(at, text,
     size: d.style.textSize,
     align: ShapeTextAlign.center,
-    background: withAlpha(d.style.lineColor, 0xFF),
+    background: argbWithAlpha(d.style.lineColor, 0xFF),
     padding: 8);
 
 /// The box with its bottom edge [gap] px above [p], however many lines.
@@ -72,7 +72,7 @@ List<Shape> _priceLabel(Drawing d, PaneSpace s) {
 /// A triangle from the anchor up into a box [height] px above it.
 List<Shape> _tail(Drawing d, Pt p, double height) => [
       FillShape([p, offset(p, -7, -height), offset(p, 7, -height)],
-          color: withAlpha(d.style.lineColor, 0xFF)),
+          color: argbWithAlpha(d.style.lineColor, 0xFF)),
     ];
 
 List<Shape> _balloon(Drawing d, PaneSpace s) {

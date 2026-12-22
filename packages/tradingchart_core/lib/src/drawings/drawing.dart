@@ -53,6 +53,27 @@ final class DrawingStyle {
     return s;
   }
 
+  DrawingStyle copyWith({
+    int? lineColor,
+    double? lineWidth,
+    LineDash? dash,
+    int? fillColor,
+    int? textColor,
+    double? textSize,
+    bool? extendStart,
+    bool? extendEnd,
+  }) =>
+      DrawingStyle(
+        lineColor: lineColor ?? this.lineColor,
+        lineWidth: lineWidth ?? this.lineWidth,
+        dash: dash ?? this.dash,
+        fillColor: fillColor ?? this.fillColor,
+        textColor: textColor ?? this.textColor,
+        textSize: textSize ?? this.textSize,
+        extendStart: extendStart ?? this.extendStart,
+        extendEnd: extendEnd ?? this.extendEnd,
+      );
+
   final int lineColor;
   final double lineWidth;
   final LineDash dash;
@@ -116,7 +137,11 @@ final class TimeframeRange {
 
   bool contains(Duration interval) {
     final ms = interval.inMilliseconds;
-    return ms >= from * unit.ms && ms <= to * unit.ms;
+    // A month is 28 to 31 days long.
+    final isMonth = unit == TimeframeUnit.months;
+    const day = Duration.millisecondsPerDay;
+    return ms >= from * (isMonth ? 28 * day : unit.ms) &&
+        ms <= to * (isMonth ? 31 * day : unit.ms);
   }
 
   Map<String, Object?> toJson() => {'unit': unit.code, 'from': from, 'to': to};
@@ -128,6 +153,7 @@ final class Drawing {
   const Drawing({
     required this.id,
     required this.tool,
+    this.name,
     this.paneId = PaneLayout.mainId,
     required this.anchors,
     this.style = const DrawingStyle(),
@@ -149,6 +175,7 @@ final class Drawing {
     return Drawing(
       id: readField<String>(json, 'id'),
       tool: readField<String>(json, 'tool'),
+      name: json['name'] == null ? null : readField<String>(json, 'name'),
       paneId: json['pane'] == null
           ? PaneLayout.mainId
           : readField<String>(json, 'pane'),
@@ -177,6 +204,9 @@ final class Drawing {
 
   /// [DrawingTool.type] of the tool that draws it.
   final String tool;
+
+  /// The user's own name for it, if any.
+  final String? name;
   final String paneId;
   final List<Anchor> anchors;
   final DrawingStyle style;
@@ -198,7 +228,9 @@ final class Drawing {
       interval == null ||
       visibleOn.any((r) => r.contains(interval));
 
+  /// An empty [name] clears it.
   Drawing copyWith({
+    String? name,
     String? paneId,
     List<Anchor>? anchors,
     DrawingStyle? style,
@@ -211,6 +243,7 @@ final class Drawing {
       Drawing(
         id: id,
         tool: tool,
+        name: name == null ? this.name : (name.isEmpty ? null : name),
         paneId: paneId ?? this.paneId,
         anchors: anchors ?? this.anchors,
         style: style ?? this.style,
@@ -224,6 +257,7 @@ final class Drawing {
   Map<String, Object?> toJson() => {
         'id': id,
         'tool': tool,
+        if (name != null) 'name': name,
         'pane': paneId,
         'anchors': [
           for (final a in anchors) [a.time, a.price]

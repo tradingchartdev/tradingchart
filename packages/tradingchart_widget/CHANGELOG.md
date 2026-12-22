@@ -1,7 +1,7 @@
-## Unreleased
+## 0.2.0
 
-- Drawings: place, select, move, reshape, delete, undo and redo, saved per symbol as `DrawingSet` JSON. 68 tools, freehand strokes, text fixed to the pane. Magnet, Shift angle lock, lock all, hide all, keyboard shortcuts. `onDrawingsChanged`, `onSelectionChanged`.
-- Indicator panes: add, stack, move, hide, remove, resize by dragging, reorder; pane legends.
+- Drawings: place, select, move, reshape, delete, undo and redo, saved per symbol as `DrawingSet` JSON. 68 tools, freehand strokes, text fixed to the pane. Magnet, Shift angle lock, lock all, hide all, keyboard shortcuts. `onDrawingsChanged`, `onSelectionChanged`, `onContextMenu`. `reorderDrawings`, `cancelDrag`; `DrawingToolIcon` draws a tool's icon.
+- Indicator panes: add, stack, move, hide, remove, resize by dragging, reorder; pane legends. `replaceIndicator` changes an indicator's settings in place.
 - Histogram, level and fill drawing. Volume is the `Volume` indicator (on by default).
 - BREAKING: `volumeRange` removed; `addIndicator` takes `pane` / `newPane`.
 - Indicator legend rows now show under a custom `legendBuilder` too; an indicator whose fill names a missing plot or level is rejected with `ArgumentError`.

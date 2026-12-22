@@ -281,4 +281,28 @@ void main() {
     expect(() => d.applyTemplate(bad), throwsArgumentError);
     expect(d.chartType, ChartType.heikinAshi);
   });
+
+  test('replaceIndicator keeps pane, place and hidden state', () {
+    final c = TradingChartController()..setBars(sampleBars(80));
+    c
+      ..addIndicator(Ema(20))
+      ..addIndicator(Sma(50))
+      ..setIndicatorHidden('ema_20_close', true)
+      ..replaceIndicator('ema_20_close', Ema(50));
+    expect(layout(c), [
+      ['volume', 'ema_50_close', 'sma_50_close']
+    ]);
+    expect(c.panes.main.hidden, {'ema_50_close'});
+    final k = c.indexOfIndicator('ema_50_close');
+    expect(c.plotValues(k)[0][79].isFinite, isTrue);
+    c.replaceIndicator('ema_50_close', Ema(50, color: 0xFF00FF00)); // same id
+    expect((c.indicatorAt(k) as Ema).color, 0xFF00FF00);
+    final before = c.panes;
+    expect(
+        () => c.replaceIndicator('ema_50_close', Sma(50)), throwsArgumentError);
+    expect(() => c.replaceIndicator('nope', Ema(3)), throwsArgumentError);
+    expect(c.panes, same(before));
+    c.moveIndicator('sma_50_close', toPane: 'main', index: 0);
+    expect(layout(c).first.first, 'sma_50_close');
+  });
 }

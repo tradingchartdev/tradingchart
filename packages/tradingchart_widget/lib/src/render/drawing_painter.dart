@@ -135,7 +135,7 @@ final class ShapePainter {
     }
     _stroke.strokeWidth = style.lineWidth;
     _lines.clear();
-    for (final s in drawable(shapes)) {
+    for (final s in drawableShapes(shapes)) {
       if (s is! FillShape && s is! TextShape) {
         _color(canvas, s.color ?? style.lineColor);
       }

@@ -159,4 +159,46 @@ void main() {
     expect(d.hidden, isTrue);
     expect(d.z, 9);
   });
+
+  test('name: saved when set, cleared by an empty one', () {
+    expect(full.toJson().containsKey('name'), isFalse);
+    final named = full.copyWith(name: 'Weekly high');
+    expect(Drawing.fromJson(roundTrip(named.toJson())).name, 'Weekly high');
+    expect(named.copyWith(z: 1).name, 'Weekly high');
+    expect(named.copyWith(name: '').name, isNull);
+    expect(() => Drawing.fromJson({...full.toJson(), 'name': 3}),
+        throwsFormatException);
+  });
+
+  test('a month has 28 to 31 days', () {
+    const m = TimeframeRange(TimeframeUnit.months, 1, 1);
+    expect(m.contains(const Duration(days: 28)), isTrue);
+    expect(m.contains(const Duration(days: 31)), isTrue);
+    expect(m.contains(const Duration(days: 7)), isFalse);
+    expect(m.contains(const Duration(days: 59)), isFalse); // two months
+  });
+
+  test('style copyWith changes only what it is given', () {
+    const s = DrawingStyle(lineWidth: 3, extendEnd: true);
+    expect(s.copyWith().toJson(), s.toJson());
+    final t = s.copyWith(
+        lineColor: 1,
+        lineWidth: 4,
+        dash: LineDash.dotted,
+        fillColor: 2,
+        textColor: 3,
+        textSize: 20,
+        extendStart: true,
+        extendEnd: false);
+    expect(t.toJson(), {
+      'lineColor': 1,
+      'lineWidth': 4.0,
+      'dash': 'dotted',
+      'fillColor': 2,
+      'textColor': 3,
+      'textSize': 20.0,
+      'extendStart': true,
+      'extendEnd': false,
+    });
+  });
 }

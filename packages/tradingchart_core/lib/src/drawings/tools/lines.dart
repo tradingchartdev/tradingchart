@@ -46,13 +46,14 @@ List<Shape> _infoLine(Drawing d, PaneSpace s) {
 List<Shape> _trendAngle(Drawing d, PaneSpace s) {
   final [a, b] = pixels(d, s, 2);
   final angle = math.atan2(b.y - a.y, b.x - a.x);
+  final up = (-angle * 180 / math.pi).toStringAsFixed(1);
   return [
     Segment(a, b,
         extendStart: d.style.extendStart, extendEnd: d.style.extendEnd),
     Segment(a, (x: a.x + 60, y: a.y), dash: LineDash.dotted),
     Arc(a, 40, 0, angle),
     label((x: a.x + 66, y: a.y),
-        '${(-angle * 180 / math.pi).toStringAsFixed(1)}°',
+        '${const {'-0.0': '0.0', '-180.0': '180.0'}[up] ?? up}°',
         align: ShapeTextAlign.left),
   ];
 }

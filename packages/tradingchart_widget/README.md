@@ -1,8 +1,12 @@
 # tradingchart_widget
 
-Fast, customisable financial candlestick charts for Flutter.
+Fast, customisable financial charts for Flutter, with indicator panes and drawing tools.
 
-- Candles, volume, SMA/EMA overlays, crosshair with axis labels, legend, last-price line
+- 12 chart types, from candles and Heikin Ashi to area and baseline
+- 68 drawing tools with undo, magnet and per-symbol saving
+- Indicator panes the user can stack, reorder, resize and hide
+- Linear, log, percent and indexed price scales, per pane
+- Volume, SMA and EMA, crosshair with axis labels, legend, last price with a countdown
 - Pan, fling, pinch, mouse wheel and trackpad zoom anchored at the pointer
 - Live updates and on-demand history loading
 - Themes and templates as plain JSON
@@ -51,7 +55,7 @@ chart stays at full speed.
 ## Panes
 
 Indicators with `placement: IndicatorPlacement.pane` open a new pane below the chart. Any indicator
-can be stacked in an existing pane or moved, as in TradingView:
+can be stacked in an existing pane or moved:
 
 ```dart
 controller.addIndicator(myOscillator);                  // new pane below
@@ -61,7 +65,8 @@ controller.movePane('pane_1', 0);                       // reorder
 ```
 
 Drag the gap between panes to resize them. Each pane legend has hide, settings and remove buttons
-(`onIndicatorSettings` receives the indicator id). Panes are saved in the template.
+(`onIndicatorSettings` receives the indicator id; apply the new settings with
+`controller.replaceIndicator(id, Ema(50))`). Panes are saved in the template.
 
 ## Chart types and price scales
 
@@ -111,8 +116,12 @@ controller.setDrawings(
 - `brush` and `highlighter` draw along one press and drag.
 - Settings live in `Drawing.props`: `text` for text tools, `levels`
   (`[[value, colour, shown], ...]`) for Fibonacci, Gann box and pitchforks,
-  `name` (one of `iconNames`) and `size` for `icon`. Change them with
+  `name` (one of `iconNames`) and `size` for `icon`, `fullCircles` for
+  `fibArcs`, `counterclockwise` for `fibSpiral`, `account` and `risk`
+  (percent) for positions, which then show the quantity. Change them with
   `controller.updateDrawing(d.copyWith(props: {...d.props, 'text': 'Hi'}))`.
+- `onContextMenu` tells you about right clicks and the drawing under them;
+  `DrawingToolIcon` draws the icon of any tool for your own menus.
 - `anchoredText` keeps its place in the pane while the chart moves.
 
 ## Templates

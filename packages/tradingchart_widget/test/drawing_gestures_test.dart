@@ -764,6 +764,95 @@ void main() {
     expect(anchors.length, 2000);
     expectAt(c, anchors.last, const Offset(400, 200));
   });
+
+  testWidgets('complete runs for open-ended tools: double tap, Enter, stroke',
+      (tester) async {
+    final c = await pump(tester);
+    c.drawingTools.register(const EndsTool());
+    Future<void> clicks() async {
+      c.startDrawing('ends');
+      for (final x in [100.0, 200.0, 300.0]) {
+        await click(tester, Offset(x, 100 + x / 4));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    await clicks();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await clicks();
+    await click(tester, const Offset(400, 150));
+    await click(tester, const Offset(400, 150));
+    c.drawingTools.register(const EndsTool(placement: ToolPlacement.freehand));
+    c.startDrawing('ends');
+    final g = await tester.startGesture(const Offset(300, 150),
+        kind: PointerDeviceKind.mouse);
+    for (var k = 0; k < 5; k++) {
+      await g.moveBy(const Offset(10, 4));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect([for (final d in c.drawings.value.drawings) d.anchors.length],
+        [2, 2, 2]);
+  });
+
+  testWidgets('right click: tells where, pans and places nothing',
+      (tester) async {
+    final c = TradingChartController()..setBars(sampleBars(500));
+    const size = Size(700, 380);
+    final calls = <(Offset, String?)>[];
+    await tester.pumpWidget(Padding(
+      padding: const EdgeInsets.only(left: 20, top: 10),
+      child: host(
+          TradingChart(
+              controller: c, onContextMenu: (p, id) => calls.add((p, id))),
+          size: size),
+    ));
+    c.addDrawing(Drawing(id: 'line', tool: 'trendLine', locked: true, anchors: [
+      anchorAt(c, const Offset(300, 150), size: size),
+      anchorAt(c, const Offset(500, 250), size: size),
+    ]));
+    final view = c.viewport.value;
+    Future<void> right(Offset p, [Offset by = Offset.zero]) async {
+      final g = await tester.startGesture(p,
+          kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+      await g.moveBy(by);
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    await right(const Offset(420, 210), const Offset(80, 0));
+    await right(const Offset(420, 310));
+    expect(calls,
+        [(const Offset(420, 210), 'line'), (const Offset(420, 310), null)]);
+    c.startDrawing('trendLine');
+    await right(const Offset(420, 310));
+    expect(c.placing.value, isNull);
+    expect(c.viewport.value, view);
+  });
+
+  testWidgets('the crosshair follows a mouse that drags a drawing',
+      (tester) async {
+    final c = await withLine(tester);
+    final g = await tester.startGesture(const Offset(400, 200),
+        kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(40, 30));
+    expect(c.crosshair.value, const Offset(440, 230));
+    await g.up();
+  });
+
+  testWidgets('every tool paints its icon', (tester) async {
+    final tools = DrawingToolRegistry.standard();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Wrap(children: [
+        for (final t in tools.types)
+          DrawingToolIcon(tool: tools[t]!, color: 0xFFFFFFFF),
+      ]),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(
+        tester.getSize(find.byType(DrawingToolIcon).first), const Size(24, 24));
+  });
 }
 
 final class PriceProbe extends DrawingTool {

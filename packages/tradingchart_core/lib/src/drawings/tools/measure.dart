@@ -7,15 +7,19 @@ import '../props.dart';
 import '../shape.dart';
 import 'helpers.dart';
 
+/// Account size and percent of it at risk: when both are set, a position
+/// shows the quantity.
+const _sizing = <String, Object?>{'account': 0, 'risk': 0};
+
 /// Distances in price and time, and trades with a target and a stop.
 const measureTools = <DrawingTool>[
   FunctionTool('priceRange', 2, _priceRange),
   FunctionTool('dateRange', 2, _dateRange),
   FunctionTool('datePriceRange', 2, _datePriceRange),
   FunctionTool('longPosition', 1, _position,
-      minAnchors: 3, complete: _completeLong),
+      minAnchors: 3, complete: _completeLong, props: _sizing),
   FunctionTool('shortPosition', 1, _position,
-      minAnchors: 3, complete: _completeShort),
+      minAnchors: 3, complete: _completeShort, props: _sizing),
 ];
 
 FillShape _between(Pt a, Pt b, {int? color}) =>
@@ -119,10 +123,15 @@ List<Shape> _position(Drawing d, PaneSpace s) {
   final right = target.x, middleX = (entry.x + right) / 2;
   final risk = (e.price - x.price).abs();
   final ratio = (t.price - e.price).abs() / risk;
+  final quantity =
+      numProp(d, 'account', 0) * numProp(d, 'risk', 0) / 100 / risk;
+  final size = quantity > 0 && quantity.isFinite
+      ? ', Qty ${quantity.toStringAsFixed(2)}'
+      : '';
   double outside(double y) => y + (y < entry.y ? -10 : 10);
   return [
-    _between(entry, target, color: withAlpha(_green, 0x33)),
-    _between(entry, (x: right, y: stop.y), color: withAlpha(_red, 0x33)),
+    _between(entry, target, color: argbWithAlpha(_green, 0x33)),
+    _between(entry, (x: right, y: stop.y), color: argbWithAlpha(_red, 0x33)),
     Segment((x: entry.x, y: target.y), target, color: _green),
     Segment((x: entry.x, y: stop.y), (x: right, y: stop.y), color: _red),
     Segment(entry, (x: right, y: entry.y)),
@@ -136,6 +145,6 @@ List<Shape> _position(Drawing d, PaneSpace s) {
     ), 'Stop ${changeText(s, e.price, x.price)}', color: _red),
     if (ratio.isFinite)
       label((x: middleX, y: entry.y - 10),
-          'Risk/reward ${ratio.toStringAsFixed(2)}'),
+          'Risk/reward ${ratio.toStringAsFixed(2)}$size'),
   ];
 }

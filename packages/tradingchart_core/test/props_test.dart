@@ -53,9 +53,9 @@ void main() {
         [0.5]);
   });
 
-  test('levelRows is what levelsProp reads', () {
+  test('toolLevelRows is what levelsProp reads', () {
     const levels = [(0.0, true), (0.5, false), (1.0, true)];
-    final read = levelsProp(d({'levels': levelRows(levels)}), const []);
+    final read = levelsProp(d({'levels': toolLevelRows(levels)}), const []);
     expect(read, levelsProp(d(const {}), levels));
     expect(read.map((l) => l.value), [0, 1]);
   });

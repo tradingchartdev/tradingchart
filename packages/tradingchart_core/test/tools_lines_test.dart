@@ -51,6 +51,8 @@ void main() {
     expect(textsOf(angle), ['-26.6°']);
     expect(passes(angle, 40, 100), isTrue); // where the arc starts
     expect(textsOf(shapesOf('trendAngle', [at(0, 50), at(5, 100)])), ['45.0°']);
+    expect(textsOf(shapesOf('trendAngle', [at(0, 50), at(5, 50)])), ['0.0°']);
+    expect(textsOf(shapesOf('trendAngle', [at(5, 50), at(0, 50)])), ['180.0°']);
   });
 
   test('horizontalRay, verticalLine, crossLine', () {

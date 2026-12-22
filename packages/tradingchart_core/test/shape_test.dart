@@ -102,7 +102,7 @@ void main() {
       Arc((x: 0, y: 0), 1, double.nan, 1),
       TextShape((x: double.nan, y: 0), 'x', size: 10),
     ];
-    expect(drawable([good, ...bad, last]), [good, last]);
+    expect(drawableShapes([good, ...bad, last]), [good, last]);
     expect(hitTest(bad, (x: 5, y: 0), 8), isFalse);
     expect(shapeBounds([...bad, good]),
         (left: 0.0, top: 0.0, right: 10.0, bottom: 0.0));
@@ -118,7 +118,7 @@ void main() {
       (x: 100, y: 100),
       (x: -1.6e7, y: 100),
     ]);
-    expect(drawable(const [far, fill]), const [far, fill]);
+    expect(drawableShapes(const [far, fill]), const [far, fill]);
     expect(hitTest(const [far], (x: 200, y: 50), 8), isTrue);
     expect(hitTest(const [fill], (x: 50, y: 50), 8), isTrue);
   });

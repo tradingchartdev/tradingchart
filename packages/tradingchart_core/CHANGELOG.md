@@ -1,7 +1,7 @@
-## Unreleased
+## 0.2.0
 
 - Drawing engine: `Drawing`, `DrawingStyle`, `DrawingSet` (JSON, unknown tools kept), `DrawingTool` and `DrawingToolRegistry`, basic shapes with `hitTest` and `shapeBounds`, `PaneSpace`, `DrawingHistory`.
-- 68 drawing tools: lines, channels, pitchforks, Fibonacci, Gann, patterns, shapes, text, measure and icons. `FunctionTool` makes one from a function.
+- 68 drawing tools: lines, channels, pitchforks, Fibonacci, Gann, patterns, shapes, text, measure and icons. `FunctionTool` makes one from a function. Drawings can have a `name`; positions show a quantity from `account` and `risk`.
 - BREAKING: `Indicator` is an abstract class (extend it); `PlotSpec` is sealed: `LinePlot`, `HistogramPlot`.
 - Indicator `levels`, `fills`, `title`, `ownScale`; `IndicatorPlacement.pane`.
 - `Volume` indicator; `PaneLayout`; template version 2 with panes (version 1 still read).

@@ -14,7 +14,7 @@ import 'tools/text.dart';
 
 /// How a tool's anchors are placed: one per click or tap, or many along one
 /// press and drag.
-enum Placement { clicks, freehand }
+enum ToolPlacement { clicks, freehand }
 
 /// Turns a [Drawing] into [Shape]s. One instance per tool type, shared by
 /// all its drawings.
@@ -32,7 +32,7 @@ abstract class DrawingTool {
   /// with fewer is kept but not drawn.
   int get minAnchors => anchorCount < 0 ? 2 : anchorCount;
 
-  Placement get placement => Placement.clicks;
+  ToolPlacement get placement => ToolPlacement.clicks;
 
   /// Its anchors keep their place in the pane, not on the chart (see
   /// [PaneSpace.paneFixed]).
@@ -59,7 +59,7 @@ final class FunctionTool extends DrawingTool {
     this._build, {
     int? minAnchors,
     this.defaultStyle = const DrawingStyle(),
-    this.placement = Placement.clicks,
+    this.placement = ToolPlacement.clicks,
     this.paneFixed = false,
     this.hasHandles = true,
     List<(double, bool)>? levels,
@@ -77,7 +77,7 @@ final class FunctionTool extends DrawingTool {
   @override
   final DrawingStyle defaultStyle;
   @override
-  final Placement placement;
+  final ToolPlacement placement;
   @override
   final bool paneFixed;
   @override
@@ -95,7 +95,7 @@ final class FunctionTool extends DrawingTool {
   @override
   Map<String, Object?> get defaultProps => {
         ..._props,
-        if (_levels != null) 'levels': levelRows(_levels),
+        if (_levels != null) 'levels': toolLevelRows(_levels),
       };
 
   @override

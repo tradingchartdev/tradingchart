@@ -124,7 +124,8 @@ List<Pt> ellipsePoints(Pt c, double rx, double ry,
 /// large to draw: over 1e7 px for circles and arcs, over 1e12 for the rest.
 /// Lines and areas reach far: a year of one-minute bars can be 5e7 px wide.
 /// Clip them to the screen before drawing.
-List<Shape> drawable(List<Shape> shapes) => [...shapes.where(_isDrawable)];
+List<Shape> drawableShapes(List<Shape> shapes) =>
+    [...shapes.where(_isDrawable)];
 
 bool _isDrawable(Shape s) {
   // Both are false for NaN.

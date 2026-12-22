@@ -249,4 +249,72 @@ void main() {
       expect(c.panes.paneOf('osc')!.id, isNot(closed));
     });
   });
+
+  test('cancelDrag goes back without an undo step', () {
+    final set = DrawingSet([line('a')]);
+    c.setDrawings(set);
+    var edits = 0;
+    c.drawingEdits.addListener(() => edits++);
+    c.beginDrag();
+    c.dragDrawing(line('a', z: 5));
+    c.cancelDrag();
+    expect(c.drawings.value, same(set));
+    expect((c.canUndo, edits), (false, 0));
+    c.dragDrawing(line('a', z: 6)); // the drag is over
+    c.endDrag();
+    c.cancelDrag();
+    expect(c.drawings.value, same(set));
+  });
+
+  test('reorderDrawings is one undo step', () {
+    c.setDrawings(DrawingSet([line('a'), line('b', z: 9), line('c', z: 9)]));
+    List<String> order() => [
+          for (final d in [
+            ...c.drawings.value.drawings
+          ]..sort((a, b) => a.z.compareTo(b.z)))
+            d.id
+        ];
+    c.reorderDrawings(['c', 'a', 'b']);
+    expect(order(), ['c', 'a', 'b']);
+    for (final bad in [
+      ['a', 'b'],
+      ['a', 'b', 'c', 'x'],
+      ['a', 'b', 'b'],
+    ]) {
+      expect(() => c.reorderDrawings(bad), throwsArgumentError);
+    }
+    c.undo();
+    expect(c.drawings.value.byId('b')!.z, 9);
+    expect(c.canUndo, isFalse);
+  });
+
+  test('magnet and stay in drawing mode notify when they change', () {
+    var n = 0;
+    c.addListener(() => n++);
+    c
+      ..magnet = MagnetMode.weak
+      ..magnet = MagnetMode.weak
+      ..stayInDrawingMode = true
+      ..stayInDrawingMode = true;
+    expect(n, 2);
+  });
+
+  test('a removed drawing is not selected any more when the edit fires', () {
+    c
+      ..addDrawing(line('a'))
+      ..addDrawing(line('b'));
+    final seen = <String?>[];
+    c.drawingEdits.addListener(() => seen.add(c.selectedDrawing));
+    c
+      ..select('b')
+      ..removeDrawing('b')
+      ..select('a')
+      ..removeAllDrawings()
+      ..undo()
+      ..select('a')
+      ..undo() // b is back
+      ..undo() // b was never added
+      ..undo();
+    expect(seen, [null, null, null, 'a', 'a', null]);
+  });
 }

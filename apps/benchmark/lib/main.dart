@@ -85,7 +85,7 @@ class _BenchPageState extends State<BenchPage>
     final b = _controller.bars;
     final types = _controller.drawingTools.types.toList();
     final tool = _controller.drawingTools[types[k % types.length]]!;
-    final freehand = tool.placement == Placement.freehand;
+    final freehand = tool.placement == ToolPlacement.freehand;
     final count = freehand
         ? 2000
         : tool.anchorCount < 0

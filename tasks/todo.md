@@ -1,15 +1,12 @@
-# tradingchart v0.2 - see docs/superpowers/plans/2026-12-22-tradingchart-v0.2-plan4-tool-catalog.md
-- [x] 1 Shapes, props and guards (core)
-- [x] 2 Painter (widget)
-- [x] 3 Tool hooks
-- [x] 4 Freehand placing
-- [x] 5 Lines
-- [x] 6 Channels
-- [x] 7 Pitchforks
-- [x] 8 Fibonacci
-- [x] 9 Gann
-- [x] 10 Patterns
-- [x] 11 Shapes
-- [x] 12 Text, measure, icon
-- [x] 13 Whole registry, benchmark, example, docs, final review
-Plans 1-4 done and merged. Next plan: 5 tradingchart_ui (drawing tools on the right, instrument list slot on the left)
+# tradingchart v0.2 - plan 5, tradingchart_ui
+- [ ] 1 Engine additions (core, widget), publish 0.2.0
+- [ ] 2 Package, theme, prefs, basics
+- [ ] 3 Panels, menus, colour picker
+- [ ] 4 Tool icons and drawing toolbar
+- [ ] 5 Style bar
+- [ ] 6 Drawing settings
+- [ ] 7 Indicator picker and settings
+- [ ] 8 Object tree and right click
+- [ ] 9 Top bar and scaffold
+- [ ] 10 Example, docs, final check
+Plans 1-4 done and merged.

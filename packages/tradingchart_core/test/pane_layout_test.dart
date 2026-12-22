@@ -172,4 +172,33 @@ void main() {
         [Pane(id: 'main', scale: const PriceScaleSettings(auto: false))]);
     expect(bad.check([]), contains('main'));
   });
+
+  test('moved to an index, in its own pane too', () {
+    final l = const PaneLayout()
+        .withIndicator('a', pane: 'main')
+        .withIndicator('b', pane: 'main')
+        .withIndicator('c')
+        .withHidden('a', true);
+    final same = l.moved('a', toPane: 'main', index: 1);
+    expect(ids(same).first, ['b', 'a']);
+    expect(same.main.hidden, {'a'});
+    expect(ids(l.moved('c', toPane: 'main', index: 0)), [
+      ['c', 'a', 'b']
+    ]);
+    expect(ids(l.moved('a', toPane: 'main', index: 99)).first, ['b', 'a']);
+    expect(ids(l.moved('c', toPane: 'pane_1', index: 0)), ids(l));
+  });
+
+  test('renamed keeps place and hidden state', () {
+    final l = const PaneLayout()
+        .withIndicator('a', pane: 'main')
+        .withIndicator('b', pane: 'main')
+        .withHidden('a', true)
+        .renamed('a', 'x');
+    expect(ids(l), [
+      ['x', 'b']
+    ]);
+    expect(l.main.hidden, {'x'});
+    expect(() => l.renamed('nope', 'y'), throwsArgumentError);
+  });
 }

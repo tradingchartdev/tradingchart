@@ -203,14 +203,33 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     notifyListeners();
   }
 
+  /// Puts [next] where indicator [id] is, for changed settings. Throws
+  /// [ArgumentError] (changing nothing) for an unknown [id] or when another
+  /// indicator has [next]'s id.
+  void replaceIndicator(String id, Indicator next) {
+    final k = indexOfIndicator(id);
+    if (k < 0) throw ArgumentError('unknown indicator "$id"');
+    if (next.id != id && indexOfIndicator(next.id) >= 0) {
+      throw ArgumentError('indicator "${next.id}" is already on the chart');
+    }
+    _checkOutputs(next);
+    final a = _Active(next);
+    _recompute(a);
+    _active[k] = a;
+    _panes = _panes.renamed(id, next.id);
+    notifyListeners();
+  }
+
   /// Moves indicator [id] to pane [toPane], or to a new pane at the bottom
-  /// when [newPane] is true. Throws [ArgumentError] for unknown ids.
-  void moveIndicator(String id, {String? toPane, bool newPane = false}) {
+  /// when [newPane] is true. [index] is its place in [toPane], 0 = bottom.
+  /// Throws [ArgumentError] for unknown ids.
+  void moveIndicator(String id,
+      {String? toPane, bool newPane = false, int? index}) {
     if (!newPane && toPane == null) {
       throw ArgumentError('give toPane or newPane: true');
     }
     _replacePanes(_panes.moved(id,
-        toPane: newPane ? null : toPane, usedIds: _closedPanes));
+        toPane: newPane ? null : toPane, index: index, usedIds: _closedPanes));
     notifyListeners();
   }
 

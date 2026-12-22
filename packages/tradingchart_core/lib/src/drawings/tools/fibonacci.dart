@@ -89,7 +89,7 @@ List<Shape> _priceLevels(Drawing d, PaneSpace s, List<(double, bool)> fallback,
         (x: x1, y: rows[i - 1].y),
         (x: x1, y: rows[i].y),
         (x: x0, y: rows[i].y),
-      ], color: withAlpha(rows[i].level.color, _fillAlpha)),
+      ], color: argbWithAlpha(rows[i].level.color, _fillAlpha)),
     for (final r in rows) ...[
       Segment((x: x0, y: r.y), (x: x1, y: r.y),
           extendStart: d.style.extendStart,
@@ -137,7 +137,7 @@ List<Shape> _channel(Drawing d, PaneSpace s) {
         at(b, levels[i - 1].value),
         at(b, levels[i].value),
         at(a, levels[i].value),
-      ], color: withAlpha(levels[i].color, _fillAlpha)),
+      ], color: argbWithAlpha(levels[i].color, _fillAlpha)),
     for (final l in levels) ...[
       Segment(at(a, l.value), at(b, l.value),
           extendStart: d.style.extendStart,
@@ -189,7 +189,7 @@ List<Shape> _speedFan(Drawing d, PaneSpace s) {
   final [from, to, ...] = d.anchors;
   return [
     Polygon([a, (x: b.x, y: a.y), b, (x: a.x, y: b.y)],
-        color: withAlpha(d.style.lineColor, 0x66)),
+        color: argbWithAlpha(d.style.lineColor, 0x66)),
     for (final l in levelsProp(d, _fanLevels)) ...[
       if (levelY(s, from.price + (to.price - from.price) * l.value)
           case final y?) ...[

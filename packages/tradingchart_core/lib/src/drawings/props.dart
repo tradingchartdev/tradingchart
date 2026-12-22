@@ -37,7 +37,7 @@ List<ToolLevel> levelsProp(Drawing d, List<(double, bool)> fallback) {
   final rows = d.props['levels'];
   final out = <ToolLevel>[];
   var good = 0;
-  for (final r in rows is List<Object?> ? rows : levelRows(fallback)) {
+  for (final r in rows is List<Object?> ? rows : toolLevelRows(fallback)) {
     if (good == 30) break;
     if (r is! List<Object?> || r.length != 3) continue;
     final v = r[0], color = r[1], shown = r[2];
@@ -49,7 +49,7 @@ List<ToolLevel> levelsProp(Drawing d, List<(double, bool)> fallback) {
 }
 
 /// `props['levels']` for [levels] (value, shown), in the default colours.
-List<Object?> levelRows(List<(double, bool)> levels) => [
+List<Object?> toolLevelRows(List<(double, bool)> levels) => [
       for (var i = 0; i < levels.length; i++)
         [levels[i].$1, _palette[i % _palette.length], levels[i].$2]
     ];
@@ -67,4 +67,4 @@ const _palette = [
 ];
 
 /// [argb] with its alpha set to [alpha] (0..255).
-int withAlpha(int argb, int alpha) => (argb & 0x00FFFFFF) | (alpha << 24);
+int argbWithAlpha(int argb, int alpha) => (argb & 0x00FFFFFF) | (alpha << 24);

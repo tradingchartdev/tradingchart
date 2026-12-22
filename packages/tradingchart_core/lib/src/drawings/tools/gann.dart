@@ -68,7 +68,7 @@ List<Shape> _squareFixed(Drawing d, PaneSpace s) {
 /// A 5 x 5 grid with fan lines and arcs from [a].
 List<Shape> _grid(Pt a, Pt b, int color) {
   final w = b.x - a.x, h = b.y - a.y;
-  final faint = withAlpha(color, 0x66);
+  final faint = argbWithAlpha(color, 0x66);
   return [
     FillShape([a, (x: b.x, y: a.y), b, (x: a.x, y: b.y)]),
     for (var k = 0; k <= 5; k++) ...[

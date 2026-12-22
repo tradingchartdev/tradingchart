@@ -5,5 +5,6 @@ export 'package:tradingchart_core/tradingchart_core.dart';
 
 export 'src/controller.dart';
 export 'src/drawing_controls.dart';
+export 'src/drawing_tool_icon.dart';
 export 'src/legend.dart';
 export 'src/trading_chart.dart';

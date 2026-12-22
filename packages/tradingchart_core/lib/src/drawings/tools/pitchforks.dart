@@ -52,7 +52,7 @@ List<Shape> _fork(Drawing d, PaneSpace s, Pt Function(Pt a, Pt b) handle,
         offset(between(m, b, l.value * reach), dx, dy),
         offset(between(m, c, l.value * reach), dx, dy),
         between(m, c, l.value * reach),
-      ], color: withAlpha(l.color, 0x18)),
+      ], color: argbWithAlpha(l.color, 0x18)),
     ],
     Segment(from, m, extendEnd: true),
     for (final l in levels)

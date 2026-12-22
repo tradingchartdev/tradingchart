@@ -127,7 +127,7 @@ void main() {
       final back = DrawingSet.fromJson(json, tools).drawings.single;
       final space = gridSpace().fixedIf(tool.paneFixed);
       String text(Drawing d) => [
-            for (final s in drawable(tool.build(d, space)))
+            for (final s in drawableShapes(tool.build(d, space)))
               '${s.runtimeType} ${s.color} ${shapeBounds([s])}'
           ].join('\n');
       expect(text(d), isNotEmpty);

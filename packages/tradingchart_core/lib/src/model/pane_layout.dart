@@ -175,19 +175,49 @@ final class PaneLayout {
       ]);
 
   /// Moves [indicatorId] to [toPane], or to a new pane at the bottom when
-  /// [toPane] is null, whose id is not one of [usedIds]. Keeps its hidden
-  /// state. Throws [ArgumentError] for an unknown indicator or pane.
+  /// [toPane] is null, whose id is not one of [usedIds]. [index] is its place
+  /// in [toPane] (0 = bottom, clamped); without it, it goes on top, or stays
+  /// where it is when already there. Keeps its hidden state. Throws
+  /// [ArgumentError] for an unknown indicator or pane.
   PaneLayout moved(String indicatorId,
-      {String? toPane, Set<String> usedIds = const {}}) {
+      {String? toPane, int? index, Set<String> usedIds = const {}}) {
     final from = paneOf(indicatorId) ??
         (throw ArgumentError('unknown indicator "$indicatorId"'));
-    if (toPane == from.id) return this;
+    List<String> placed(List<String> ids) {
+      final rest = [...ids]..remove(indicatorId);
+      return rest
+        ..insert((index ?? rest.length).clamp(0, rest.length), indicatorId);
+    }
+
+    if (toPane == from.id) {
+      return index == null
+          ? this
+          : _map(
+              from.id, (p) => p.copyWith(indicatorIds: placed(p.indicatorIds)));
+    }
     if (toPane != null) _indexOf(toPane);
-    final next = without(indicatorId)
+    var next = without(indicatorId)
         .withIndicator(indicatorId, pane: toPane, usedIds: usedIds);
+    if (toPane != null) {
+      next = next._map(
+          toPane, (p) => p.copyWith(indicatorIds: placed(p.indicatorIds)));
+    }
     return from.hidden.contains(indicatorId)
         ? next.withHidden(indicatorId, true)
         : next;
+  }
+
+  /// [indicatorId] is now called [newId], in the same place. Throws
+  /// [ArgumentError] for an unknown indicator.
+  PaneLayout renamed(String indicatorId, String newId) {
+    final pane = paneOf(indicatorId) ??
+        (throw ArgumentError('unknown indicator "$indicatorId"'));
+    String swap(String id) => id == indicatorId ? newId : id;
+    return _map(
+        pane.id,
+        (p) => p.copyWith(
+            indicatorIds: [for (final id in p.indicatorIds) swap(id)],
+            hidden: {for (final id in p.hidden) swap(id)}));
   }
 
   /// Moves pane [paneId] to [toIndex] (clamped).

@@ -199,7 +199,25 @@ final class ScribbleTool extends DrawingTool {
   @override
   int get anchorCount => -1;
   @override
-  Placement get placement => Placement.freehand;
+  ToolPlacement get placement => ToolPlacement.freehand;
+  @override
+  List<Shape> build(Drawing d, PaneSpace space) => [
+        Polyline([for (final a in d.anchors) space.toPixel(a)])
+      ];
+}
+
+/// Any number of clicks, or a stroke; stores the first and last anchor.
+final class EndsTool extends DrawingTool {
+  const EndsTool({this.placement = ToolPlacement.clicks});
+  @override
+  final ToolPlacement placement;
+  @override
+  String get type => 'ends';
+  @override
+  int get anchorCount => -1;
+  @override
+  List<Anchor> complete(List<Anchor> placed, PaneSpace space) =>
+      [placed.first, placed.last];
   @override
   List<Shape> build(Drawing d, PaneSpace space) => [
         Polyline([for (final a in d.anchors) space.toPixel(a)])

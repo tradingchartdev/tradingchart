@@ -61,13 +61,14 @@ void main() {
       expect(passes(s, tipX, 94), isTrue);
       expect(passes(s, tipX, 106), isTrue);
     }
-    expect(drawable(shapesOf('arrow', [at(1, 1), at(1, 1)])), hasLength(1));
+    expect(
+        drawableShapes(shapesOf('arrow', [at(1, 1), at(1, 1)])), hasLength(1));
   });
 
   test('brush and highlighter are freehand strokes without handles', () {
     for (final type in ['brush', 'highlighter']) {
       final tool = toolOf(type);
-      expect(tool.placement, Placement.freehand);
+      expect(tool.placement, ToolPlacement.freehand);
       expect(tool.hasHandles, isFalse);
       expect(tool.anchorCount, -1);
       expect(shapesOf(type, [at(0, 0), at(1, 1), at(2, 0)]).single,
@@ -140,6 +141,20 @@ void main() {
                 top: 0, bottom: 200, min: 1, max: 1000, mode: ScaleMode.log)));
     expect(a[2].price, greaterThan(0));
     expect(a[2].price, lessThan(10));
+  });
+
+  test('a position with an account and a risk shows the quantity', () {
+    final a = [at(5, 100), at(25, 110), at(25, 95)];
+    String last(Map<String, Object?> props) =>
+        textsOf(shapesOf('longPosition', a, props: props)).last;
+    expect(last({'account': 10000, 'risk': 1}), 'Risk/reward 2.00, Qty 20.00');
+    for (final props in [
+      toolOf('longPosition').defaultProps,
+      const <String, Object?>{'account': -5, 'risk': 1},
+      const <String, Object?>{'account': 'x', 'risk': 1},
+    ]) {
+      expect(last(props), 'Risk/reward 2.00');
+    }
   });
 
   test('icons', () {
