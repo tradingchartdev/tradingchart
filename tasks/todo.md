@@ -5,4 +5,4 @@
 - [x] 4 Replay for all charts
 - [x] 5 Replay in the terminal
 - [x] 6 Chart settings, ui 0.7.0
-- [ ] 7 Benchmark, docs, review, release
+- [x] 7 Benchmark, docs, review, release
