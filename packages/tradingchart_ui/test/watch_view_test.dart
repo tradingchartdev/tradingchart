@@ -143,7 +143,8 @@ void main() {
       (320.0, ['Last', 'Change', '%']),
       (300.0, ['Last', 'Change', '%']),
       (260.0, ['Last', '%']),
-      (180.0, ['Last']),
+      (208.0, ['Last']),
+      (170.0, <String>[]),
       (120.0, <String>[]),
     ]) {
       await open(tester, width: width);

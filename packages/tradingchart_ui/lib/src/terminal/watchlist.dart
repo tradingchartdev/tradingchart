@@ -617,7 +617,9 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           for (final c in WatchColumn.values)
             if (_view.columns.contains(c)) _Column.of(c)
         };
-        final room = math.max(0, box.maxWidth - 24) * 0.65;
+        final inner = math.max(0.0, box.maxWidth - 24);
+        // 70 is enough for a name such as EURUSD.
+        final room = math.min(inner * 0.65, inner - 70 - (_view.logo ? 26 : 0));
         double all() => columns.fold(0, (sum, c) => sum + c.width);
         for (final c in _Column._spare) {
           if (all() * 0.93 > room) columns.remove(c);
