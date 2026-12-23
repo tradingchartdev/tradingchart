@@ -104,6 +104,39 @@ void main() {
       expect(marks()[0], end - 2 * day, reason: 'at once');
     });
 
+    testDesktop('marks the price in charts of the same symbol', (tester) async {
+      t.save('r1,1,1', ['AAA', 'AAA', 'BBB'], timeframes: ['60', '1D', '60']);
+      await t.open(tester, null, size: const Size(1200, 1000));
+      List<double?> marks() =>
+          [for (var i = 0; i < 3; i++) chart(tester, i).markedPrice.value];
+      final m = await mouse(tester);
+      final p = at(tester, 0, end - 14 * hour);
+      await m.moveTo(p);
+      final price = marks()[1]!;
+      expect(price, chart(tester, 0).crosshairPrice);
+      expect(price, inInclusiveRange(98, 103));
+      expect(marks(), [null, price, null]);
+      await m.moveTo(p + const Offset(0, 40));
+      expect(marks()[1], lessThan(price), reason: 'lower on the screen');
+      // The scale moves under a pointer that rests.
+      final before = marks()[1];
+      final c = chart(tester, 0);
+      c.setScale(PaneLayout.mainId, c.panes.main.scale.manual(0, 50));
+      await tester.pump();
+      expect(marks()[1], isNot(before));
+      expect(marks()[1], inInclusiveRange(0, 50));
+      tester
+          .widget<LayoutButton>(find.byType(LayoutButton))
+          .onSync(const SyncSwitches(crosshair: false));
+      await tester.pump();
+      expect(marks(), everyElement(isNull));
+      tester
+          .widget<LayoutButton>(find.byType(LayoutButton))
+          .onSync(const SyncSwitches());
+      await m.moveTo(Offset.zero);
+      expect(marks(), everyElement(isNull));
+    });
+
     testDesktop('gaps, and days that start at 22:00 UTC', (tester) async {
       final days = [
         for (final b in run(100, start: end - 100 * day, step: day))

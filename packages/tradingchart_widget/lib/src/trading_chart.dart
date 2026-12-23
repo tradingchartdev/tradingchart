@@ -206,6 +206,7 @@ class TradingChartState extends State<TradingChart>
     _legendInputs = Listenable.merge([c, _legendIndex]);
     c
       ..spaceOf = _spaceOf
+      ..priceAt = _priceAt
       ..takeFocus = _takeFocus;
     _updateLegendIndex();
   }
@@ -218,6 +219,7 @@ class TradingChartState extends State<TradingChart>
     c.drawingEdits.removeListener(_drawingsEdited);
     c.selection.removeListener(_selectionChanged);
     if (c.spaceOf == _spaceOf) c.spaceOf = null;
+    if (c.priceAt == _priceAt) c.priceAt = null;
     // Unless another chart shows it by now.
     if (c.takeFocus == _takeFocus) {
       c
@@ -229,6 +231,13 @@ class TradingChartState extends State<TradingChart>
   void _takeFocus() => _focus.requestFocus();
 
   PaneSpace? _spaceOf(Drawing d) => _input.spaceOf(d, _scene);
+
+  double? _priceAt(Offset position) {
+    final scene = _scene, j = scene.frame.paneAt(position);
+    if (j == null || !scene.panes[j].isMain) return null;
+    final price = scene.panes[j].price.yToPrice(position.dy);
+    return price.isFinite ? price : null;
+  }
 
   void _drawingsEdited() => widget.onDrawingsChanged?.call(_c.drawings.value);
   void _selectionChanged() =>

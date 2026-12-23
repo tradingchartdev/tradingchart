@@ -81,6 +81,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// label, while there is no [crosshair]: the moment another chart shows.
   final ValueNotifier<int?> markedTime = ValueNotifier(null);
 
+  /// Marks this price in the main pane, as [markedTime] marks a moment.
+  final ValueNotifier<double?> markedPrice = ValueNotifier(null);
+
   /// Width of the bars' area, without the price axis. Null while no chart
   /// shows this controller.
   double? get plotWidth => _plotWidth;
@@ -520,6 +523,17 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     return viewport.value.xToIndex(x, width).round().clamp(0, bars.length - 1);
   }
 
+  /// The price under the [crosshair]; null when it is hidden or not over the
+  /// main pane.
+  double? get crosshairPrice => switch (crosshair.value) {
+        null => null,
+        final at => priceAt?.call(at),
+      };
+
+  /// Set by the chart that shows this controller.
+  @internal
+  double? Function(Offset position)? priceAt;
+
   int get _step => (interval ?? const Duration(minutes: 1)).inMilliseconds;
 
   /// The time (UTC ms) at a place on the X axis: `i` is where bar `i` starts.
@@ -684,6 +698,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     viewport.dispose();
     crosshair.dispose();
     markedTime.dispose();
+    markedPrice.dispose();
     super.dispose();
   }
 }

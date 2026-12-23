@@ -182,6 +182,28 @@ void main() {
     await expectLater(chart, matchesGoldenFile('goldens/marked_crosshair.png'));
   });
 
+  testWidgets('a marked price', (tester) async {
+    final c = await pump(tester, sampleBars(120), size: const Size(600, 300));
+    c.addIndicator(Osc());
+    c.crosshair.value = const Offset(200, 80);
+    await tester.pump();
+    final price = c.crosshairPrice!;
+    c.crosshair.value = const Offset(200, 260); // another pane
+    expect(c.crosshairPrice, isNull);
+    c.crosshair.value = null;
+    expect(c.crosshairPrice, isNull);
+    c
+      ..markedTime.value = c.bars.time(90).toInt()
+      ..markedPrice.value = price;
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/marked_price.png'));
+    c.markedPrice.value = 1e9; // off the scale
+    await tester.pump();
+    await expectLater(
+        find.byType(TradingChart), matchesGoldenFile('goldens/marked.png'));
+  });
+
   testWidgets('marking repaints without building', (tester) async {
     var builds = 0;
     final c = TradingChartController()..setBars(sampleBars(120));

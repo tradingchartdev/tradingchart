@@ -6,7 +6,8 @@ import 'loader.dart';
 import 'state.dart';
 
 /// Makes the charts of a layout follow the one the user moves, in time, and
-/// marks the moment under the pointer in all of them.
+/// marks the moment under the pointer in all of them, and the price in those
+/// of the same symbol.
 final class ChartSync {
   /// Older pages that one movement may load for a chart that follows.
   static const _maxPages = 10;
@@ -111,6 +112,8 @@ final class ChartSync {
     _followers[c]!
       ..first = _first(c)
       ..length = c.controller.bars.length;
+    // The price under a pointer that rests can be another one now.
+    if (c == _pointed) _mark();
     // A replay can show the first bar of a chart, and hide them all.
     if (c.controller.replayTime != null) _statusChanged(c);
   }
@@ -215,7 +218,11 @@ final class ChartSync {
       start = from!.controller.bars.time(bar).toInt();
       end = barEnd(start, t);
     }
+    final price = from?.controller.crosshairPrice;
+    final symbol = from?.loader.symbol?.id;
     for (final c in _followers.keys) {
+      c.controller.markedPrice.value =
+          c == from || c.loader.symbol?.id != symbol ? null : price;
       final t = c.loader.timeframe;
       c.controller.markedTime.value = c == from || start == null || t == null
           ? null

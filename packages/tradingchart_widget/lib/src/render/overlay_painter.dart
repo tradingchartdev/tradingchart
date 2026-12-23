@@ -30,6 +30,7 @@ class OverlayPainter extends CustomPainter {
           controller.viewport,
           controller.crosshair,
           controller.markedTime,
+          controller.markedPrice,
           tick,
           controller.drawings,
           controller.selection,
@@ -144,22 +145,36 @@ class OverlayPainter extends CustomPainter {
     }
   }
 
-  /// The bar at [TradingChartController.markedTime].
+  /// The bar at [TradingChartController.markedTime] and the price at
+  /// [TradingChartController.markedPrice].
   void _mark(Canvas canvas, ChartScene scene) {
     final c = controller, time = c.markedTime.value;
-    if (time == null) return;
-    final i = c.barBefore(time);
-    if (i < 0 || c.bars.time(i) != time) return;
-    final x = scene.xOf(i);
-    if (x < 0 || x > scene.frame.plotWidth) return;
+    final price = c.markedPrice.value, main = scene.main;
+    final i = time == null ? -1 : c.barBefore(time);
+    var x = i < 0 || c.bars.time(i) != time ? null : scene.xOf(i);
+    if (x != null && (x < 0 || x > scene.frame.plotWidth)) x = null;
+    var y = price == null ? null : main.price.priceToY(price);
+    if (y != null && !(y >= main.plot.top && y <= main.plot.bottom)) y = null;
     _dashes.clear();
-    for (final p in scene.panes) {
-      dashLine(_dashes, x, p.plot.top, x, p.plot.bottom);
+    if (y != null) {
+      dashLine(_dashes, main.plot.left, y, main.plot.right, y);
     }
+    if (x != null) {
+      for (final p in scene.panes) {
+        dashLine(_dashes, x, p.plot.top, x, p.plot.bottom);
+      }
+    }
+    if (x == null && y == null) return;
     _line.color = Color(c.theme.crosshairColor);
     canvas.drawRawPoints(PointMode.lines, _dashes.view, _line);
-    _timeLabel(canvas, scene.frame.timeAxis, x, formatTime(time),
-        c.theme.labelBackground);
+    if (y != null) {
+      _priceLabel(canvas, main.axis, y, main.label(price!, formatPrice),
+          c.theme.labelBackground);
+    }
+    if (x != null) {
+      _timeLabel(canvas, scene.frame.timeAxis, x, formatTime(time!),
+          c.theme.labelBackground);
+    }
   }
 
   /// The drawing being placed, then the selected drawing's handles.
