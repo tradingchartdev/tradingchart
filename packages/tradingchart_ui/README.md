@@ -41,7 +41,7 @@ import 'package:tradingchart_ui/tradingchart_ui.dart'; // the chart comes with i
 class MySource extends ListSymbolSource {
   @override
   final symbols = [
-    SymbolInfo(id: 'EURUSD', description: 'Euro / US dollar', category: 'Forex', precision: 5),
+    SymbolInfo(id: 'EURUSD', description: 'Euro / US dollar', category: 'Forex', precision: 5, pip: 0.0001),
     SymbolInfo(id: 'XAUUSD', name: 'GOLD', category: 'Metals', groups: {'Currency': 'USD'}),
   ];
 

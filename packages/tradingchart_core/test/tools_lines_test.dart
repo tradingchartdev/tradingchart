@@ -43,10 +43,42 @@ void main() {
     expect((line.extendStart, line.extendEnd), (true, true));
   });
 
-  test('infoLine and trendAngle texts', () {
-    expect(textsOf(shapesOf('infoLine', ab)), ['-50.00 (-50.00%), 10 bars']);
-    expect(textsOf(shapesOf('infoLine', [at(0, 0), at(1, 5)])),
-        ['5.00, 1 bar']); // no percent of zero
+  test('measureText: change, pips, bars and time', () {
+    final s = gridSpace();
+    expect(measureText(s, ab[0], ab[1]), '-50.00 (-50.00%)\n10 bars, 10m');
+    expect(measureText(s, at(0, 0), at(1, 5)),
+        '5.00\n1 bar, 1m'); // no percent of zero
+    final pips = gridSpace(pip: 0.1);
+    expect(measureText(pips, ab[0], ab[1]),
+        '-50.00 (-50.00%), -500.0 pips\n10 bars, 10m');
+    expect(measureText(pips, at(0, 100), at(1, 100)),
+        '0.00 (0.00%), 0.0 pips\n1 bar, 1m');
+    expect(
+        measureText(pips, at(0, 100), at(1, 99.999)), contains(', 0.0 pips'));
+    expect(textsOf(shapesOf('priceRange', ab, space: pips)),
+        ['-50.00 (-50.00%), -500.0 pips']);
+    expect(pips.fixedIf(true).pip, 0.1);
+  });
+
+  test('tools with an info box say so in their settings', () {
+    final tools = DrawingToolRegistry.standard();
+    expect({
+      for (final t in tools.types)
+        if (tools[t]!.defaultProps['info'] case final bool on) t: on
+    }, {
+      'trendLine': false,
+      'ray': false,
+      'infoLine': true,
+      'extendedLine': false,
+      'trendAngle': false,
+      'parallelChannel': false,
+      'fibRetracement': false,
+      'rectangle': false,
+      'arrow': false,
+    });
+  });
+
+  test('trendAngle texts', () {
     final angle = shapesOf('trendAngle', ab);
     expect(textsOf(angle), ['-26.6°']);
     expect(passes(angle, 40, 100), isTrue); // where the arc starts

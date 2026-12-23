@@ -171,6 +171,10 @@ void main() {
     await open(tester, 'fibArcs', tab: DrawingSettingsTab.options);
     await tester.tap(find.byType(UiToggle));
     expect(a().props['fullCircles'], isTrue);
+    await open(tester, 'trendLine', tab: DrawingSettingsTab.options);
+    expect(find.text('Always show price, pips and bars'), findsOneWidget);
+    await tester.tap(find.byType(UiToggle));
+    expect(a().props['info'], isTrue);
     await open(tester, 'icon', tab: DrawingSettingsTab.options);
     await tester.tap(button('heart'));
     expect(a().props['name'], 'heart');

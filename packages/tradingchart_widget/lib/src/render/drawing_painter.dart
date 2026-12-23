@@ -40,6 +40,39 @@ List<(Drawing, DrawingTool)> drawingsIn(
   return [for (final (d, tool, _) in found) (d, tool)];
 }
 
+/// Whether [d] of [tool] shows its info box all the time; null: it has none.
+bool? infoOf(DrawingTool tool, Drawing d) =>
+    switch (tool.defaultProps['info']) {
+      final bool on => boolProp(d, 'info', on),
+      _ => null,
+    };
+
+/// Where a box of [size] goes for a line from [a] to [b]: past the end of the
+/// line, above a rising and below a falling one, back over the line, which is
+/// where a chart is most often empty. On the other side without room there.
+/// Null when [b] is outside [plot].
+Rect? infoRect(Pt a, Pt b, Size size, Rect plot) {
+  if (!(b.x >= plot.left &&
+      b.x <= plot.right &&
+      b.y >= plot.top &&
+      b.y <= plot.bottom)) {
+    return null;
+  }
+  const gap = 12.0;
+  final above = b.y - gap - size.height, below = b.y + gap;
+  final up = b.y <= a.y, right = b.x >= a.x;
+  final room = up ? above >= plot.top : below + size.height <= plot.bottom;
+  final left = right == room ? b.x - size.width : b.x;
+  // The left and top edges win in a pane smaller than the box.
+  return Offset(
+          math.max(plot.left, math.min(left, plot.right - size.width)),
+          math.max(
+              plot.top,
+              math.min(
+                  up == room ? above : below, plot.bottom - size.height))) &
+      size;
+}
+
 /// The part of `a + t (b - a)`, t in [lo]..[hi], inside [r], as (t0, t1).
 /// Null when it misses [r] or has no length (Liang-Barsky).
 (double, double)? clipSegment(Pt a, Pt b, double lo, double hi, Rect r) {
@@ -200,6 +233,21 @@ final class ShapePainter {
       }
     }
     _flush(canvas);
+  }
+
+  /// The info box of [d], which has at least two anchors.
+  void paintInfo(
+      Canvas canvas, Drawing d, PaneSpace space, ChartTheme theme, Rect plot) {
+    final [from, to, ...] = d.anchors;
+    const pad = 8.0;
+    final text = _labels.get(measureText(space, from, to),
+        color: theme.labelText, size: theme.textSize);
+    final box = infoRect(space.toPixel(from), space.toPixel(to),
+        Size(text.width + pad * 2, text.height + pad * 1.5), plot);
+    if (box == null) return;
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(6)),
+        _fill..color = Color(theme.labelBackground).withValues(alpha: 0.9));
+    text.paint(canvas, box.topLeft + const Offset(pad, pad * 0.75));
   }
 
   static Path _path(List<Pt> points, bool close) =>

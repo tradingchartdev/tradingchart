@@ -9,10 +9,10 @@ import 'helpers.dart';
 /// Straight lines through one or two anchors.
 const lineTools = <DrawingTool>[
   TrendLineTool(),
-  FunctionTool('ray', 2, _ray),
-  FunctionTool('infoLine', 2, _infoLine),
-  FunctionTool('extendedLine', 2, _extendedLine),
-  FunctionTool('trendAngle', 2, _trendAngle),
+  FunctionTool('ray', 2, _ray, props: infoOff),
+  FunctionTool('infoLine', 2, _infoLine, props: {'info': true}),
+  FunctionTool('extendedLine', 2, _extendedLine, props: infoOff),
+  FunctionTool('trendAngle', 2, _trendAngle, props: infoOff),
   HorizontalLineTool(),
   FunctionTool('horizontalRay', 1, _horizontalRay),
   FunctionTool('verticalLine', 1, _verticalLine),
@@ -29,18 +29,9 @@ List<Shape> _extendedLine(Drawing d, PaneSpace s) {
   return [Segment(a, b, extendStart: true, extendEnd: true)];
 }
 
-/// The line with its price change and length in bars.
-List<Shape> _infoLine(Drawing d, PaneSpace s) {
-  final [a, b] = pixels(d, s, 2);
-  final [from, to, ...] = d.anchors;
-  final m = middle(a, b);
-  return [
-    Segment(a, b,
-        extendStart: d.style.extendStart, extendEnd: d.style.extendEnd),
-    label((x: m.x, y: m.y - 14),
-        '${changeText(s, from.price, to.price)}, ${barsText(s, from, to)}'),
-  ];
-}
+/// A line that always shows its info box (see [DrawingTool.defaultProps]).
+List<Shape> _infoLine(Drawing d, PaneSpace s) =>
+    const TrendLineTool().build(d, s);
 
 /// The line with its angle on screen, up is positive.
 List<Shape> _trendAngle(Drawing d, PaneSpace s) {
@@ -79,6 +70,8 @@ final class TrendLineTool extends DrawingTool {
   String get type => 'trendLine';
   @override
   int get anchorCount => 2;
+  @override
+  Map<String, Object?> get defaultProps => infoOff;
 
   @override
   List<Shape> build(Drawing d, PaneSpace space) => [

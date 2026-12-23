@@ -102,6 +102,7 @@ class ChartLoader extends ChangeNotifier {
     // Without one it is what was saved, with its scale.
     final same = _symbol == null || _symbol!.id == s.id;
     _symbol = s;
+    controller.pip = s.pip;
     _timeframe = t;
     _from = from;
     _oldest = null;

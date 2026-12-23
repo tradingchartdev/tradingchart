@@ -223,6 +223,96 @@ void main() {
     });
   });
 
+  group('info box', () {
+    const plot = Rect.fromLTRB(0, 0, 400, 200), box = Size(100, 30);
+    Rect? at((double, double) a, (double, double) b, [Rect in_ = plot]) =>
+        infoRect((x: a.$1, y: a.$2), (x: b.$1, y: b.$2), box, in_);
+
+    test('sits past the end, back over the line', () {
+      expect(at((50, 150), (200, 100)), const Rect.fromLTRB(100, 58, 200, 88));
+      expect(at((50, 50), (200, 100)), const Rect.fromLTRB(100, 112, 200, 142));
+      expect(at((350, 150), (200, 100)), const Rect.fromLTRB(200, 58, 300, 88));
+    });
+
+    test('on the other side without room, always inside the pane', () {
+      expect(at((50, 150), (200, 10)), const Rect.fromLTRB(200, 22, 300, 52));
+      expect(at((50, 50), (200, 190)), const Rect.fromLTRB(200, 148, 300, 178));
+      expect(at((10, 150), (30, 100))!.left, 0);
+      expect(at((390, 150), (380, 100))!.right, 400);
+      expect(at((0, 9), (20, 5), const Rect.fromLTRB(0, 0, 40, 20)),
+          Offset.zero & box);
+    });
+
+    test('goes away with the end of the line', () {
+      expect(at((50, 150), (401, 100)), isNull);
+      expect(at((50, 150), (200, -1)), isNull);
+      expect(at((50, 150), (double.nan, 100)), isNull);
+    });
+
+    late TradingChartController c;
+    setUp(() => c = TradingChartController(volume: false)
+      ..setBars(sampleBars(100))
+      ..addIndicator(Osc())
+      ..pip = 0.0001);
+
+    Drawing line(String tool,
+            {Map<String, Object?> props = const {}, String pane = 'main'}) =>
+        Drawing(id: 'd', tool: tool, paneId: pane, props: props, anchors: [
+          for (final i in [60, 80])
+            (time: c.bars.time(i), price: c.bars.close(70))
+        ]);
+
+    String format(double p) => p.toStringAsFixed(5);
+    (int, int) boxes() {
+      final below = Calls(), above = Calls();
+      SeriesPainter(c, formatPrice: format).paint(below, const Size(800, 400));
+      OverlayPainter(c,
+              formatPrice: format,
+              formatTime: (t) => '$t',
+              clock: DateTime.now,
+              tick: ValueNotifier(0))
+          .paint(above, const Size(800, 400));
+      return (below.boxes, above.boxes);
+    }
+
+    test('while selected, or always', () {
+      c.setDrawings(DrawingSet([line('trendLine')]));
+      expect(boxes(), (0, 0));
+      c.select('d');
+      expect(boxes(), (0, 1));
+      c.setDrawings(DrawingSet([
+        line('trendLine', props: {'info': true})
+      ]));
+      expect(boxes(), (1, 0));
+      c.select('d');
+      expect(boxes(), (1, 0)); // not twice
+      c.setDrawings(DrawingSet([line('infoLine')])); // saved before the switch
+      expect(boxes(), (1, 0));
+      c.setDrawings(DrawingSet([line('priceRange')]));
+      c.select('d');
+      expect(boxes(), (0, 0));
+    });
+
+    test('while placing, from the second anchor on', () {
+      c.startDrawing('parallelChannel');
+      c.placeAnchor((time: c.bars.time(60), price: 100), 'main');
+      final one = c.placing.value!.anchors.length;
+      expect(boxes(), (0, one > 1 ? 1 : 0));
+      c.placeAnchor((time: c.bars.time(80), price: 100), 'main');
+      expect(boxes(), (0, 1));
+    });
+
+    test('pips only of prices', () {
+      final scene = ChartScene.compute(c, const Size(800, 400));
+      expect(scene.space(c, scene.main).pip, 0.0001);
+      expect(scene.space(c, scene.main, format).pip, 0.0001);
+      expect(scene.space(c, scene.panes.last, format).pip, isNull);
+      expect(() => c.pip = 0, throwsArgumentError);
+      c.pip = null;
+      expect(scene.space(c, scene.main).pip, isNull);
+    });
+  });
+
   testWidgets('a font that loads late is used', (tester) async {
     final c = TradingChartController()..setBars(sampleBars(100));
     await tester.pumpWidget(host(TradingChart(controller: c)));
@@ -278,6 +368,7 @@ class Calls extends Fake implements Canvas {
   final paths = <(int, Path)>[];
   final rects = <(int, Rect)>[];
   final paragraphs = <Paragraph>[];
+  int boxes = 0;
 
   @override
   void drawRawPoints(PointMode mode, Float32List points, Paint paint) =>
@@ -288,6 +379,8 @@ class Calls extends Fake implements Canvas {
   @override
   void drawRect(Rect rect, Paint paint) =>
       rects.add((paint.color.toARGB32(), rect));
+  @override
+  void drawRRect(RRect rrect, Paint paint) => boxes++;
   @override
   void drawParagraph(Paragraph p, Offset offset) => paragraphs.add(p);
   @override

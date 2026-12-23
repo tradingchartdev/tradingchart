@@ -8,7 +8,7 @@ import 'helpers.dart';
 
 /// Pairs of lines with a fill between them.
 const channelTools = <DrawingTool>[
-  FunctionTool('parallelChannel', 3, _parallelChannel),
+  FunctionTool('parallelChannel', 3, _parallelChannel, props: infoOff),
   FunctionTool('regressionTrend', 2, _regressionTrend),
   FunctionTool('flatTopBottom', 3, _flatTopBottom),
   FunctionTool('disjointChannel', 3, _disjointChannel),

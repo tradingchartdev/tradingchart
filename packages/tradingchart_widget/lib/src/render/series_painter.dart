@@ -67,9 +67,15 @@ class SeriesPainter extends CustomPainter {
         _shapesOf(canvas, pane, k, shapes[k]!.where((s) => s is! FillShape));
       }
       final space = scene.space(controller, pane, formatPrice);
-      for (final (d, tool) in drawingsIn(controller, scene, pane)) {
+      final drawings = drawingsIn(controller, scene, pane);
+      for (final (d, tool) in drawings) {
         _shapes.paint(canvas, tool.build(d, space.fixedIf(tool.paneFixed)),
             d.style, pane.plot);
+      }
+      for (final (d, tool) in drawings) {
+        if (infoOf(tool, d) ?? false) {
+          _shapes.paintInfo(canvas, d, space, controller.theme, pane.plot);
+        }
       }
       canvas.restore();
     }

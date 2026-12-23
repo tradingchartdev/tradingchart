@@ -5,13 +5,14 @@ import 'timeframe.dart';
 /// One instrument of a [SymbolSource].
 final class SymbolInfo {
   /// [name] is what the user sees; default: [id]. Throws [ArgumentError] for
-  /// an empty id or a precision outside 0 to 12.
+  /// an empty id, a precision outside 0 to 12 or a [pip] that is not above 0.
   SymbolInfo({
     required this.id,
     String? name,
     this.description = '',
     this.category = '',
     this.precision = 2,
+    this.pip,
     this.groups = const {},
   }) : name = name ?? id {
     if (id.isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
@@ -20,6 +21,9 @@ final class SymbolInfo {
     }
     if (precision < 0 || precision > 12) {
       throw ArgumentError.value(precision, 'precision', 'must be 0..12');
+    }
+    if (pip case final p? when !(p > 0 && p.isFinite)) {
+      throw ArgumentError.value(p, 'pip', 'must be above 0');
     }
   }
 
@@ -38,6 +42,9 @@ final class SymbolInfo {
           description: text('description', ''),
           category: text('category', ''),
           precision: readOptInt(json, 'precision') ?? 2,
+          pip: json['pip'] == null
+              ? null
+              : readField<num>(json, 'pip').toDouble(),
           groups: {
             if (json['groups'] != null)
               for (final MapEntry(:key, :value)
@@ -62,6 +69,10 @@ final class SymbolInfo {
   /// Decimals of its prices.
   final int precision;
 
+  /// Price of one pip, such as 0.0001 for EURUSD: measuring drawings then
+  /// also show pips.
+  final double? pip;
+
   /// What a watchlist can be grouped by, besides [category]: any names and
   /// values, such as `{'Sector': 'Technology', 'Exchange': 'NASDAQ'}`.
   final Map<String, String> groups;
@@ -72,6 +83,7 @@ final class SymbolInfo {
         'description': description,
         'category': category,
         'precision': precision,
+        if (pip != null) 'pip': pip,
         if (groups.isNotEmpty) 'groups': groups,
       };
 
@@ -83,6 +95,7 @@ final class SymbolInfo {
       other.description == description &&
       other.category == category &&
       other.precision == precision &&
+      other.pip == pip &&
       other.groups.length == groups.length &&
       groups.entries.every((e) => other.groups[e.key] == e.value);
 
@@ -93,6 +106,7 @@ final class SymbolInfo {
       description,
       category,
       precision,
+      pip,
       Object.hashAllUnordered(
           groups.entries.map((e) => Object.hash(e.key, e.value))));
 

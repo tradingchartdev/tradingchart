@@ -45,6 +45,10 @@ abstract class DrawingTool {
   List<Anchor> complete(List<Anchor> placed, PaneSpace space) => placed;
 
   DrawingStyle get defaultStyle => const DrawingStyle();
+
+  /// The tool's own settings. One with a `bool` named `info` has a box with
+  /// the way from its first to its second anchor ([measureText]): always when
+  /// true, else while it is placed or selected.
   Map<String, Object?> get defaultProps => const {};
 
   /// Shapes for [d], in pixels. Called only with at least [minAnchors].

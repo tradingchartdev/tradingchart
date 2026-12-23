@@ -2,12 +2,14 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 /// Bar i is at x = 10 i and price p at y = 200 - p, in a 400 x 200 plot over
 /// one-minute [bars] (41 flat ones by default) starting at time 0.
-PaneSpace gridSpace({BarData? bars, PriceScale? scale}) => PaneSpace(
+PaneSpace gridSpace({BarData? bars, PriceScale? scale, double? pip}) =>
+    PaneSpace(
       bars: bars ?? gridBars(List.filled(41, 100)),
       viewport: const ChartViewport(barSpacing: 10, rightIndex: 39.5),
       width: 400,
       scale: scale ?? const PriceScale(top: 0, bottom: 200, min: 0, max: 200),
       interval: 60000,
+      pip: pip,
     );
 
 BarSeries gridBars(List<double> closes) => BarSeries()

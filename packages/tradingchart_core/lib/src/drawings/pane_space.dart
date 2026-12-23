@@ -17,6 +17,7 @@ final class PaneSpace {
     required this.scale,
     double? interval,
     this.formatPrice = _twoDecimals,
+    this.pip,
     this.paneFixed = false,
   }) : interval = interval != null && interval > 0 ? interval : defaultInterval;
 
@@ -39,6 +40,9 @@ final class PaneSpace {
   /// Price as text, as the chart shows it.
   final String Function(double price) formatPrice;
 
+  /// Price of one pip, for texts that measure; null: they show no pips.
+  final double? pip;
+
   /// Anchors are shares (0 to 1) of the pane's width (time) and height from
   /// the top (price), instead of a time and a price.
   final bool paneFixed;
@@ -57,6 +61,7 @@ final class PaneSpace {
           scale: scale,
           interval: interval,
           formatPrice: formatPrice,
+          pip: pip,
           paneFixed: fixed);
 
   double indexOf(double time) =>

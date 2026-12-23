@@ -271,6 +271,7 @@ final class ChartScene {
   PaneSpace space(TradingChartController c, PaneScene pane,
       [PriceFormatter? format, PriceScale? scale]) {
     final interval = c.interval?.inMilliseconds.toDouble();
+    final pip = pane.isMain ? c.pip : null;
     final text = pane.isMain
         ? format
         : (double v) => formatValue(pane.format, v, format ?? formatCompact);
@@ -280,14 +281,16 @@ final class ChartScene {
             viewport: viewport,
             width: frame.plotWidth,
             scale: scale ?? pane.price,
-            interval: interval)
+            interval: interval,
+            pip: pip)
         : PaneSpace(
             bars: c.bars,
             viewport: viewport,
             width: frame.plotWidth,
             scale: scale ?? pane.price,
             interval: interval,
-            formatPrice: text);
+            formatPrice: text,
+            pip: pip);
   }
 
   /// The shapes of indicator [k] of [pane], for the bars on the screen.

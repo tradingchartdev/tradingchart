@@ -28,15 +28,28 @@ Segment vertical(double x, {int? color, LineDash? dash}) =>
     Segment((x: x, y: 0), (x: x, y: 1),
         extendStart: true, extendEnd: true, color: color, dash: dash);
 
+/// Settings of a tool whose info box shows only while it is placed or
+/// selected.
+const infoOff = <String, Object?>{'info': false};
+
 TextShape label(Pt at, String text,
         {ShapeTextAlign align = ShapeTextAlign.center, int? color}) =>
     TextShape(at, text, size: labelSize, align: align, color: color);
 
-/// `2.00 (4.00%)`; no percent of a zero price.
+/// `2.00 (4.00%), 20.0 pips`; no percent of a zero price, no pips without
+/// [PaneSpace.pip].
 String changeText(PaneSpace s, double from, double to) {
   final percent = (to - from) / from.abs() * 100;
-  final change = s.formatPrice(to - from);
-  return percent.isFinite ? '$change (${percent.toStringAsFixed(2)}%)' : change;
+  final pips = s.pip == null
+      ? null
+      : ((to - from) / s.pip!)
+          .toStringAsFixed(1)
+          .replaceFirst(RegExp(r'^-0\.0$'), '0.0');
+  return [
+    s.formatPrice(to - from),
+    if (percent.isFinite) ' (${percent.toStringAsFixed(2)}%)',
+    if (pips != null) ', $pips pips',
+  ].join();
 }
 
 String barsText(PaneSpace s, Anchor from, Anchor to) {

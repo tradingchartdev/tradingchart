@@ -29,8 +29,7 @@ String _priceText(Drawing d, PaneSpace s) =>
     changeText(s, d.anchors[0].price, d.anchors[1].price);
 
 /// `10 bars, 1d 2h`.
-String _timeText(Drawing d, PaneSpace s) {
-  final [from, to, ...] = d.anchors;
+String _timeText(PaneSpace s, Anchor from, Anchor to) {
   final ms = to.time - from.time;
   if (!ms.isFinite) return barsText(s, from, to);
   final m = (ms.abs() / 60000).floor();
@@ -42,6 +41,11 @@ String _timeText(Drawing d, PaneSpace s) {
   ];
   return '${barsText(s, from, to)}, ${ms < 0 ? '-' : ''}${parts.join(' ')}';
 }
+
+/// The way between two anchors, in two lines: `2.00 (4.00%), 20.0 pips` and
+/// `10 bars, 1d 2h`.
+String measureText(PaneSpace s, Anchor from, Anchor to) =>
+    '${changeText(s, from.price, to.price)}\n${_timeText(s, from, to)}';
 
 List<Shape> _acrossArrow(Pt a, Pt b) {
   final y = (a.y + b.y) / 2;
@@ -81,19 +85,18 @@ List<Shape> _dateRange(Drawing d, PaneSpace s) {
     Segment(a, (x: a.x, y: b.y)),
     Segment((x: b.x, y: a.y), b),
     ..._acrossArrow(a, b),
-    _result(a, b, _timeText(d, s)),
+    _result(a, b, _timeText(s, d.anchors[0], d.anchors[1])),
   ];
 }
 
 List<Shape> _datePriceRange(Drawing d, PaneSpace s) {
   final [a, b] = pixels(d, s, 2);
-  final text = '${_priceText(d, s)}\n${_timeText(d, s)}';
   return [
     _between(a, b),
     Polygon([a, (x: b.x, y: a.y), b, (x: a.x, y: b.y)]),
     ..._upArrow(a, b),
     ..._acrossArrow(a, b),
-    _result(a, b, text),
+    _result(a, b, measureText(s, d.anchors[0], d.anchors[1])),
   ];
 }
 

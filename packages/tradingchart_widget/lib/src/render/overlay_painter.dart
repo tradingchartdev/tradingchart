@@ -181,7 +181,8 @@ class OverlayPainter extends CustomPainter {
     }
   }
 
-  /// The drawing being placed, then the selected drawing's handles.
+  /// The drawing being placed, then the selected drawing's handles, both with
+  /// their info box.
   void _drawingOverlay(Canvas canvas, ChartScene scene) {
     final c = controller;
     final p = c.placing.value;
@@ -210,6 +211,9 @@ class OverlayPainter extends CustomPainter {
           _handle(canvas, space.toPixel(a), p.style.lineColor);
         }
       }
+      if (tool != null && p.anchors.length > 1 && infoOf(tool, p) != null) {
+        _shapes.paintInfo(canvas, p, space, c.theme, pane.plot);
+      }
       canvas.restore();
     }
     final id = c.selectedDrawing;
@@ -217,7 +221,7 @@ class OverlayPainter extends CustomPainter {
     if (d == null || !isShown(c, d)) return;
     final pane = scene.paneFor(d.paneId);
     final tool = c.drawingTools[d.tool]!;
-    final space = scene.space(c, pane).fixedIf(tool.paneFixed);
+    final space = scene.space(c, pane, formatPrice).fixedIf(tool.paneFixed);
     canvas
       ..save()
       ..clipRect(pane.plot);
@@ -225,6 +229,10 @@ class OverlayPainter extends CustomPainter {
     for (final a
         in tool.hasHandles ? d.anchors : [d.anchors.first, d.anchors.last]) {
       _handle(canvas, space.toPixel(a), d.style.lineColor);
+    }
+    // One that is always on is painted with the drawing.
+    if (infoOf(tool, d) == false) {
+      _shapes.paintInfo(canvas, d, space, c.theme, pane.plot);
     }
     canvas.restore();
   }

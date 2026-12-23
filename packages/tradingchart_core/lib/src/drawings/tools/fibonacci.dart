@@ -59,7 +59,8 @@ const _zones = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
 /// Price levels are linear in price on every scale, time levels in bars;
 /// circles and arcs are round on screen.
 const fibonacciTools = <DrawingTool>[
-  FunctionTool('fibRetracement', 2, _retracement, levels: _levels),
+  FunctionTool('fibRetracement', 2, _retracement,
+      levels: _levels, props: infoOff),
   FunctionTool('fibExtension', 3, _extension, levels: _extensionLevels),
   FunctionTool('fibChannel', 3, _channel, levels: _levels),
   FunctionTool('fibTimeZones', 2, _timeZones),

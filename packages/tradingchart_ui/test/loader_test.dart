@@ -48,6 +48,15 @@ void main() {
     end();
   });
 
+  testWidgets('the chart has the pip of its symbol', (tester) async {
+    make(TestSource());
+    loader.open(SymbolInfo(id: 'AAA', pip: 0.01), m1);
+    expect(c.pip, 0.01);
+    loader.open(sym('BBB'), m1);
+    expect(c.pip, isNull);
+    end();
+  });
+
   testWidgets('a new timeframe keeps drawings and indicators', (tester) async {
     make(TestSource(timeframesText: ['1', '5']));
     c

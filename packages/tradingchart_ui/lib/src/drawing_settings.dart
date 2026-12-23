@@ -279,6 +279,7 @@ class _SettingsState extends State<_Settings> {
   }
 
   static const _optionNames = {
+    'info': 'Always show price, pips and bars',
     'account': 'Account size',
     'risk': 'Risk (%)',
     'size': 'Size',

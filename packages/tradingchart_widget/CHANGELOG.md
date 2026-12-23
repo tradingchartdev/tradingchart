@@ -1,6 +1,8 @@
 ## 0.3.8
 
 - Indicators can draw zones, marks and texts besides their lines: override `Indicator.shapes`. They are clipped to the pane, leave the automatic scale alone, and a click on one finds its indicator.
+- An info box on lines, arrows, rectangles, parallel channels and Fibonacci retracements: price change, percent, pips, bars and time, while the drawing is placed, dragged or selected, or always with its `info` setting. The info line always has it, now on a background that keeps it readable over the bars.
+- `TradingChartController.pip`: the price of one pip, such as 0.0001 for EURUSD.
 
 ## 0.3.7
 

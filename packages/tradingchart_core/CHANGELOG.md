@@ -2,6 +2,8 @@
 
 - `Indicator.shapes` and `shapeStyle`: an indicator can draw zones, marks and texts with the shapes of the drawing tools.
 - `Segment.width`: a line of a shape with its own thickness.
+- `SymbolInfo.pip` and `PaneSpace.pip`: the price of one pip. Texts that measure then show pips too.
+- `measureText`: price change, percent, pips, bars and time between two anchors. Tools with a `bool` setting named `info` have a box with it; the info line's own text is now that box.
 
 ## 0.3.6
 

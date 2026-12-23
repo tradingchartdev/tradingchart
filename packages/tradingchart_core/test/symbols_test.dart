@@ -94,6 +94,14 @@ void main() {
     expect(() => SymbolInfo(id: ''), throwsArgumentError);
     expect(() => SymbolInfo(id: 'X', name: ''), throwsArgumentError);
     expect(() => SymbolInfo(id: 'X', precision: -1), throwsArgumentError);
+    final pip = SymbolInfo(id: 'X', pip: 0.0001);
+    expect(SymbolInfo.fromJson(pip.toJson()), pip);
+    expect(pip, isNot(SymbolInfo(id: 'X')));
+    expect(SymbolInfo(id: 'X').toJson().containsKey('pip'), isFalse);
+    expect(SymbolInfo.fromJson({'id': 'X', 'pip': 1}).pip, 1);
+    expect(() => SymbolInfo.fromJson({'id': 'X', 'pip': 0}),
+        throwsFormatException);
+    expect(() => SymbolInfo(id: 'X', pip: double.nan), throwsArgumentError);
   });
 
   test('quote changes', () {

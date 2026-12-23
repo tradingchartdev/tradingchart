@@ -23,7 +23,7 @@ const shapeTools = <DrawingTool>[
       placement: ToolPlacement.freehand,
       hasHandles: false,
       defaultStyle: DrawingStyle(lineColor: 0x66F2C94C, lineWidth: 20)),
-  FunctionTool('arrow', 2, _arrow),
+  FunctionTool('arrow', 2, _arrow, props: infoOff),
 ];
 
 /// The first two anchors are the centre line, the third sets the half width.
@@ -118,6 +118,8 @@ final class RectangleTool extends DrawingTool {
   String get type => 'rectangle';
   @override
   int get anchorCount => 2;
+  @override
+  Map<String, Object?> get defaultProps => infoOff;
 
   @override
   List<Shape> build(Drawing d, PaneSpace space) {

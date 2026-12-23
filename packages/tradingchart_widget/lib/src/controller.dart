@@ -160,6 +160,21 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Increments on every [setBars]: a new data set.
   int get epoch => _epoch;
 
+  double? _pip;
+
+  /// Price of one pip of the symbol, such as 0.0001 for EURUSD. Drawings that
+  /// measure then show pips too. Null, as at first: no pips. Throws
+  /// [ArgumentError] for a size that is not above 0.
+  double? get pip => _pip;
+  set pip(double? value) {
+    if (value == _pip) return;
+    if (value != null && !(value > 0 && value.isFinite)) {
+      throw ArgumentError.value(value, 'pip', 'must be above 0');
+    }
+    _pip = value;
+    notifyListeners();
+  }
+
   ChartTheme get theme => _theme;
   set theme(ChartTheme value) {
     if (value == _theme) return;

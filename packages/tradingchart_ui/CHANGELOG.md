@@ -2,6 +2,7 @@
 
 - More tabs in the indicator window: `indicatorTabs` on `TradingTerminal`, `TradingChartScaffold` and `ChartTopBar`, or `tabs` on `IndicatorPicker`. The search and the favourites go over all of them.
 - `indicatorBadges`: a short mark after an indicator's name, such as NEW or BETA.
+- Drawings that have an info box can always show it: settings, Options. With `SymbolInfo.pip` it counts pips.
 
 ## 0.7.5
 
