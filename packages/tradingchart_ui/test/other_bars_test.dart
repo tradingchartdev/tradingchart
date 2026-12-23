@@ -173,6 +173,39 @@ void main() {
     end();
   });
 
+  testWidgets('no more tries for an indicator that is gone', (tester) async {
+    final s = _NoLookup();
+    make(s);
+    c.addIndicator(Follows('BBB'));
+    main.open(sym('AAA'), m1);
+    await settle(tester);
+    expect(s.tries, 1);
+    c.removeIndicator(Follows('BBB').id);
+    await settle(tester);
+    s.answer.completeError('down');
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 65));
+    expect(s.tries, 1);
+    end();
+  });
+
+  testWidgets('the same indicator put back keeps the other bars',
+      (tester) async {
+    make(answering());
+    final x = Follows('BBB');
+    c.addIndicator(x);
+    main.open(sym('AAA'), m1);
+    await settle(tester);
+    c.removeIndicator(x.id);
+    c.addIndicator(x);
+    await settle(tester);
+    expect(at(0, 50), closeTo(660, 2));
+    c.applyTemplate(c.template);
+    await settle(tester);
+    expect(at(0, 50), closeTo(660, 2));
+    end();
+  });
+
   testWidgets('in a replay the later bars are there, but are not computed',
       (tester) async {
     make(answering());
@@ -205,6 +238,16 @@ void main() {
     expect(changes.hasListener, isFalse);
     await changes.close();
   });
+}
+
+class _NoLookup extends TestSource {
+  final answer = Completer<List<SymbolInfo>>();
+  int tries = 0;
+  @override
+  Future<List<SymbolInfo>> lookup(List<String> ids) {
+    tries++;
+    return answer.future;
+  }
 }
 
 class _Told extends Follows {

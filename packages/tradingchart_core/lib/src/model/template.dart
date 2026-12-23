@@ -93,8 +93,10 @@ final class ChartTemplate {
         if (!saved.remove(i.id)) i
     ];
     for (final old in saved) {
-      final k =
-          free.indexWhere((i) => old.startsWith('${i.toJson()['type']}_'));
+      final k = free.indexWhere((i) {
+        final type = i.toJson()['type'];
+        return old == type || old.startsWith('${type}_');
+      });
       if (k >= 0) names[old] = free.removeAt(k).id;
     }
     if (names.isEmpty) return panes;

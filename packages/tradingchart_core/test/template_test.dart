@@ -103,6 +103,8 @@ void main() {
     expect(t.panes.main.indicatorIds, [a, sma]);
     expect(t.panes.paneOf(b)!.hidden, {b});
     expect(() => read(['ema_20', sma, 'wma_50']), throwsFormatException);
+    // Saved when the average had no settings that count.
+    expect(read(['ema', sma, b]).panes.main.indicatorIds, [a, sma]);
   });
 
   test('template v2 with bad panes or duplicate ids throws', () {

@@ -67,7 +67,6 @@ final class OtherBars {
       for (var k = 0; k < controller.indicatorCount; k++)
         controller.indicatorAt(k)
     ];
-    final had = chart == _chart ? _seen : const <Indicator>[];
     _chart = chart;
     _seen = now;
     final wanted = {
@@ -85,7 +84,7 @@ final class OtherBars {
       _lines[key] = _Line();
     }
     for (final x in now) {
-      if (!had.any((h) => identical(h, x))) _give(x);
+      _give(x); // also one put back: the controller forgot its bars
     }
     for (final MapEntry(:key, value: line) in _lines.entries) {
       _reach(key, line);
@@ -116,6 +115,7 @@ final class OtherBars {
         if (_closed) return;
         onError(e, stack);
         for (final MapEntry(:key, value: line) in lines.entries) {
+          if (line.closed) continue;
           line.again = Timer(_again, () => _start({key: line}));
         }
         return;

@@ -689,12 +689,15 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     t.indicators.forEach(_checkOutputs);
     final error = t.panes.check(ids);
     if (error != null) throw ArgumentError('template panes: $error');
+    final others = {for (final a in _active) a.indicator: a.others};
     for (final a in _active) {
       a.close();
     }
     _active
       ..clear()
-      ..addAll(t.indicators.map(_activate));
+      ..addAll([
+        for (final x in t.indicators) _activate(x)..others = others[x],
+      ]);
     _active.forEach(_recompute);
     _replacePanes(t.panes);
     _keepChoice();
