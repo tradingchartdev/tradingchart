@@ -111,6 +111,9 @@ class TradingChartState extends State<TradingChart>
   VelocityTracker? _velocity;
   Timer? _longPress;
   bool _scrubbing = false;
+
+  /// The finger went down while the crosshair of a long press shows.
+  bool _held = false;
   bool _moved = false;
   Offset _downPos = Offset.zero;
   double? _pinchDistance;
@@ -383,6 +386,8 @@ class TradingChartState extends State<TradingChart>
       ChartFrame.of(_size, [for (final p in _c.panes.panes) p.weight]);
 
   void _hover(PointerHoverEvent e) {
+    // Browsers send one when a finger lifts; it would leave a crosshair.
+    if (e.kind == PointerDeviceKind.touch) return;
     _c.crosshair.value = e.localPosition;
     if (_c.placing.value != null) _input.hover(e.localPosition, _scene);
     final f = _frame;
@@ -424,6 +429,9 @@ class TradingChartState extends State<TradingChart>
     _c.setScale(panes[j].id, panes[j].scale.manual(r.min, r.max));
   }
 
+  Offset _onPlot(Offset p) => Offset(p.dx.clamp(0, _plotWidth),
+      p.dy.clamp(0, math.max(0, _frame.panes.last.bottom - 1)));
+
   void _setViewport(ChartViewport v) {
     _c.viewport.value = v.clamp(_c.bars.length, _plotWidth);
     _maybeLoadHistory(_plotWidth);
@@ -445,6 +453,7 @@ class TradingChartState extends State<TradingChart>
       _drawPointer = null;
     }
     if (_pointers.length == 1) {
+      _held = false;
       final d = _frame.dividerAt(e.localPosition.dy);
       if (d != null) {
         _resizing = d;
@@ -461,6 +470,9 @@ class TradingChartState extends State<TradingChart>
         _moved = false;
         return;
       }
+      final touch = e.kind == PointerDeviceKind.touch;
+      if (touch && _c.activeTool != null) _c.crosshair.value = null;
+      _held = touch && _c.crosshair.value != null;
       if (widget.onPickBar == null && _input.down(e, _scene)) {
         _drawPointer = e.pointer;
         return;
@@ -474,7 +486,7 @@ class TradingChartState extends State<TradingChart>
       if (e.kind == PointerDeviceKind.touch && _c.activeTool == null) {
         _longPress = Timer(kLongPressTimeout, () {
           _scrubbing = true;
-          _c.crosshair.value = _pointers.values.first;
+          _c.crosshair.value = _onPlot(_pointers.values.first);
         });
       }
     } else {
@@ -519,12 +531,17 @@ class TradingChartState extends State<TradingChart>
     }
     _velocity?.addPosition(e.timeStamp, e.localPosition);
     if (_scrubbing) {
-      _c.crosshair.value = e.localPosition;
+      _c.crosshair.value = _onPlot(e.localPosition);
       return;
     }
     if ((e.localPosition - _downPos).distance > kTouchSlop) {
       _moved = true;
       _longPress?.cancel();
+    }
+    if (_held) {
+      final at = _c.crosshair.value;
+      if (_moved && at != null) _c.crosshair.value = _onPlot(at + e.delta);
+      return;
     }
     if (e.kind == PointerDeviceKind.mouse) _c.crosshair.value = e.localPosition;
     if (_moved) _setViewport(_vp.pan(e.delta.dx));
@@ -563,8 +580,7 @@ class TradingChartState extends State<TradingChart>
     }
     _pinchDistance = null;
     if (_scrubbing) {
-      _scrubbing = false;
-      _c.crosshair.value = null;
+      _scrubbing = false; // the crosshair stays until a tap
       return;
     }
     if (e is! PointerUpEvent) return;
@@ -572,11 +588,15 @@ class TradingChartState extends State<TradingChart>
       _tap(e);
       return;
     }
+    if (_held) return;
     final v = _velocity?.getVelocity().pixelsPerSecond.dx ?? 0;
     if (v.abs() > 100) _startFling(v);
   }
 
   void _tap(PointerUpEvent e) {
+    final held = _held;
+    if (held) _c.crosshair.value = null;
+    _held = false;
     final pick = widget.onPickBar;
     if (pick != null && _frame.paneAt(e.localPosition) != null) {
       _lastTapMs = -1000;
@@ -584,6 +604,7 @@ class TradingChartState extends State<TradingChart>
       if (i != null) pick(_c.bars.time(i).toInt());
       return;
     }
+    if (held) return;
     final now = e.timeStamp.inMilliseconds;
     final isDouble =
         now - _lastTapMs < 300 && (e.localPosition - _lastTapPos).distance < 20;

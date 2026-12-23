@@ -516,6 +516,17 @@ void main() {
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));
 
+  testWidgets('phone: another chart takes the crosshair away', (tester) async {
+    t.save('r1,1', five);
+    await t.open(tester, null, size: phone);
+    await tester.longPressAt(t.middle(tester, 0));
+    await tester.pump();
+    expect(t.chart(tester, 0).crosshair.value, isNotNull);
+    await t.press(tester, 1);
+    expect(t.chart(tester, 0).crosshair.value, isNull);
+    expect(t.chart(tester, 1).crosshair.value, isNull);
+  });
+
   testWidgets('phone: a finger can drag the line between two charts',
       (tester) async {
     t.save('r1,1', ['AAA', 'BBB']);

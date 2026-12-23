@@ -359,6 +359,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final from = _active.controller, to = _cells[i].controller;
     final tool = from.activeTool;
     from
+      ..crosshair.value = null // one of a long press
       ..cancelDrawing()
       ..select(null);
     to

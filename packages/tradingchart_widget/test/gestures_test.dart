@@ -55,17 +55,79 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('long press shows the crosshair until release', (tester) async {
+  testWidgets('a finger that scrolls or taps leaves no crosshair',
+      (tester) async {
     final c = await pump(tester);
-    final g = await tester.startGesture(const Offset(300, 120));
+    // Browsers report a finger that lifts as one that hovers.
+    Future<void> leaves(Offset at) async {
+      await tester.sendEventToBinding(
+          PointerHoverEvent(kind: PointerDeviceKind.touch, position: at));
+      await tester.pumpAndSettle();
+      expect(c.crosshair.value, isNull);
+    }
+
+    await tester.dragFrom(const Offset(400, 200), const Offset(100, 0));
+    await leaves(const Offset(500, 200));
+    await tester.tapAt(const Offset(300, 200));
+    await leaves(const Offset(300, 200));
+  });
+
+  testWidgets('touch: a long press shows the crosshair until the next tap',
+      (tester) async {
+    final c = await pump(tester);
+    var g = await tester.startGesture(const Offset(300, 120));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.crosshair.value, const Offset(300, 120));
     await g.moveTo(const Offset(320, 130));
     expect(c.crosshair.value, const Offset(320, 130));
-    final right = c.viewport.value.rightIndex;
+    final view = c.viewport.value;
     await g.up();
+    expect(c.crosshair.value, const Offset(320, 130));
+
+    // A drag anywhere moves it, so the finger is not over the bar.
+    g = await tester.startGesture(const Offset(500, 300));
+    await g.moveBy(const Offset(-30, 0));
+    await g.moveBy(const Offset(-20, 10));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(c.crosshair.value, const Offset(270, 140));
+    expect(c.viewport.value, view, reason: 'no pan, no fling');
+    g = await tester.startGesture(const Offset(300, 300));
+    await g.moveBy(const Offset(600, 0));
+    await g.up();
+    expect(c.crosshair.value!.dx, inInclusiveRange(plotWidth - 1, plotWidth),
+        reason: 'it stays on the chart');
+
+    await tester.tapAt(const Offset(500, 300));
     expect(c.crosshair.value, isNull);
-    expect(c.viewport.value.rightIndex, right); // no pan while scrubbing
+    // That was not the first of two taps.
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
+    await tester.tapAt(const Offset(500, 300));
+    await tester.pump();
+    expect(c.viewport.value.rightIndex, 100);
+    // And a drag pans again.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.dragFrom(const Offset(300, 200), const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(c.viewport.value.rightIndex, lessThan(100));
+    expect(c.crosshair.value, isNull);
+  });
+
+  testWidgets('touch: two fingers zoom while the crosshair shows',
+      (tester) async {
+    final c = await pump(tester);
+    await tester.longPressAt(const Offset(300, 120));
+    final a = await tester.startGesture(const Offset(300, 100), pointer: 11);
+    final b = await tester.startGesture(const Offset(400, 100), pointer: 12);
+    await b.moveTo(const Offset(500, 100));
+    await a.up();
+    await b.up();
+    expect(c.viewport.value.barSpacing, greaterThan(8));
+    expect(c.crosshair.value, const Offset(300, 120));
+    c.startDrawing('trendLine');
+    await tester.tapAt(const Offset(300, 200));
+    expect(c.crosshair.value, isNull, reason: 'now it is about the drawing');
+    expect(c.placedAnchors, 1);
   });
 
   testWidgets('double tap scrolls to the last bar', (tester) async {
