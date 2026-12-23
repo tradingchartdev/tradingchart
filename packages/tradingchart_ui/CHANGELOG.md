@@ -1,3 +1,7 @@
+## 0.7.2
+
+- Top bar: the symbol on the left, the tools on the right. Computers and tablets show every button, without a menu. On phones those that do not fit are behind three dots, and nothing is cut off.
+
 ## 0.7.1
 
 - Phones show all charts of a split at once, up to 3, instead of one with a button for each. "Maximize" makes one fill the screen. In a narrow window on a computer 4 and 5 charts still take turns.

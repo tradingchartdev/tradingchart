@@ -57,3 +57,20 @@ Future<void> pumpUi(WidgetTester tester, Widget child,
 Finder button(String label) =>
     find.byWidgetPredicate((w) => w is UiButton && w.label == label,
         description: 'button "$label"');
+
+/// Presses [label] in the top bar, or in its menu when it did not fit.
+Future<void> fromBar(WidgetTester tester, String label) async {
+  await tester.pumpAndSettle();
+  Finder inBar(String l) =>
+      find.descendant(of: find.byType(ChartTopBar), matching: button(l));
+  if (inBar(label).evaluate().isEmpty) {
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    final item = find.text(label).last;
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+  } else {
+    await tester.tap(inBar(label));
+  }
+  await tester.pumpAndSettle();
+}

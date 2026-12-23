@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
@@ -14,8 +15,9 @@ import 'ui_theme.dart';
 /// A timeframe to pick; [label] is shown as it is.
 typedef ChartTimeframe = ({String label, Duration interval});
 
-/// Symbol, timeframe, chart type, indicators, undo and redo, and a menu.
-class ChartTopBar extends StatelessWidget {
+/// The symbol on the left; timeframe, chart type, indicators and the other
+/// tools on the right. What does not fit is in a menu behind three dots.
+class ChartTopBar extends StatefulWidget {
   const ChartTopBar({
     super.key,
     required this.controller,
@@ -57,15 +59,15 @@ class ChartTopBar extends StatelessWidget {
   /// it. Null: none.
   final VoidCallback? onInstruments;
 
-  /// A button to compare symbols, after [title]; on phones in the menu.
+  /// A button to compare symbols, after [title].
   /// Null: none.
   final VoidCallback? onCompare;
 
-  /// A button for a bar replay, after the indicators; on phones in the menu.
+  /// A button for a bar replay, after the indicators.
   /// Null: none.
   final VoidCallback? onReplay;
 
-  /// Settings in the menu, such as [showChartSettings]. Null: none.
+  /// A button for settings, such as [showChartSettings]. Null: none.
   final VoidCallback? onSettings;
 
   /// The user wants the other look, light or dark. Default: the controller
@@ -78,9 +80,22 @@ class ChartTopBar extends StatelessWidget {
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
 
-  /// The app's own buttons, before the menu.
+  /// The app's own buttons. They are always in the bar.
   final List<Widget> actions;
 
+  @override
+  State<ChartTopBar> createState() => _ChartTopBarState();
+}
+
+/// Something the bar or its menu offers. [onTap] gets the context of what was
+/// pressed: menus open there.
+typedef _Tool = ({
+  String label,
+  UiIconData icon,
+  void Function(BuildContext context)? onTap
+});
+
+class _ChartTopBarState extends State<ChartTopBar> {
   static const _types = <ChartType, (String, UiIconData)>{
     ChartType.bars: ('Bars', UiIcons.bars),
     ChartType.candles: ('Candles', UiIcons.candles),
@@ -103,10 +118,15 @@ class ChartTopBar extends StatelessWidget {
     ScaleMode.indexed: 'Indexed',
   };
 
+  TradingChartController get _c => widget.controller;
+  bool get _dark => widget.dark ?? isDarkLook(_c.theme);
+
+  /// Widths of what is always there, by place.
+  final _widths = <int, double>{};
+
   void _priceScale(BuildContext context) {
-    final s = controller.panes.main.scale;
-    void set(PriceScaleSettings next) =>
-        controller.setScale(PaneLayout.mainId, next);
+    final s = _c.panes.main.scale;
+    void set(PriceScaleSettings next) => _c.setScale(PaneLayout.mainId, next);
     showUiMenu(context, items: [
       for (final MapEntry(key: mode, value: name) in _scales.entries)
         UiMenuItem(name,
@@ -119,146 +139,255 @@ class ChartTopBar extends StatelessWidget {
     ]);
   }
 
-  void _more(BuildContext context) {
-    final dark = this.dark ?? isDarkLook(controller.theme);
-    showUiMenu(context, items: [
-      if (onCompare != null && uiIsPhone(context))
-        UiMenuItem('Compare', icon: UiIcons.plus, onTap: onCompare),
-      if (onReplay != null && uiIsPhone(context))
-        UiMenuItem('Replay', icon: UiIcons.replay, onTap: onReplay),
-      if (uiIsPhone(context))
-        UiMenuItem('Redo',
-            icon: UiIcons.redo,
-            onTap: controller.canRedo ? controller.redo : null),
-      UiMenuItem('Price scale',
-          icon: UiIcons.scale, onTap: () => _priceScale(context)),
-      UiMenuItem(dark ? 'Light' : 'Dark',
-          icon: UiIcons.sun,
-          onTap: onThemeSwitch ??
-              () =>
-                  controller.theme = dark ? ChartTheme.light : ChartTheme.dark),
-      UiMenuItem('Object tree',
-          icon: UiIcons.tree,
-          onTap: () => showObjectTree(context, controller: controller)),
-      if (onSettings != null)
-        UiMenuItem('Settings', icon: UiIcons.gear, onTap: onSettings),
-    ]);
+  void _chartType(BuildContext context) => showUiMenu(context, items: [
+        for (final MapEntry(key: t, value: (name, icon)) in _types.entries)
+          UiMenuItem(name,
+              icon: icon,
+              checked: t == _c.chartType,
+              onTap: () => _c.chartType = t),
+      ]);
+
+  /// Those that leave the bar last come first.
+  List<_Tool> get _byImportance {
+    void Function(BuildContext)? plain(VoidCallback? f) =>
+        f == null ? null : (_) => f();
+    return [
+      (
+        label: 'Indicators',
+        icon: UiIcons.indicators,
+        onTap: (context) => showIndicatorPicker(context,
+            controller: _c, prefs: widget.prefs, entries: widget.indicators)
+      ),
+      (label: 'Chart type', icon: _types[_c.chartType]!.$2, onTap: _chartType),
+      (
+        label: 'Undo',
+        icon: UiIcons.undo,
+        onTap: plain(_c.canUndo ? _c.undo : null)
+      ),
+      if (widget.onCompare case final f?)
+        (label: 'Compare', icon: UiIcons.plus, onTap: plain(f)),
+      if (widget.onReplay case final f?)
+        (label: 'Replay', icon: UiIcons.replay, onTap: plain(f)),
+      (
+        label: 'Redo',
+        icon: UiIcons.redo,
+        onTap: plain(_c.canRedo ? _c.redo : null)
+      ),
+      if (widget.onSettings case final f?)
+        (label: 'Settings', icon: UiIcons.gear, onTap: plain(f)),
+      (
+        label: _dark ? 'Light' : 'Dark',
+        icon: UiIcons.sun,
+        onTap: plain(widget.onThemeSwitch ??
+            () => _c.theme = _dark ? ChartTheme.light : ChartTheme.dark)
+      ),
+      (label: 'Price scale', icon: UiIcons.scale, onTap: _priceScale),
+    ];
   }
 
-  /// Menus open under the button they belong to.
-  Widget _menu(String label, void Function(BuildContext) open,
-          {UiIconData? icon, Widget? child, bool showLabel = false}) =>
-      Builder(
-          builder: (context) => UiButton(
-              label: label,
-              icon: icon,
-              showLabel: showLabel,
-              onTap: () => open(context),
-              child: child));
+  /// Their order on the screen; [widget.actions] come after the fifth.
+  static const _places = [
+    'Chart type', 'Indicators', 'Replay', 'Undo', 'Redo', //
+    'Price scale', 'Light', 'Dark', 'Settings',
+  ];
+
+  static const _symbolStyle =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+
+  static Widget _pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10), child: child);
+
+  Widget _button(_Tool t, {bool showLabel = false}) => Builder(
+      builder: (context) => UiButton(
+          label: t.label,
+          icon: t.icon,
+          showLabel: showLabel,
+          onTap: switch (t.onTap) {
+            null => null,
+            final open => () => open(context),
+          }));
+
+  /// A part whose width only the layout knows.
+  Widget _measured(int place, List<Widget> children) => _Measured(
+      onWidth: (w) {
+        if (mounted && _widths[place] != w) setState(() => _widths[place] = w);
+      },
+      child: Row(mainAxisSize: MainAxisSize.min, children: children));
+
+  /// What the label of the indicators adds to their icon.
+  double _labelWidth(BuildContext context, double side) {
+    final painter = TextPainter(
+        text: TextSpan(
+            text: uiTr(context, 'Indicators'),
+            style: DefaultTextStyle.of(context).style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context))
+      ..layout();
+    final w = painter.width.ceilToDouble();
+    painter.dispose();
+    return w + 46 - side;
+  }
+
+  Widget _bar(BuildContext context, double width) {
+    final side = uiIsPhone(context) ? 44.0 : 34.0;
+    final tools = _byImportance;
+    final room = width - _widths.values.fold(0.0, (a, b) => a + b);
+    final all = room >= tools.length * side;
+    final shown = {
+      for (final t in all
+          ? tools
+          : tools.take(((room - side) / side).floor().clamp(0, tools.length)))
+        t.label: t
+    };
+    final label =
+        all && room >= tools.length * side + _labelWidth(context, side);
+    List<Widget> buttons(Iterable<String> names) => [
+          for (final name in names)
+            if (shown[name] case final t?)
+              _button(t, showLabel: label && name == 'Indicators'),
+        ];
+    return Row(children: [
+      Expanded(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: width - (all ? 0 : side)),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _measured(0, _symbol(context)),
+                    ...buttons(const ['Compare']),
+                  ]),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _measured(1, _timeframe(context)),
+                    ...buttons(_places.take(5)),
+                    _measured(2, widget.actions),
+                    ...buttons(_places.skip(5)),
+                  ]),
+                ]),
+          ),
+        ),
+      ),
+      if (!all)
+        _button((
+          label: 'More',
+          icon: UiIcons.more,
+          onTap: (context) => showUiMenu(context, items: [
+                for (final t in tools)
+                  if (!shown.containsKey(t.label))
+                    UiMenuItem(t.label,
+                        icon: t.icon,
+                        onTap: switch (t.onTap) {
+                          null => null,
+                          final open => () => open(context),
+                        }),
+                // Not in the bar: the drawing toolbar has it too.
+                UiMenuItem('Object tree',
+                    icon: UiIcons.tree,
+                    onTap: () => showObjectTree(context, controller: _c)),
+              ])
+        )),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
-    final phone = uiIsPhone(context);
-    final current = timeframes.where((t) => t.interval == timeframe);
-    final symbol = Text(title,
-        maxLines: 1,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600));
-    Widget pad(Widget child) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10), child: child);
-    final left = [
-      if (onInstruments case final open?)
-        UiButton(
-            label: 'Instruments',
-            onTap: open,
-            child: pad(Row(mainAxisSize: MainAxisSize.min, children: [
-              UiIcon(UiIcons.list, size: 18, color: c.text),
-              if (title.isNotEmpty && onTitle == null) ...[
-                const SizedBox(width: 8),
-                symbol
-              ],
-            ]))),
-      if (onTitle case final find?)
-        UiButton(
-            label: 'Symbol search',
-            onTap: find,
-            child: pad(title.isEmpty
-                ? UiIcon(UiIcons.search, size: 18, color: c.text)
-                : symbol))
-      else if (title.isNotEmpty && onInstruments == null)
-        pad(symbol),
-      if (onCompare != null && !phone)
-        UiButton(label: 'Compare', icon: UiIcons.plus, onTap: onCompare),
-      if (timeframeBuilder case final build?)
-        Builder(builder: build)
-      else if (timeframes.isNotEmpty)
-        _menu(
-            'Timeframe',
-            (context) => showUiMenu(context, width: 140, items: [
-                  for (final t in timeframes)
-                    UiMenuItem(t.label,
-                        translated: true,
-                        checked: t.interval == timeframe,
-                        onTap: () => onTimeframe?.call(t.interval)),
-                ]),
-            child: pad(current.isEmpty
-                ? Text(uiTr(context, 'Timeframe'))
-                : Text(current.first.label))),
-      UiSelect(
-        listenable: controller,
-        select: () => controller.chartType,
-        builder: (context, type) => _menu(
-            'Chart type',
-            (context) => showUiMenu(context, items: [
-                  for (final MapEntry(key: t, value: (name, icon))
-                      in _types.entries)
-                    UiMenuItem(name,
-                        icon: icon,
-                        checked: t == type,
-                        onTap: () => controller.chartType = t),
-                ]),
-            icon: _types[type]!.$2),
-      ),
-      UiButton(
-          label: 'Indicators',
-          icon: UiIcons.indicators,
-          showLabel: !phone,
-          onTap: () => showIndicatorPicker(context,
-              controller: controller, prefs: prefs, entries: indicators)),
-      if (onReplay != null && !phone)
-        UiButton(label: 'Replay', icon: UiIcons.replay, onTap: onReplay),
-      UiSelect(
-        listenable: controller,
-        select: () => (controller.canUndo, controller.canRedo),
-        builder: (context, can) =>
-            Row(mainAxisSize: MainAxisSize.min, children: [
-          UiButton(
-              label: 'Undo',
-              icon: UiIcons.undo,
-              onTap: can.$1 ? controller.undo : null),
-          if (!phone)
-            UiButton(
-                label: 'Redo',
-                icon: UiIcons.redo,
-                onTap: can.$2 ? controller.redo : null),
-        ]),
-      ),
-      ...actions,
-    ];
     return DecoratedBox(
       decoration: BoxDecoration(
           color: c.background,
           border: Border(bottom: BorderSide(color: c.border))),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-        child: Row(children: [
-          Expanded(
-            child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal, child: Row(children: left)),
-          ),
-          _menu('More', _more, icon: UiIcons.more),
-        ]),
+        child: UiSelect(
+          listenable: _c,
+          select: () => (_c.chartType, _c.canUndo, _c.canRedo, _dark),
+          builder: (_, __) => LayoutBuilder(
+              builder: (context, box) => _bar(context, box.maxWidth)),
+        ),
       ),
     );
+  }
+
+  List<Widget> _symbol(BuildContext context) {
+    final c = UiColors.of(context);
+    final title = widget.title, onTitle = widget.onTitle;
+    final symbol = Text(title, maxLines: 1, style: _symbolStyle);
+    return [
+      if (widget.onInstruments case final open?)
+        UiButton(
+            label: 'Instruments',
+            onTap: open,
+            child: _pad(Row(mainAxisSize: MainAxisSize.min, children: [
+              UiIcon(UiIcons.list, size: 18, color: c.text),
+              if (title.isNotEmpty && onTitle == null) ...[
+                const SizedBox(width: 8),
+                symbol
+              ],
+            ]))),
+      if (onTitle != null)
+        UiButton(
+            label: 'Symbol search',
+            onTap: onTitle,
+            child: _pad(title.isEmpty
+                ? UiIcon(UiIcons.search, size: 18, color: c.text)
+                : symbol))
+      else if (title.isNotEmpty && widget.onInstruments == null)
+        _pad(symbol),
+    ];
+  }
+
+  List<Widget> _timeframe(BuildContext context) {
+    final current =
+        widget.timeframes.where((t) => t.interval == widget.timeframe);
+    return [
+      if (widget.timeframeBuilder case final build?)
+        Builder(builder: build)
+      else if (widget.timeframes.isNotEmpty)
+        Builder(
+            builder: (context) => UiButton(
+                label: 'Timeframe',
+                onTap: () => showUiMenu(context, width: 140, items: [
+                      for (final t in widget.timeframes)
+                        UiMenuItem(t.label,
+                            translated: true,
+                            checked: t.interval == widget.timeframe,
+                            onTap: () => widget.onTimeframe?.call(t.interval)),
+                    ]),
+                child: _pad(current.isEmpty
+                    ? Text(uiTr(context, 'Timeframe'))
+                    : Text(current.first.label)))),
+    ];
+  }
+}
+
+/// Tells how wide its child is, after the frame.
+class _Measured extends SingleChildRenderObjectWidget {
+  const _Measured({required this.onWidth, required super.child});
+
+  final ValueChanged<double> onWidth;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasured(onWidth);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasured box) =>
+      box.onWidth = onWidth;
+}
+
+class _RenderMeasured extends RenderProxyBox {
+  _RenderMeasured(this.onWidth);
+
+  ValueChanged<double> onWidth;
+  double? _told;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.width == _told) return;
+    final width = _told = size.width;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onWidth(width));
   }
 }

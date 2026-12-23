@@ -180,19 +180,12 @@ void main() {
       await tester.pumpAndSettle();
       c.addDrawing(sample(c, 'trendLine'));
       await tester.pump();
-      await tester.ensureVisible(button('Undo'));
-      await tester.tap(button('Undo'));
-      await tester.pump();
+      await fromBar(tester, 'Undo');
       expect(c.drawings.value.drawings, isEmpty);
-      if (size == phone) {
-        await choose(tester, 'More', 'Redo');
-      } else {
-        await tester.tap(button('Redo'));
-        await tester.pump();
-      }
+      await fromBar(tester, 'Redo');
       expect(c.drawings.value.drawings, hasLength(1));
       Future<void> scale(String item) async {
-        await choose(tester, 'More', 'Price scale');
+        await fromBar(tester, 'Price scale');
         await tester.tap(row(item));
         await tester.pumpAndSettle();
       }
@@ -201,12 +194,124 @@ void main() {
       await scale('Inverted');
       expect((c.panes.main.scale.mode, c.panes.main.scale.inverted),
           (ScaleMode.log, true));
-      await choose(tester, 'More', 'Light');
+      await fromBar(tester, 'Light');
       expect(c.theme, ChartTheme.light);
-      await choose(tester, 'More', 'Object tree');
+      if (size == phone) {
+        await choose(tester, 'More', 'Object tree');
+      } else {
+        await tester.tap(button('Object tree'));
+        await tester.pumpAndSettle();
+      }
       expect(find.byType(ObjectTree), findsOneWidget);
     });
   }
+
+  Future<void> bar(WidgetTester tester, double width,
+          {String title = 'EURUSD', double textScale = 1}) =>
+      pumpUi(
+          tester,
+          Column(children: [
+            ChartTopBar(
+                controller: c,
+                prefs: ValueNotifier(const ChartUiPrefs()),
+                title: title,
+                onTitle: () {},
+                onInstruments: () {},
+                onCompare: () {},
+                onReplay: () {},
+                timeframes: const [
+                  (label: '15m', interval: Duration(minutes: 15))
+                ],
+                timeframe: const Duration(minutes: 15),
+                actions: [
+                  UiButton(label: 'Layout', icon: UiIcons.columns, onTap: () {})
+                ])
+          ]),
+          size: Size(width, 700),
+          textScale: textScale);
+
+  const tools = [
+    'Price scale', 'Light', 'Redo', 'Replay', 'Compare', //
+    'Undo', 'Chart type', 'Indicators',
+  ];
+
+  testWidgets('computers and tablets: all on the right, without a menu',
+      (tester) async {
+    for (final width in [744.0, 820.0, 1000.0, 1400.0]) {
+      await bar(tester, width);
+      await tester.pumpAndSettle();
+      final reason = '$width';
+      expect(button('More'), findsNothing, reason: reason);
+      for (final t in tools) {
+        expect(button(t), findsOneWidget, reason: '$t $reason');
+      }
+      expect(tester.getRect(button('Instruments')).left, 4);
+      // Next to the symbol.
+      expect(tester.getRect(button('Compare')).left,
+          closeTo(tester.getRect(button('Symbol search')).right, 1));
+      expect(tester.getRect(button('Light')).right, closeTo(width - 4, 1),
+          reason: reason);
+      expect(tester.getRect(button('Timeframe')).left, greaterThan(200));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('phones: what does not fit is in the menu', (tester) async {
+    final shown = <double, int>{};
+    for (final (width, title, scale) in const [
+      (430.0, 'EURUSD', 1.0),
+      (360.0, 'EURUSD', 1.0),
+      (320.0, 'EURUSD', 1.0),
+      (360.0, '#Bitcoin', 1.0),
+      (360.0, 'EURUSD', 1.3),
+    ]) {
+      final reason = '$width $title $scale';
+      await bar(tester, width, title: title, textScale: scale);
+      await tester.pumpAndSettle();
+      for (final e in find.byType(UiButton).evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        expect(r.left, greaterThanOrEqualTo(0), reason: reason);
+        expect(r.right, lessThanOrEqualTo(width), reason: reason);
+      }
+      expect(tester.getRect(button('More')).right, closeTo(width - 4, 1));
+      expect(tester.getRect(button('Layout')).right,
+          closeTo(tester.getRect(button('More')).left, 1),
+          reason: reason);
+      final out = [
+        for (final t in tools)
+          if (button(t).evaluate().isEmpty) t
+      ];
+      if (title == 'EURUSD' && scale == 1) {
+        shown[width] = tools.length - out.length;
+      }
+      expect(out, tools.take(out.length), reason: 'in this order: $reason');
+      await tester.tap(button('More'));
+      await tester.pumpAndSettle();
+      for (final t in tools) {
+        expect(row(t), out.contains(t) ? findsOneWidget : findsNothing,
+            reason: '$t $reason');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(shown[430]! > shown[360]!, isTrue);
+    expect(shown[360]! > shown[320]!, isTrue);
+  });
+
+  testWidgets('phones: the moved ones work from the menu', (tester) async {
+    await bar(tester, 300);
+    await tester.pumpAndSettle();
+    expect(button('Chart type'), findsNothing);
+    await choose(tester, 'More', 'Chart type');
+    await tester.tap(row('Area'));
+    await tester.pumpAndSettle();
+    expect(c.chartType, ChartType.area);
+    c.addDrawing(sample(c, 'trendLine'));
+    await tester.pump();
+    await choose(tester, 'More', 'Undo');
+    expect(c.drawings.value.drawings, isEmpty);
+    await choose(tester, 'More', 'Indicators');
+    expect(find.byType(IndicatorPicker), findsOneWidget);
+  });
 
   testWidgets('no list, no timeframes', (tester) async {
     await pump(tester, list: false, frames: const []);
@@ -325,7 +430,7 @@ void main() {
 
     check('scaffold');
     for (final b in [
-      'Timeframe', 'Chart type', 'Indicators', 'More', 'Object tree', //
+      'Timeframe', 'Chart type', 'Indicators', 'Price scale', 'Object tree', //
       'Delete all drawings'
     ]) {
       await panel(b, () => tester.tap(button(b)));

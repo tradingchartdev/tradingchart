@@ -118,7 +118,7 @@ saved: the terminal always opens live.
 
 ### Chart settings and time zone
 
-"Settings" in the menu, or a right click on the chart, opens colours, line width, grid, crosshair, text
+The gear in the top bar, or a right click on the chart, opens colours, line width, grid, crosshair, text
 size, price line, countdown, legend and time zone. They are for all charts and are saved with the rest.
 The light and the dark look each keep their own colours. Your own colours are the defaults:
 
@@ -189,7 +189,8 @@ See tradingchart_widget for live prices and history.
 ## Layout
 
 On wide screens the instrument list is on the left, the drawing tools on the right. The symbol
-button hides the list. Under 600 px the list slides over the chart and the tools move to the
+button hides the list. The buttons of the top bar are on the right; those that do not fit are in a menu
+behind three dots. Under 600 px the list slides over the chart and the drawing tools move to the
 bottom. Without `leftBuilder` there is no list.
 
 To build another layout, use the parts: `ChartTopBar`, `DrawingToolbar`, `PlacingBar`,

@@ -264,8 +264,7 @@ void main() {
     setUp(() => t = SplitTester());
 
     Future<void> menu(WidgetTester tester, String item) async {
-      await tap(tester, button('More'));
-      await tap(tester, find.text(item));
+      await fromBar(tester, item);
     }
 
     ChartTheme look(WidgetTester tester, [int i = 0]) =>
@@ -350,9 +349,8 @@ void main() {
       await tap(tester, button('OK'));
       await save(tester);
       await t.restart(tester);
-      await tap(tester, button('More'));
-      expect(find.text('Light'), findsOneWidget, reason: 'dark is on');
-      await tap(tester, find.text('Settings'));
+      expect(button('Light'), findsOneWidget, reason: 'dark is on');
+      await fromBar(tester, 'Settings');
       await tap(tester, button('Reset to default'));
       expect(look(tester), ChartTheme.dark);
     });
@@ -521,9 +519,10 @@ void main() {
     final c = TradingChartController()..setBars(sampleBars(50));
     addTearDown(c.dispose);
     await pumpUi(tester, TradingChartScaffold(controller: c));
-    await tap(tester, button('More'));
-    expect(find.text('Settings'), findsNothing);
-    await tap(tester, find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(button('More'), findsNothing, reason: 'all fit');
+    expect(button('Settings'), findsNothing);
+    await fromBar(tester, 'Light');
     expect(c.theme, ChartTheme.light, reason: 'as before');
     var opened = 0, switched = 0;
     await pumpUi(
@@ -533,10 +532,8 @@ void main() {
             onSettings: () => opened++,
             dark: true,
             onThemeSwitch: () => switched++));
-    await tap(tester, button('More'));
-    await tap(tester, find.text('Settings'));
-    await tap(tester, button('More'));
-    await tap(tester, find.text('Light'));
+    await fromBar(tester, 'Settings');
+    await fromBar(tester, 'Light');
     expect((opened, switched), (1, 1));
     expect(c.theme, ChartTheme.light);
   });
