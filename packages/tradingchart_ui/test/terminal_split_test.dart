@@ -549,6 +549,56 @@ void main() {
     expect(t.chart(tester, 1).viewport.value, isNot(view));
   });
 
+  testWidgets('a drawer under the watchlist: drag, scroll, saved',
+      (tester) async {
+    final drawer = ListView(children: [
+      for (var i = 0; i < 40; i++) SizedBox(height: 30, child: Text('event $i'))
+    ]);
+    const footer = SizedBox(key: ValueKey('footer'), height: 50);
+    final bar = find.byKey(const ValueKey('drawer bar'));
+    double height() => tester.getSize(find.byWidget(drawer)).height;
+    Future<void> open() =>
+        t.open(tester, null, watchlistDrawer: drawer, watchlistFooter: footer);
+    await open();
+    expect(height(), 200);
+    expect(tester.getRect(find.byWidget(drawer)).bottom,
+        tester.getRect(find.byKey(const ValueKey('footer'))).top);
+
+    await tester.drag(bar, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(height(), 300);
+    await tester.drag(find.byWidget(drawer), const Offset(0, -90));
+    await tester.pumpAndSettle();
+    expect(find.text('event 0'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+    t.source = live();
+    await open();
+    expect(height(), 300);
+
+    // Never over the whole list, and never away.
+    await tester.drag(bar, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(WatchlistPanel)).height, 120);
+    await tester.drag(bar, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    expect(height(), 0);
+    expect(bar.hitTestable(), findsOneWidget);
+    await tester.tap(bar);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(bar);
+    await tester.pumpAndSettle();
+    expect(height(), 200);
+
+    // A phone on its side.
+    await t.open(tester, null,
+        size: const Size(740, 200),
+        watchlistDrawer: drawer,
+        watchlistFooter: footer);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the app puts its own things under the watchlist',
       (tester) async {
     var taps = 0;

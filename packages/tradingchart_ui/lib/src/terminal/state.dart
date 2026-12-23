@@ -192,6 +192,7 @@ final class TerminalState {
     this.layouts = const [],
     this.lastLayout = 0,
     this.drawn = const {},
+    this.drawerHeight,
   })  : assert(watchlists.isNotEmpty),
         layout = layout ?? ChartLayout.single,
         active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
@@ -303,6 +304,7 @@ final class TerminalState {
         for (final id in own<List<Object?>>('drawn') ?? const [])
           if (id is String) id
       },
+      drawerHeight: own<num>('drawerHeight')?.toDouble(),
       replaySpeed: own('replaySpeed', Replay.speeds) ?? 1000,
       otherLook: otherLook,
       dark: own('dark'),
@@ -410,6 +412,9 @@ final class TerminalState {
   /// Ids of symbols with drawings, in any layout.
   final Set<String> drawn;
 
+  /// Of the app's own part under the watchlist, once the user dragged it.
+  final double? drawerHeight;
+
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
@@ -433,6 +438,7 @@ final class TerminalState {
     List<SavedLayout>? layouts,
     int? lastLayout,
     Set<String>? drawn,
+    double? drawerHeight,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
@@ -457,6 +463,7 @@ final class TerminalState {
         layouts: layouts ?? this.layouts,
         lastLayout: lastLayout ?? this.lastLayout,
         drawn: drawn ?? this.drawn,
+        drawerHeight: drawerHeight ?? this.drawerHeight,
       );
 
   /// With [id] as the open symbol of [charts] (indexes). Default: of the
@@ -552,5 +559,6 @@ final class TerminalState {
         if (layouts.isNotEmpty) 'layouts': layouts,
         if (lastLayout != 0) 'lastLayout': lastLayout,
         if (drawn.isNotEmpty) 'drawn': [...drawn],
+        if (drawerHeight != null) 'drawerHeight': drawerHeight,
       };
 }

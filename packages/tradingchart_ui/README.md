@@ -117,7 +117,8 @@ themselves, in the same `TerminalStorage`. What users had before is their first 
 
 `actions` are your buttons in the top bar, or in the menu of the bottom bar. `chartOverlay` puts
 anything over each chart and gets the chart and its symbol. Where it is empty the chart gets the touches.
-`watchlistFooter` goes under the watchlist.
+`watchlistFooter` goes under the watchlist. `watchlistDrawer`, such as a list of news, goes between the two;
+the user drags its height.
 
 ```dart
 TradingTerminal(

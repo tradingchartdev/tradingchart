@@ -1,6 +1,7 @@
 ## 0.7.5
 
 - Layouts with names: new, copy, rename, delete, and a list with search. Each has its own charts, indicators and drawings. What users had before becomes their first layout.
+- `TradingTerminal.watchlistDrawer`: your own part under the watchlist, such as news or a calendar, with a height the user drags.
 - `TradingTerminal.watchlistFooter`: your own logo, link or anything else under the watchlist.
 
 ## 0.7.4

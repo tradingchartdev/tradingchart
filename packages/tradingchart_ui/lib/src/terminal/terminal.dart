@@ -22,6 +22,7 @@ import 'drawings.dart';
 import 'layout.dart';
 import 'layout_panel.dart';
 import 'layouts_menu.dart';
+import 'list_drawer.dart';
 import 'loader.dart';
 import 'replay.dart';
 import 'replay_bar.dart';
@@ -63,6 +64,7 @@ class TradingTerminal extends StatefulWidget {
     this.clock = DateTime.now,
     this.logoBuilder,
     this.chartOverlay,
+    this.watchlistDrawer,
     this.watchlistFooter,
     this.onError,
   });
@@ -109,6 +111,10 @@ class TradingTerminal extends StatefulWidget {
   /// of its axes. Where it is empty the chart gets the touches: place them
   /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
   final ChartOverlayBuilder? chartOverlay;
+
+  /// The app's own part under the watchlist, such as news or a calendar. The
+  /// user drags its height, so it should scroll by itself, as a [ListView].
+  final Widget? watchlistDrawer;
 
   /// The app's own things under the watchlist, such as a logo or a link.
   final Widget? watchlistFooter;
@@ -1122,27 +1128,37 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onTap: open,
             onError: _report),
         leftWidth: 320,
-        leftBuilder: (_, close) =>
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: WatchlistPanel(
-                source: widget.source,
-                state: state,
-                onChange: (change) => _set(change(_state!)),
-                onOpen: (s) {
-                  close();
-                  _pick(s);
-                },
-                onAdd: _add,
-                onSearch: () {
-                  close();
-                  _find();
-                },
-                logoBuilder: widget.logoBuilder,
-                onError: _report),
-          ),
-          if (widget.watchlistFooter case final own?) own,
-        ]),
+        leftBuilder: (_, close) {
+          final list = WatchlistPanel(
+              source: widget.source,
+              state: state,
+              onChange: (change) => _set(change(_state!)),
+              onOpen: (s) {
+                close();
+                _pick(s);
+              },
+              onAdd: _add,
+              onSearch: () {
+                close();
+                _find();
+              },
+              logoBuilder: widget.logoBuilder,
+              onError: _report);
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                    child: switch (widget.watchlistDrawer) {
+                  null => list,
+                  final drawer => ListDrawer(
+                      list: list,
+                      drawer: drawer,
+                      height: state.drawerHeight ?? ListDrawer.startHeight,
+                      onHeight: (h) => _set(_state!.copyWith(drawerHeight: h))),
+                }),
+                if (widget.watchlistFooter case final own?) own,
+              ]);
+        },
         bodyBuilder: _body,
         families: widget.families,
         indicators: widget.indicators,
