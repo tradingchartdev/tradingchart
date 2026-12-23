@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../bar_series.dart';
+import '../drawings/drawing.dart' show LineDash;
 
 /// Where an indicator goes when added without a pane: on the main pane or in
 /// a new pane below. Users can move it anywhere later.
@@ -26,6 +27,7 @@ final class LinePlot extends PlotSpec {
       {required super.name,
       required this.color,
       this.width = 1.5,
+      this.dash = LineDash.solid,
       this.dots = false,
       super.shift});
 
@@ -33,6 +35,9 @@ final class LinePlot extends PlotSpec {
 
   /// Line width, or the size of the dots.
   final double width;
+
+  /// Not for [dots].
+  final LineDash dash;
 
   /// A dot per value instead of a line.
   final bool dots;
@@ -82,13 +87,17 @@ final class HistogramPlot extends PlotSpec {
 
 /// A horizontal line at a fixed value, such as RSI 70 and 30.
 final class Level {
+  /// [dash] goes before [dashed].
   const Level(this.value,
-      {required this.color, this.width = 1, this.dashed = true});
+      {required this.color, this.width = 1, bool dashed = true, LineDash? dash})
+      : dash = dash ?? (dashed ? LineDash.dashed : LineDash.solid);
 
   final double value;
   final int color;
   final double width;
-  final bool dashed;
+  final LineDash dash;
+
+  bool get dashed => dash != LineDash.solid;
 }
 
 /// Shading between plot [plotA] and either plot [plotB] or level [levelB]

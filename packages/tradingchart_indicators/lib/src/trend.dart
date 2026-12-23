@@ -14,28 +14,48 @@ int _shade(int color) => argbWithAlpha(color, 0x1F);
 
 /// An upper, a middle and a lower line with the space between them shaded.
 sealed class _Channel extends CatalogIndicator {
-  _Channel(this.bandColor, this.middleColor, this.bandWidth, this.middleWidth);
+  _Channel(int bandColor, int middleColor, LineStyle? upper, LineStyle? middle,
+      LineStyle? lower, int? fill)
+      : upperLine = upper ?? LineStyle(color: bandColor),
+        middleLine = middle ?? LineStyle(color: middleColor),
+        lowerLine = lower ?? LineStyle(color: bandColor),
+        fillColor = fill ?? _shade(bandColor);
 
-  final int bandColor;
-  final double bandWidth;
-  final int middleColor;
-  final double middleWidth;
+  final LineStyle upperLine;
+  final LineStyle middleLine;
+  final LineStyle lowerLine;
+  final int fillColor;
+
+  int get bandColor => upperLine.color;
+  int get middleColor => middleLine.color;
+
+  /// How it looks, for [inputs].
+  Map<String, Object> get _looks => {
+        ...upperLine.inputs('upper'),
+        ...middleLine.inputs('middle'),
+        ...lowerLine.inputs('lower'),
+        'fillColor': fillColor,
+      };
 
   @override
   IndicatorPlacement get placement => IndicatorPlacement.overlay;
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'Upper', color: bandColor, width: bandWidth),
-    LinePlot(name: 'Middle', color: middleColor, width: middleWidth),
-    LinePlot(name: 'Lower', color: bandColor, width: bandWidth),
+    upperLine.plot('Upper'),
+    middleLine.plot('Middle'),
+    lowerLine.plot('Lower'),
   ];
 
   @override
-  late final List<PlotFill> fills = [
-    PlotFill.plots(0, 2, color: _shade(bandColor)),
-  ];
+  late final List<PlotFill> fills = [PlotFill.plots(0, 2, color: fillColor)];
 }
+
+/// The line [name] of a channel. Charts saved before each had its own have one
+/// colour for both bands.
+LineStyle _channelLine(Map<String, Object?> j, String name) =>
+    LineStyle.fromJson(
+        j, name, LineStyle.fromJson(j, 'band', const LineStyle(color: _band)));
 
 /// Bollinger bands: an average with lines [multiplier] standard deviations
 /// above and below.
@@ -44,10 +64,13 @@ final class Bollinger extends _Channel {
       {this.multiplier = 2,
       this.source = PriceSource.close,
       int bandColor = _band,
-      double bandWidth = 1.5,
       int middleColor = _middle,
-      double middleWidth = 1.5})
-      : super(bandColor, middleColor, bandWidth, middleWidth) {
+      LineStyle? upperLine,
+      LineStyle? middleLine,
+      LineStyle? lowerLine,
+      int? fillColor})
+      : super(bandColor, middleColor, upperLine, middleLine, lowerLine,
+            fillColor) {
     checkPeriod(period, 'period');
     positive(multiplier, 'multiplier');
   }
@@ -57,9 +80,12 @@ final class Bollinger extends _Channel {
             multiplier: numOf(j, 'multiplier', 2),
             source: sourceOf(j),
             bandColor: intOf(j, 'bandColor', _band),
-            bandWidth: widthOf(j, 'bandWidth', 1.5),
-            middleColor: intOf(j, 'middleColor', _middle),
-            middleWidth: widthOf(j, 'middleWidth', 1.5));
+            upperLine: _channelLine(j, 'upper'),
+            middleLine: LineStyle.fromJson(
+                j, 'middle', const LineStyle(color: _middle)),
+            lowerLine: _channelLine(j, 'lower'),
+            fillColor:
+                j.containsKey('fillColor') ? intOf(j, 'fillColor', 0) : null);
 
   final int period;
   final double multiplier;
@@ -76,10 +102,7 @@ final class Bollinger extends _Channel {
         'period': period,
         'multiplier': multiplier,
         'source': source.name,
-        'bandColor': bandColor,
-        'bandWidth': bandWidth,
-        'middleColor': middleColor,
-        'middleWidth': middleWidth,
+        ..._looks,
       };
 
   @override
@@ -104,10 +127,13 @@ final class Keltner extends _Channel {
       this.atrPeriod = 10,
       this.source = PriceSource.close,
       int bandColor = _band,
-      double bandWidth = 1.5,
       int middleColor = _middle,
-      double middleWidth = 1.5})
-      : super(bandColor, middleColor, bandWidth, middleWidth) {
+      LineStyle? upperLine,
+      LineStyle? middleLine,
+      LineStyle? lowerLine,
+      int? fillColor})
+      : super(bandColor, middleColor, upperLine, middleLine, lowerLine,
+            fillColor) {
     checkPeriod(period, 'period');
     checkPeriod(atrPeriod, 'atrPeriod');
     positive(multiplier, 'multiplier');
@@ -119,9 +145,12 @@ final class Keltner extends _Channel {
             atrPeriod: intOf(j, 'atrPeriod', 10),
             source: sourceOf(j),
             bandColor: intOf(j, 'bandColor', _band),
-            bandWidth: widthOf(j, 'bandWidth', 1.5),
-            middleColor: intOf(j, 'middleColor', _middle),
-            middleWidth: widthOf(j, 'middleWidth', 1.5));
+            upperLine: _channelLine(j, 'upper'),
+            middleLine: LineStyle.fromJson(
+                j, 'middle', const LineStyle(color: _middle)),
+            lowerLine: _channelLine(j, 'lower'),
+            fillColor:
+                j.containsKey('fillColor') ? intOf(j, 'fillColor', 0) : null);
 
   final int period;
   final double multiplier;
@@ -140,10 +169,7 @@ final class Keltner extends _Channel {
         'multiplier': multiplier,
         'atrPeriod': atrPeriod,
         'source': source.name,
-        'bandColor': bandColor,
-        'bandWidth': bandWidth,
-        'middleColor': middleColor,
-        'middleWidth': middleWidth,
+        ..._looks,
       };
 
   @override
@@ -167,19 +193,25 @@ final class Keltner extends _Channel {
 final class Donchian extends _Channel {
   Donchian(this.period,
       {int bandColor = _band,
-      double bandWidth = 1.5,
       int middleColor = _middle,
-      double middleWidth = 1.5})
-      : super(bandColor, middleColor, bandWidth, middleWidth) {
+      LineStyle? upperLine,
+      LineStyle? middleLine,
+      LineStyle? lowerLine,
+      int? fillColor})
+      : super(bandColor, middleColor, upperLine, middleLine, lowerLine,
+            fillColor) {
     checkPeriod(period, 'period');
   }
 
   Donchian.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
             bandColor: intOf(j, 'bandColor', _band),
-            bandWidth: widthOf(j, 'bandWidth', 1.5),
-            middleColor: intOf(j, 'middleColor', _middle),
-            middleWidth: widthOf(j, 'middleWidth', 1.5));
+            upperLine: _channelLine(j, 'upper'),
+            middleLine: LineStyle.fromJson(
+                j, 'middle', const LineStyle(color: _middle)),
+            lowerLine: _channelLine(j, 'lower'),
+            fillColor:
+                j.containsKey('fillColor') ? intOf(j, 'fillColor', 0) : null);
 
   final int period;
 
@@ -192,10 +224,7 @@ final class Donchian extends _Channel {
   @override
   Map<String, Object> get inputs => {
         'period': period,
-        'bandColor': bandColor,
-        'bandWidth': bandWidth,
-        'middleColor': middleColor,
-        'middleWidth': middleWidth,
+        ..._looks,
       };
 
   @override
@@ -305,8 +334,10 @@ final class Supertrend extends CatalogIndicator {
       {this.multiplier = 3,
       this.upColor = _up,
       this.upWidth = 2,
+      this.upDash = LineDash.solid,
       this.downColor = _down,
-      this.downWidth = 2}) {
+      this.downWidth = 2,
+      this.downDash = LineDash.solid}) {
     checkPeriod(period, 'atrPeriod');
     positive(multiplier, 'multiplier');
   }
@@ -316,15 +347,19 @@ final class Supertrend extends CatalogIndicator {
             multiplier: numOf(j, 'multiplier', 3),
             upColor: intOf(j, 'upColor', _up),
             upWidth: widthOf(j, 'upWidth', 2),
+            upDash: enumOf(j, 'upDash', LineDash.values, LineDash.solid),
             downColor: intOf(j, 'downColor', _down),
-            downWidth: widthOf(j, 'downWidth', 2));
+            downWidth: widthOf(j, 'downWidth', 2),
+            downDash: enumOf(j, 'downDash', LineDash.values, LineDash.solid));
 
   final int period;
   final double multiplier;
   final int upColor;
   final double upWidth;
+  final LineDash upDash;
   final int downColor;
   final double downWidth;
+  final LineDash downDash;
 
   @override
   String get type => 'supertrend';
@@ -338,8 +373,10 @@ final class Supertrend extends CatalogIndicator {
         'multiplier': multiplier,
         'upColor': upColor,
         'upWidth': upWidth,
+        'upDash': upDash.name,
         'downColor': downColor,
         'downWidth': downWidth,
+        'downDash': downDash.name,
       };
 
   @override
@@ -347,8 +384,8 @@ final class Supertrend extends CatalogIndicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'Up', color: upColor, width: upWidth),
-    LinePlot(name: 'Down', color: downColor, width: downWidth),
+    LinePlot(name: 'Up', color: upColor, width: upWidth, dash: upDash),
+    LinePlot(name: 'Down', color: downColor, width: downWidth, dash: downDash),
   ];
 
   @override
@@ -388,14 +425,23 @@ final class Ichimoku extends CatalogIndicator {
       this.displacement = 26,
       this.conversionColor = _band,
       this.conversionWidth = 1.5,
+      this.conversionDash = LineDash.solid,
       this.baseColor = _middle,
       this.baseWidth = 1.5,
+      this.baseDash = LineDash.solid,
       this.laggingColor = 0xFFB07CF0,
       this.laggingWidth = 1,
+      this.laggingDash = LineDash.solid,
       this.upColor = _up,
       this.upWidth = 1,
+      this.upDash = LineDash.solid,
       this.downColor = _down,
-      this.downWidth = 1}) {
+      this.downWidth = 1,
+      this.downDash = LineDash.solid,
+      int? cloudUpColor,
+      int? cloudDownColor})
+      : cloudUpColor = cloudUpColor ?? _shade(upColor),
+        cloudDownColor = cloudDownColor ?? _shade(downColor) {
     checkPeriod(conversionPeriod, 'conversionPeriod');
     checkPeriod(basePeriod, 'basePeriod');
     checkPeriod(spanPeriod, 'spanPeriod');
@@ -410,14 +456,27 @@ final class Ichimoku extends CatalogIndicator {
             displacement: intOf(j, 'displacement', 26),
             conversionColor: intOf(j, 'conversionColor', _band),
             conversionWidth: widthOf(j, 'conversionWidth', 1.5),
+            conversionDash:
+                enumOf(j, 'conversionDash', LineDash.values, LineDash.solid),
             baseColor: intOf(j, 'baseColor', _middle),
             baseWidth: widthOf(j, 'baseWidth', 1.5),
+            baseDash: enumOf(j, 'baseDash', LineDash.values, LineDash.solid),
             laggingColor: intOf(j, 'laggingColor', 0xFFB07CF0),
             laggingWidth: widthOf(j, 'laggingWidth', 1),
+            laggingDash:
+                enumOf(j, 'laggingDash', LineDash.values, LineDash.solid),
             upColor: intOf(j, 'upColor', _up),
             upWidth: widthOf(j, 'upWidth', 1),
+            upDash: enumOf(j, 'upDash', LineDash.values, LineDash.solid),
             downColor: intOf(j, 'downColor', _down),
-            downWidth: widthOf(j, 'downWidth', 1));
+            downWidth: widthOf(j, 'downWidth', 1),
+            downDash: enumOf(j, 'downDash', LineDash.values, LineDash.solid),
+            cloudUpColor: j.containsKey('cloudUpColor')
+                ? intOf(j, 'cloudUpColor', 0)
+                : null,
+            cloudDownColor: j.containsKey('cloudDownColor')
+                ? intOf(j, 'cloudDownColor', 0)
+                : null);
 
   final int conversionPeriod;
   final int basePeriod;
@@ -425,14 +484,23 @@ final class Ichimoku extends CatalogIndicator {
   final int displacement;
   final int conversionColor;
   final double conversionWidth;
+  final LineDash conversionDash;
   final int baseColor;
   final double baseWidth;
+  final LineDash baseDash;
   final int laggingColor;
   final double laggingWidth;
+  final LineDash laggingDash;
   final int upColor;
   final double upWidth;
+  final LineDash upDash;
   final int downColor;
   final double downWidth;
+  final LineDash downDash;
+
+  /// Between the spans, where A is above B and where it is below.
+  final int cloudUpColor;
+  final int cloudDownColor;
 
   @override
   String get type => 'ichimoku';
@@ -448,14 +516,21 @@ final class Ichimoku extends CatalogIndicator {
         'displacement': displacement,
         'conversionColor': conversionColor,
         'conversionWidth': conversionWidth,
+        'conversionDash': conversionDash.name,
         'baseColor': baseColor,
         'baseWidth': baseWidth,
+        'baseDash': baseDash.name,
         'laggingColor': laggingColor,
         'laggingWidth': laggingWidth,
+        'laggingDash': laggingDash.name,
         'upColor': upColor,
         'upWidth': upWidth,
+        'upDash': upDash.name,
         'downColor': downColor,
         'downWidth': downWidth,
+        'downDash': downDash.name,
+        'cloudUpColor': cloudUpColor,
+        'cloudDownColor': cloudDownColor,
       };
 
   @override
@@ -464,28 +539,34 @@ final class Ichimoku extends CatalogIndicator {
   @override
   late final List<PlotSpec> plots = [
     LinePlot(
-        name: 'Conversion', color: conversionColor, width: conversionWidth),
-    LinePlot(name: 'Base', color: baseColor, width: baseWidth),
+        name: 'Conversion',
+        color: conversionColor,
+        width: conversionWidth,
+        dash: conversionDash),
+    LinePlot(name: 'Base', color: baseColor, width: baseWidth, dash: baseDash),
     LinePlot(
         name: 'Span A',
         color: upColor,
         width: upWidth,
+        dash: upDash,
         shift: displacement - 1),
     LinePlot(
         name: 'Span B',
         color: downColor,
         width: downWidth,
+        dash: downDash,
         shift: displacement - 1),
     LinePlot(
         name: 'Lagging',
         color: laggingColor,
         width: laggingWidth,
+        dash: laggingDash,
         shift: 1 - displacement),
   ];
 
   @override
   late final List<PlotFill> fills = [
-    PlotFill.plots(2, 3, color: _shade(upColor), colorBelow: _shade(downColor)),
+    PlotFill.plots(2, 3, color: cloudUpColor, colorBelow: cloudDownColor),
   ];
 
   @override
@@ -526,7 +607,8 @@ final class Vwap extends CatalogIndicator {
       this.hourOffset = 0,
       this.source = PriceSource.hlc3,
       this.color = _middle,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     if (hourOffset < -12 || hourOffset > 14) {
       throw ArgumentError.value(hourOffset, 'hourOffset', 'must be -12 to 14');
     }
@@ -538,13 +620,15 @@ final class Vwap extends CatalogIndicator {
             hourOffset: intOf(j, 'hourOffset', 0),
             source: sourceOf(j, PriceSource.hlc3),
             color: intOf(j, 'color', _middle),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final VwapAnchor anchor;
   final int hourOffset;
   final PriceSource source;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'vwap';
@@ -556,6 +640,7 @@ final class Vwap extends CatalogIndicator {
         'source': source.name,
         'color': color,
         'width': width,
+        'dash': dash.name,
       };
 
   @override
@@ -568,7 +653,7 @@ final class Vwap extends CatalogIndicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'VWAP', color: color, width: width)
+    LinePlot(name: 'VWAP', color: color, width: width, dash: dash)
   ];
 
   @override
@@ -615,10 +700,13 @@ final class Adx extends CatalogIndicator {
       this.adxPeriod = 14,
       this.plusColor = _up,
       this.plusWidth = 1.5,
+      this.plusDash = LineDash.solid,
       this.minusColor = _down,
       this.minusWidth = 1.5,
+      this.minusDash = LineDash.solid,
       this.adxColor = _middle,
-      this.adxWidth = 1.5}) {
+      this.adxWidth = 1.5,
+      this.adxDash = LineDash.solid}) {
     checkPeriod(diPeriod, 'diPeriod');
     checkPeriod(adxPeriod, 'adxPeriod');
   }
@@ -629,19 +717,25 @@ final class Adx extends CatalogIndicator {
             adxPeriod: intOf(j, 'adxPeriod', 14),
             plusColor: intOf(j, 'plusColor', _up),
             plusWidth: widthOf(j, 'plusWidth', 1.5),
+            plusDash: enumOf(j, 'plusDash', LineDash.values, LineDash.solid),
             minusColor: intOf(j, 'minusColor', _down),
             minusWidth: widthOf(j, 'minusWidth', 1.5),
+            minusDash: enumOf(j, 'minusDash', LineDash.values, LineDash.solid),
             adxColor: intOf(j, 'adxColor', _middle),
-            adxWidth: widthOf(j, 'adxWidth', 1.5));
+            adxWidth: widthOf(j, 'adxWidth', 1.5),
+            adxDash: enumOf(j, 'adxDash', LineDash.values, LineDash.solid));
 
   final int diPeriod;
   final int adxPeriod;
   final int plusColor;
   final double plusWidth;
+  final LineDash plusDash;
   final int minusColor;
   final double minusWidth;
+  final LineDash minusDash;
   final int adxColor;
   final double adxWidth;
+  final LineDash adxDash;
 
   @override
   String get type => 'adx';
@@ -655,10 +749,13 @@ final class Adx extends CatalogIndicator {
         'adxPeriod': adxPeriod,
         'plusColor': plusColor,
         'plusWidth': plusWidth,
+        'plusDash': plusDash.name,
         'minusColor': minusColor,
         'minusWidth': minusWidth,
+        'minusDash': minusDash.name,
         'adxColor': adxColor,
         'adxWidth': adxWidth,
+        'adxDash': adxDash.name,
       };
 
   @override
@@ -666,9 +763,10 @@ final class Adx extends CatalogIndicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: '+DI', color: plusColor, width: plusWidth),
-    LinePlot(name: '-DI', color: minusColor, width: minusWidth),
-    LinePlot(name: 'ADX', color: adxColor, width: adxWidth),
+    LinePlot(name: '+DI', color: plusColor, width: plusWidth, dash: plusDash),
+    LinePlot(
+        name: '-DI', color: minusColor, width: minusWidth, dash: minusDash),
+    LinePlot(name: 'ADX', color: adxColor, width: adxWidth, dash: adxDash),
   ];
 
   @override

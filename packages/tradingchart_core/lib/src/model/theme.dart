@@ -1,3 +1,4 @@
+import '../drawings/drawing.dart';
 import '../json.dart';
 
 /// Colours (ARGB ints), text size, line styles and switches of a chart.
@@ -34,7 +35,14 @@ final class ChartTheme {
     this.showOhlc = true,
     this.showChange = false,
     this.showIndicatorValues = true,
+    this.showPeriods = false,
+    this.periodColor = _periodColor,
+    this.periodWidth = 1,
+    this.periodDash = LineDash.dashed,
   });
+
+  /// Shows on dark and light charts.
+  static const _periodColor = 0x99888888;
 
   static const dark = ChartTheme(
     background: 0xFF0F1117,
@@ -128,6 +136,13 @@ final class ChartTheme {
   /// The indicators' values in their legends.
   final bool showIndicatorValues;
 
+  /// A line where each period starts: a day, a week, a month or a year, by
+  /// the length of the bars. See [periodStep].
+  final bool showPeriods;
+  final int periodColor;
+  final double periodWidth;
+  final LineDash periodDash;
+
   ChartTheme copyWith({
     int? background,
     int? grid,
@@ -159,6 +174,10 @@ final class ChartTheme {
     bool? showOhlc,
     bool? showChange,
     bool? showIndicatorValues,
+    bool? showPeriods,
+    int? periodColor,
+    double? periodWidth,
+    LineDash? periodDash,
   }) =>
       ChartTheme(
         background: background ?? this.background,
@@ -193,9 +212,13 @@ final class ChartTheme {
         showOhlc: showOhlc ?? this.showOhlc,
         showChange: showChange ?? this.showChange,
         showIndicatorValues: showIndicatorValues ?? this.showIndicatorValues,
+        showPeriods: showPeriods ?? this.showPeriods,
+        periodColor: periodColor ?? this.periodColor,
+        periodWidth: periodWidth ?? this.periodWidth,
+        periodDash: periodDash ?? this.periodDash,
       );
 
-  /// Switches are left out at their defaults.
+  /// Switches and the line of the periods are left out at their defaults.
   Map<String, Object?> toJson() => {
         'background': background,
         'grid': grid,
@@ -227,6 +250,10 @@ final class ChartTheme {
         if (!showOhlc) 'showOhlc': showOhlc,
         if (showChange) 'showChange': showChange,
         if (!showIndicatorValues) 'showIndicatorValues': showIndicatorValues,
+        if (showPeriods) 'showPeriods': showPeriods,
+        if (periodColor != _periodColor) 'periodColor': periodColor,
+        if (periodWidth != 1) 'periodWidth': periodWidth,
+        if (periodDash != LineDash.dashed) 'periodDash': periodDash.name,
       };
 
   /// Throws [FormatException] for missing keys, bad colours or sizes. Keys
@@ -297,6 +324,12 @@ final class ChartTheme {
       showOhlc: flag('showOhlc', true),
       showChange: flag('showChange', false),
       showIndicatorValues: flag('showIndicatorValues', true),
+      showPeriods: flag('showPeriods', false),
+      periodColor: colorOr('periodColor', _periodColor),
+      periodWidth: numOr('periodWidth', 1, 0.5, 10),
+      periodDash: j['periodDash'] == null
+          ? LineDash.dashed
+          : readEnum(j, 'periodDash', LineDash.values),
     );
   }
 
@@ -331,6 +364,10 @@ final class ChartTheme {
         showOhlc,
         showChange,
         showIndicatorValues,
+        showPeriods,
+        periodColor,
+        periodWidth,
+        periodDash,
       ];
 
   @override

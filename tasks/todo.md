@@ -5,3 +5,11 @@
 - [x] 4 Thickness in the popup of an indicator's colour, for every line
 - [x] 5 Tests, analyze, README, then on the site for a try
 - [x] 6 A thicker, soft bar between the chart and its indicators, easy to grab
+
+# tradingchart - line types and period separator
+- [x] 1 Indicators: solid, dashed or dotted per line (`dash`, `macdDash`...), saved, in the colour popup
+- [x] 2 Look: `showPeriods`, `periodColor`, `periodWidth`, `periodDash`; off at first
+- [x] 3 Separator: below 4h daily, below 1D weekly, 1D and 1W monthly, months yearly; in the chart's time zone
+- [x] 4 Settings, Canvas: a switch and one button for colour, thickness and type
+- [x] 5 RSI and others: each level its own line; bands: upper, middle, lower and the shade; clouds
+- [ ] 6 Tests, README, site

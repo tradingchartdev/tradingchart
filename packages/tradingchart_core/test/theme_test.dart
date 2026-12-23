@@ -40,6 +40,12 @@ final switches =
     (v) => ChartTheme.dark.copyWith(showIndicatorValues: v),
     (t) => t.showIndicatorValues
   ),
+  (
+    'showPeriods',
+    false,
+    (v) => ChartTheme.dark.copyWith(showPeriods: v),
+    (t) => t.showPeriods
+  ),
 ];
 
 void main() {
@@ -64,4 +70,24 @@ void main() {
           throwsFormatException);
     });
   }
+
+  test('the line of the periods: default, copy, equality and JSON', () {
+    for (final key in ['periodColor', 'periodWidth', 'periodDash']) {
+      expect(ChartTheme.light.toJson(), isNot(contains(key)));
+    }
+    final other = ChartTheme.dark.copyWith(
+        periodColor: 0xFF123456, periodWidth: 3, periodDash: LineDash.dotted);
+    expect(other, isNot(ChartTheme.dark));
+    expect(other.copyWith(), other);
+    expect(ChartTheme.fromJson(other.toJson()), other);
+    for (final (key, bad) in [
+      ('periodColor', -1),
+      ('periodWidth', 0),
+      ('periodDash', 'wavy')
+    ]) {
+      expect(() => ChartTheme.fromJson({...other.toJson(), key: bad}),
+          throwsFormatException,
+          reason: key);
+    }
+  });
 }

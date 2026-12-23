@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -183,4 +185,93 @@ class UiWidthPicker extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// The type of a line, as pictures.
+class UiDashPicker extends StatelessWidget {
+  const UiDashPicker({super.key, required this.value, required this.onChanged});
+
+  final LineDash value;
+  final ValueChanged<LineDash> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final (dash, name) in const [
+        (LineDash.solid, 'Solid'),
+        (LineDash.dashed, 'Dashed'),
+        (LineDash.dotted, 'Dotted'),
+      ])
+        UiButton(
+          label: name,
+          selected: dash == value,
+          onTap: () => onChanged(dash),
+          child: Container(
+            width: 54,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: dash == value ? c.accent.withValues(alpha: 0.18) : null,
+                border: Border.all(color: dash == value ? c.accent : c.border),
+                borderRadius: BorderRadius.circular(4)),
+            child: UiLinePicture(
+                color: dash == value ? c.accent : c.text,
+                width: 2,
+                dash: dash,
+                length: 38),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// A piece of a line of [width] and [dash].
+class UiLinePicture extends StatelessWidget {
+  const UiLinePicture(
+      {super.key,
+      required this.color,
+      required this.width,
+      this.dash = LineDash.solid,
+      this.length = 24});
+
+  final Color color;
+  final double width;
+  final LineDash dash;
+  final double length;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+      size: Size(length, width), painter: _LinePainter(color, width, dash));
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.color, this.width, this.dash);
+
+  final Color color;
+  final double width;
+  final LineDash dash;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dots = dash == LineDash.dotted;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..strokeCap = dots ? StrokeCap.round : StrokeCap.butt;
+    final (on, period) = switch (dash) {
+      LineDash.solid => (size.width, size.width),
+      LineDash.dashed => (4 + width, 7 + width * 1.5),
+      LineDash.dotted => (0.1, 2 + width * 2),
+    };
+    final y = size.height / 2;
+    for (var x = dots ? width / 2 : 0.0; x < size.width; x += period) {
+      canvas.drawLine(
+          Offset(x, y), Offset(math.min(x + on, size.width), y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) =>
+      old.color != color || old.width != width || old.dash != dash;
 }

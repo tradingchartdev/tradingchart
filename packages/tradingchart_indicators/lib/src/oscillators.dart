@@ -21,8 +21,11 @@ final class Rsi extends _Oscillator {
       {this.source = PriceSource.close,
       this.upper = 70,
       this.lower = 30,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine,
       this.color = _purple,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
     finite(upper, 'upper');
     finite(lower, 'lower');
@@ -33,15 +36,21 @@ final class Rsi extends _Oscillator {
             source: sourceOf(j),
             upper: numOf(j, 'upper', 70),
             lower: numOf(j, 'lower', 30),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             color: intOf(j, 'color', _purple),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final PriceSource source;
   final double upper;
   final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'rsi';
@@ -51,18 +60,21 @@ final class Rsi extends _Oscillator {
         'period': period,
         'source': source.name,
         'upper': upper,
+        ...upperLine.inputs('upper'),
         'lower': lower,
+        ...lowerLine.inputs('lower'),
         'color': color,
         'width': width,
+        'dash': dash.name,
       };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'RSI $period', color: color, width: width),
+    LinePlot(name: 'RSI $period', color: color, width: width, dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([upper, lower]);
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
 
   @override
   int get hiddenCount => 2;
@@ -94,8 +106,10 @@ final class Macd extends _Oscillator {
       this.source = PriceSource.close,
       this.macdColor = _blue,
       this.macdWidth = 1.5,
+      this.macdDash = LineDash.solid,
       this.signalColor = _orange,
       this.signalWidth = 1.5,
+      this.signalDash = LineDash.solid,
       this.upColor = _up,
       this.downColor = _down}) {
     checkPeriod(fast, 'fast');
@@ -111,8 +125,11 @@ final class Macd extends _Oscillator {
             source: sourceOf(j),
             macdColor: intOf(j, 'macdColor', _blue),
             macdWidth: widthOf(j, 'macdWidth', 1.5),
+            macdDash: enumOf(j, 'macdDash', LineDash.values, LineDash.solid),
             signalColor: intOf(j, 'signalColor', _orange),
             signalWidth: widthOf(j, 'signalWidth', 1.5),
+            signalDash:
+                enumOf(j, 'signalDash', LineDash.values, LineDash.solid),
             upColor: intOf(j, 'upColor', _up),
             downColor: intOf(j, 'downColor', _down));
 
@@ -122,8 +139,10 @@ final class Macd extends _Oscillator {
   final PriceSource source;
   final int macdColor;
   final double macdWidth;
+  final LineDash macdDash;
   final int signalColor;
   final double signalWidth;
+  final LineDash signalDash;
   final int upColor;
   final int downColor;
 
@@ -144,8 +163,10 @@ final class Macd extends _Oscillator {
         'source': source.name,
         'macdColor': macdColor,
         'macdWidth': macdWidth,
+        'macdDash': macdDash.name,
         'signalColor': signalColor,
         'signalWidth': signalWidth,
+        'signalDash': signalDash.name,
         'upColor': upColor,
         'downColor': downColor,
       };
@@ -158,8 +179,12 @@ final class Macd extends _Oscillator {
         down: downColor,
         upFading: argbWithAlpha(upColor, 0x80),
         downFading: argbWithAlpha(downColor, 0x80)),
-    LinePlot(name: 'MACD', color: macdColor, width: macdWidth),
-    LinePlot(name: 'Signal', color: signalColor, width: signalWidth),
+    LinePlot(name: 'MACD', color: macdColor, width: macdWidth, dash: macdDash),
+    LinePlot(
+        name: 'Signal',
+        color: signalColor,
+        width: signalWidth,
+        dash: signalDash),
   ];
 
   @override
@@ -186,37 +211,45 @@ final class Macd extends _Oscillator {
 /// Two lines from 0 to 100 with an upper and a lower level.
 sealed class _TwoLines extends _Oscillator {
   _TwoLines(this.upper, this.lower, this.kColor, this.dColor, this.kWidth,
-      this.dWidth) {
+      this.dWidth, this.kDash, this.dDash, this.upperLine, this.lowerLine) {
     finite(upper, 'upper');
     finite(lower, 'lower');
   }
 
   final double upper;
   final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
   final int kColor;
   final double kWidth;
+  final LineDash kDash;
   final int dColor;
   final double dWidth;
+  final LineDash dDash;
 
   /// The settings all of them share.
   Map<String, Object> get _shared => {
         'upper': upper,
+        ...upperLine.inputs('upper'),
         'lower': lower,
+        ...lowerLine.inputs('lower'),
         'kColor': kColor,
         'kWidth': kWidth,
+        'kDash': kDash.name,
         'dColor': dColor,
         'dWidth': dWidth,
+        'dDash': dDash.name,
       };
 
   @override
   List<PlotSpec> get plots => _lines;
   late final List<PlotSpec> _lines = [
-    LinePlot(name: '%K', color: kColor, width: kWidth),
-    LinePlot(name: '%D', color: dColor, width: dWidth),
+    LinePlot(name: '%K', color: kColor, width: kWidth, dash: kDash),
+    LinePlot(name: '%D', color: dColor, width: dWidth, dash: dDash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([upper, lower]);
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
 }
 
 /// Stochastic: where the close is in the range of the last bars.
@@ -227,11 +260,16 @@ final class Stochastic extends _TwoLines {
       this.dPeriod = 3,
       double upper = 80,
       double lower = 20,
+      LineStyle upperLine = levelLine,
+      LineStyle lowerLine = levelLine,
       int kColor = _blue,
       double kWidth = 1.5,
+      LineDash kDash = LineDash.solid,
       int dColor = _orange,
-      double dWidth = 1.5})
-      : super(upper, lower, kColor, dColor, kWidth, dWidth) {
+      double dWidth = 1.5,
+      LineDash dDash = LineDash.solid})
+      : super(upper, lower, kColor, dColor, kWidth, dWidth, kDash, dDash,
+            upperLine, lowerLine) {
     checkPeriod(period, 'period');
     checkPeriod(smooth, 'smooth');
     checkPeriod(dPeriod, 'dPeriod');
@@ -244,10 +282,14 @@ final class Stochastic extends _TwoLines {
             dPeriod: intOf(j, 'dPeriod', 3),
             upper: numOf(j, 'upper', 80),
             lower: numOf(j, 'lower', 20),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             kColor: intOf(j, 'kColor', _blue),
             kWidth: widthOf(j, 'kWidth', 1.5),
+            kDash: enumOf(j, 'kDash', LineDash.values, LineDash.solid),
             dColor: intOf(j, 'dColor', _orange),
-            dWidth: widthOf(j, 'dWidth', 1.5));
+            dWidth: widthOf(j, 'dWidth', 1.5),
+            dDash: enumOf(j, 'dDash', LineDash.values, LineDash.solid));
 
   final int period;
   final int smooth;
@@ -294,11 +336,16 @@ final class StochRsi extends _TwoLines {
       this.source = PriceSource.close,
       double upper = 80,
       double lower = 20,
+      LineStyle upperLine = levelLine,
+      LineStyle lowerLine = levelLine,
       int kColor = _blue,
       double kWidth = 1.5,
+      LineDash kDash = LineDash.solid,
       int dColor = _orange,
-      double dWidth = 1.5})
-      : super(upper, lower, kColor, dColor, kWidth, dWidth) {
+      double dWidth = 1.5,
+      LineDash dDash = LineDash.solid})
+      : super(upper, lower, kColor, dColor, kWidth, dWidth, kDash, dDash,
+            upperLine, lowerLine) {
     checkPeriod(rsiPeriod, 'rsiPeriod');
     checkPeriod(stochPeriod, 'stochPeriod');
     checkPeriod(smooth, 'smooth');
@@ -314,10 +361,14 @@ final class StochRsi extends _TwoLines {
             source: sourceOf(j),
             upper: numOf(j, 'upper', 80),
             lower: numOf(j, 'lower', 20),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             kColor: intOf(j, 'kColor', _blue),
             kWidth: widthOf(j, 'kWidth', 1.5),
+            kDash: enumOf(j, 'kDash', LineDash.values, LineDash.solid),
             dColor: intOf(j, 'dColor', _orange),
-            dWidth: widthOf(j, 'dWidth', 1.5));
+            dWidth: widthOf(j, 'dWidth', 1.5),
+            dDash: enumOf(j, 'dDash', LineDash.values, LineDash.solid));
 
   final int rsiPeriod;
   final int stochPeriod;
@@ -372,13 +423,19 @@ final class Kdj extends _TwoLines {
       this.dPeriod = 3,
       double upper = 80,
       double lower = 20,
+      LineStyle upperLine = levelLine,
+      LineStyle lowerLine = levelLine,
       int kColor = _blue,
       double kWidth = 1.5,
+      LineDash kDash = LineDash.solid,
       int dColor = _orange,
       double dWidth = 1.5,
+      LineDash dDash = LineDash.solid,
       this.jColor = _purple,
-      this.jWidth = 1.5})
-      : super(upper, lower, kColor, dColor, kWidth, dWidth) {
+      this.jWidth = 1.5,
+      this.jDash = LineDash.solid})
+      : super(upper, lower, kColor, dColor, kWidth, dWidth, kDash, dDash,
+            upperLine, lowerLine) {
     checkPeriod(period, 'period');
     checkPeriod(kPeriod, 'kPeriod');
     checkPeriod(dPeriod, 'dPeriod');
@@ -391,18 +448,24 @@ final class Kdj extends _TwoLines {
             dPeriod: intOf(j, 'dPeriod', 3),
             upper: numOf(j, 'upper', 80),
             lower: numOf(j, 'lower', 20),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             kColor: intOf(j, 'kColor', _blue),
             kWidth: widthOf(j, 'kWidth', 1.5),
+            kDash: enumOf(j, 'kDash', LineDash.values, LineDash.solid),
             dColor: intOf(j, 'dColor', _orange),
             dWidth: widthOf(j, 'dWidth', 1.5),
+            dDash: enumOf(j, 'dDash', LineDash.values, LineDash.solid),
             jColor: intOf(j, 'jColor', _purple),
-            jWidth: widthOf(j, 'jWidth', 1.5));
+            jWidth: widthOf(j, 'jWidth', 1.5),
+            jDash: enumOf(j, 'jDash', LineDash.values, LineDash.solid));
 
   final int period;
   final int kPeriod;
   final int dPeriod;
   final int jColor;
   final double jWidth;
+  final LineDash jDash;
 
   @override
   String get type => 'kdj';
@@ -418,13 +481,14 @@ final class Kdj extends _TwoLines {
         ..._shared,
         'jColor': jColor,
         'jWidth': jWidth,
+        'jDash': jDash.name,
       };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'K', color: kColor, width: kWidth),
-    LinePlot(name: 'D', color: dColor, width: dWidth),
-    LinePlot(name: 'J', color: jColor, width: jWidth),
+    LinePlot(name: 'K', color: kColor, width: kWidth, dash: kDash),
+    LinePlot(name: 'D', color: dColor, width: dWidth, dash: dDash),
+    LinePlot(name: 'J', color: jColor, width: jWidth, dash: jDash),
   ];
 
   @override
@@ -458,8 +522,11 @@ final class Cci extends _Oscillator {
       {this.source = PriceSource.hlc3,
       this.upper = 100,
       this.lower = -100,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine,
       this.color = _blue,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
     finite(upper, 'upper');
     finite(lower, 'lower');
@@ -470,15 +537,21 @@ final class Cci extends _Oscillator {
             source: sourceOf(j, PriceSource.hlc3),
             upper: numOf(j, 'upper', 100),
             lower: numOf(j, 'lower', -100),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             color: intOf(j, 'color', _blue),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final PriceSource source;
   final double upper;
   final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'cci';
@@ -488,18 +561,21 @@ final class Cci extends _Oscillator {
         'period': period,
         'source': source.name,
         'upper': upper,
+        ...upperLine.inputs('upper'),
         'lower': lower,
+        ...lowerLine.inputs('lower'),
         'color': color,
         'width': width,
+        'dash': dash.name,
       };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'CCI $period', color: color, width: width),
+    LinePlot(name: 'CCI $period', color: color, width: width, dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([upper, lower]);
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
 
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
@@ -523,8 +599,11 @@ final class WilliamsR extends _Oscillator {
   WilliamsR(this.period,
       {this.upper = -20,
       this.lower = -80,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine,
       this.color = _blue,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
     finite(upper, 'upper');
     finite(lower, 'lower');
@@ -534,14 +613,20 @@ final class WilliamsR extends _Oscillator {
       : this(intOf(j, 'period', 14),
             upper: numOf(j, 'upper', -20),
             lower: numOf(j, 'lower', -80),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             color: intOf(j, 'color', _blue),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final double upper;
   final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'willr';
@@ -550,18 +635,21 @@ final class WilliamsR extends _Oscillator {
   Map<String, Object> get inputs => {
         'period': period,
         'upper': upper,
+        ...upperLine.inputs('upper'),
         'lower': lower,
+        ...lowerLine.inputs('lower'),
         'color': color,
-        'width': width
+        'width': width,
+        'dash': dash.name
       };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: '%R $period', color: color, width: width),
+    LinePlot(name: '%R $period', color: color, width: width, dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([upper, lower]);
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
 
   @override
   int get hiddenCount => 2;
@@ -580,21 +668,30 @@ final class WilliamsR extends _Oscillator {
 
 /// One line around 0 with a period and a price source.
 sealed class _AroundZero extends _Oscillator {
-  _AroundZero(this.period, this.source, this.color, this.width) {
+  _AroundZero(this.period, this.source, this.color, this.width, this.dash,
+      this.zeroLine) {
     checkPeriod(period, 'period');
   }
 
   final int period;
   final PriceSource source;
   final int color;
+  final LineStyle zeroLine;
   final double width;
+  final LineDash dash;
 
   @override
-  Map<String, Object> get inputs =>
-      {'period': period, 'source': source.name, 'color': color, 'width': width};
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width,
+        'dash': dash.name,
+        ...zeroLine.inputs('zero')
+      };
 
   @override
-  late final List<Level> levels = levelsAt([0]);
+  late final List<Level> levels = [zeroLine.at(0)];
 }
 
 /// Rate of change: percent from the price [period] bars ago.
@@ -602,21 +699,25 @@ final class Roc extends _AroundZero {
   Roc(int period,
       {PriceSource source = PriceSource.close,
       int color = _blue,
-      double width = 1.5})
-      : super(period, source, color, width);
+      double width = 1.5,
+      LineDash dash = LineDash.solid,
+      LineStyle zeroLine = levelLine})
+      : super(period, source, color, width, dash, zeroLine);
 
   Roc.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 9),
             source: sourceOf(j),
             color: intOf(j, 'color', _blue),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
 
   @override
   String get type => 'roc';
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'ROC $period', color: color, width: width),
+    LinePlot(name: 'ROC $period', color: color, width: width, dash: dash),
   ];
 
   @override
@@ -632,14 +733,18 @@ final class Momentum extends _AroundZero {
   Momentum(int period,
       {PriceSource source = PriceSource.close,
       int color = _blue,
-      double width = 1.5})
-      : super(period, source, color, width);
+      double width = 1.5,
+      LineDash dash = LineDash.solid,
+      LineStyle zeroLine = levelLine})
+      : super(period, source, color, width, dash, zeroLine);
 
   Momentum.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 10),
             source: sourceOf(j),
             color: intOf(j, 'color', _blue),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
 
   @override
   String get type => 'mom';
@@ -649,7 +754,7 @@ final class Momentum extends _AroundZero {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'Mom $period', color: color, width: width),
+    LinePlot(name: 'Mom $period', color: color, width: width, dash: dash),
   ];
 
   @override
@@ -722,14 +827,18 @@ final class Trix extends _AroundZero {
   Trix(int period,
       {PriceSource source = PriceSource.close,
       int color = _blue,
-      double width = 1.5})
-      : super(period, source, color, width);
+      double width = 1.5,
+      LineDash dash = LineDash.solid,
+      LineStyle zeroLine = levelLine})
+      : super(period, source, color, width, dash, zeroLine);
 
   Trix.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 18),
             source: sourceOf(j),
             color: intOf(j, 'color', _blue),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
 
   @override
   String get type => 'trix';
@@ -739,7 +848,7 @@ final class Trix extends _AroundZero {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'TRIX $period', color: color, width: width),
+    LinePlot(name: 'TRIX $period', color: color, width: width, dash: dash),
   ];
 
   @override

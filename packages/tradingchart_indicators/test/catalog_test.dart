@@ -109,6 +109,96 @@ void main() {
     }
   });
 
+  test('every line has a type next to its width, saved, not in the id', () {
+    for (final e in indicatorCatalog) {
+      final x = e.create(), json = x.toJson();
+      final lines = [
+        for (final p in x.plots)
+          if (p is LinePlot && !p.dots) p
+      ];
+      expect([for (final p in lines) p.dash], everyElement(LineDash.solid));
+      final keys = [
+        for (final k in json.keys)
+          if (k == 'dash' || k.endsWith('Dash')) k
+      ];
+      expect(keys.isEmpty, lines.isEmpty, reason: e.id);
+      for (final k in keys) {
+        expect(
+            json,
+            contains(
+                k.replaceFirst('dash', 'width').replaceFirst('Dash', 'Width')));
+      }
+      final dotted =
+          registry.fromJson({...json, for (final k in keys) k: 'dotted'});
+      expect([
+        for (final p in dotted.plots)
+          if (p is LinePlot && !p.dots) p.dash
+      ], everyElement(LineDash.dotted), reason: e.id);
+      expect(dotted.id, x.id);
+      expect(registry.fromJson(dotted.toJson()).toJson(), dotted.toJson());
+      final old = {...json}..removeWhere((k, _) => keys.contains(k));
+      expect(registry.fromJson(old).toJson(), json);
+    }
+  });
+
+  test('every level has its own colour, width and type', () {
+    for (final e in indicatorCatalog) {
+      final x = e.create(), json = x.toJson();
+      expect([for (final l in x.levels) l.dash], everyElement(LineDash.dashed));
+      final names = x.levels.length == 1 ? ['zero'] : ['upper', 'lower'];
+      for (final (i, l) in x.levels.indexed) {
+        final name = names[i];
+        final next = registry.fromJson({
+          ...json,
+          '${name}Color': 0xFF123456,
+          '${name}Width': 3.0,
+          '${name}Dash': 'dotted'
+        });
+        expect(next.id, x.id);
+        for (final (k, m) in next.levels.indexed) {
+          expect(
+              (m.value, m.color, m.width, m.dash),
+              k == i
+                  ? (l.value, 0xFF123456, 3.0, LineDash.dotted)
+                  : (m.value, x.levels[k].color, 1.0, LineDash.dashed),
+              reason: '${e.id} $name $k');
+        }
+        expect(registry.fromJson(next.toJson()).toJson(), next.toJson());
+      }
+    }
+  });
+
+  test('bands and clouds: each line and the shade has its own colour', () {
+    for (final id in ['boll', 'keltner', 'donchian']) {
+      Indicator make(Map<String, Object?> j) =>
+          registry.fromJson({'type': id, ...j});
+      List<Object> look(Indicator x) => [
+            for (final p in x.plots.cast<LinePlot>()) p.color,
+            x.fills.single.color
+          ];
+      final now = look(make({}));
+      expect(
+          look(make({
+            'upperColor': 0xFF000001,
+            'middleColor': 0xFF000002,
+            'lowerColor': 0xFF000003,
+            'fillColor': 0x10000004,
+          })),
+          [0xFF000001, 0xFF000002, 0xFF000003, 0x10000004]);
+      expect(look(make({'lowerColor': 0xFF000003})),
+          [now[0], now[1], 0xFF000003, now[3]]);
+      // Saved before each band had its own.
+      expect(look(make({'bandColor': 0xFF000005, 'middleColor': 0xFF000002})),
+          [0xFF000005, 0xFF000002, 0xFF000005, 0x1F000005]);
+    }
+    final old = Ichimoku.fromJson(const {'upColor': 0xFF000001});
+    expect(old.fills.single.color, 0x1F000001);
+    final own = Ichimoku.fromJson(
+        const {'cloudUpColor': 0x20000001, 'cloudDownColor': 0x20000002});
+    expect((own.fills.single.color, own.fills.single.colorBelow),
+        (0x20000001, 0x20000002));
+  });
+
   test('the list and the factories cannot be changed', () {
     expect(() => indicatorCatalog.clear(), throwsUnsupportedError);
     expect(() => catalogFactories.clear(), throwsUnsupportedError);

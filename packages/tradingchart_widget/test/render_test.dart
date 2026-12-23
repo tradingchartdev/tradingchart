@@ -329,6 +329,34 @@ void main() {
         find.byType(TradingChart), matchesGoldenFile('goldens/plot_dots.png'));
   });
 
+  testWidgets('dashed and dotted lines, and periods', (tester) async {
+    final c = await pump(tester);
+    c
+      ..addIndicator(FakeIndicator(const [
+        LinePlot(
+            name: 'Dashed', color: 0xFFF2A93B, width: 2, dash: LineDash.dashed),
+        LinePlot(
+            name: 'Dotted', color: 0xFFB07CF0, width: 3, dash: LineDash.dotted),
+      ],
+          values: (p, i) => c.bars.close(i) + (p == 0 ? 2 : -2),
+          placement: IndicatorPlacement.overlay,
+          format: ValueFormat.price))
+      ..interval = const Duration(days: 1)
+      ..setBars([
+        for (final (i, b) in sampleBars(120).indexed)
+          Bar(
+              time: DateTime.utc(2026, 8, 1 + i).millisecondsSinceEpoch,
+              open: b.open,
+              high: b.high,
+              low: b.low,
+              close: b.close)
+      ])
+      ..theme = ChartTheme.dark.copyWith(showPeriods: true);
+    await tester.pump();
+    await expectLater(
+        find.byType(TradingChart), matchesGoldenFile('goldens/dashes.png'));
+  });
+
   testWidgets('two-colour cloud past the last bar', (tester) async {
     final c = await pump(tester);
     c.addIndicator(FakeIndicator(

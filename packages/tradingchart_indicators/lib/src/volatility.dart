@@ -9,24 +9,28 @@ const _color = 0xFF4C8DF6;
 
 /// Average true range: how far the price moves in a bar, on average.
 final class Atr extends CatalogIndicator {
-  Atr(this.period, {this.color = _color, this.width = 1.5}) {
+  Atr(this.period,
+      {this.color = _color, this.width = 1.5, this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
   }
 
   Atr.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 14),
-            color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'atr';
 
   @override
   Map<String, Object> get inputs =>
-      {'period': period, 'color': color, 'width': width};
+      {'period': period, 'color': color, 'width': width, 'dash': dash.name};
 
   @override
   IndicatorPlacement get placement => IndicatorPlacement.pane;
@@ -36,7 +40,7 @@ final class Atr extends CatalogIndicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'ATR $period', color: color, width: width),
+    LinePlot(name: 'ATR $period', color: color, width: width, dash: dash),
   ];
 
   @override
@@ -46,8 +50,8 @@ final class Atr extends CatalogIndicator {
 
 /// One line worked out from the Bollinger bands.
 sealed class _FromBands extends CatalogIndicator {
-  _FromBands(
-      this.period, this.multiplier, this.source, this.color, this.width) {
+  _FromBands(this.period, this.multiplier, this.source, this.color, this.width,
+      this.dash) {
     checkPeriod(period, 'period');
     positive(multiplier, 'multiplier');
   }
@@ -57,6 +61,7 @@ sealed class _FromBands extends CatalogIndicator {
   final PriceSource source;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   Map<String, Object> get inputs => {
@@ -65,6 +70,7 @@ sealed class _FromBands extends CatalogIndicator {
         'source': source.name,
         'color': color,
         'width': width,
+        'dash': dash.name,
       };
 
   @override
@@ -92,15 +98,31 @@ final class BollingerPercentB extends _FromBands {
       {double multiplier = 2,
       PriceSource source = PriceSource.close,
       int color = _color,
-      double width = 1.5})
-      : super(period, multiplier, source, color, width);
+      double width = 1.5,
+      LineDash dash = LineDash.solid,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine})
+      : super(period, multiplier, source, color, width, dash);
 
   BollingerPercentB.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
             multiplier: numOf(j, 'multiplier', 2),
             source: sourceOf(j),
             color: intOf(j, 'color', _color),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'));
+
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
+
+  @override
+  Map<String, Object> get inputs => {
+        ...super.inputs,
+        ...upperLine.inputs('upper'),
+        ...lowerLine.inputs('lower')
+      };
 
   @override
   String get type => 'bollb';
@@ -110,11 +132,12 @@ final class BollingerPercentB extends _FromBands {
     LinePlot(
         name: 'BB %B $period ${idText(multiplier)}',
         color: color,
-        width: width),
+        width: width,
+        dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([1, 0]);
+  late final List<Level> levels = [upperLine.at(1), lowerLine.at(0)];
 
   @override
   double _value(double price, double middle, double distance) =>
@@ -129,15 +152,17 @@ final class BollingerWidth extends _FromBands {
       {double multiplier = 2,
       PriceSource source = PriceSource.close,
       int color = _color,
-      double width = 1.5})
-      : super(period, multiplier, source, color, width);
+      double width = 1.5,
+      LineDash dash = LineDash.solid})
+      : super(period, multiplier, source, color, width, dash);
 
   BollingerWidth.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
             multiplier: numOf(j, 'multiplier', 2),
             source: sourceOf(j),
             color: intOf(j, 'color', _color),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   @override
   String get type => 'bollw';
@@ -150,7 +175,8 @@ final class BollingerWidth extends _FromBands {
     LinePlot(
         name: 'BB width $period ${idText(multiplier)}',
         color: color,
-        width: width),
+        width: width,
+        dash: dash),
   ];
 
   @override

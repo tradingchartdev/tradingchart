@@ -161,7 +161,7 @@ void main() {
     await tester.enterText(field('Period'), '30');
     await tester.pump();
     expect(find.textContaining('must be >= 1'), findsNothing);
-    await tester.tap(button('Colour'));
+    await tester.tap(button('Line'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('swatch 8')));
     await tester.pump();
@@ -204,15 +204,21 @@ void main() {
     final id = c.indicatorAt(0).id;
     await openSettings(tester, id);
     expect(find.text('Macd width'), findsNothing);
-    await tester.tap(button('Signal colour'));
+    await tester.tap(button('Signal line'));
     await tester.pumpAndSettle();
     await tester.tap(button('Line width 4'));
     await tester.pump();
     final macd = c.indicatorAt(0) as Macd;
     expect((macd.id, macd.signalWidth, macd.macdWidth), (id, 4, 1.5));
     UiColorButton shown() => tester.widget(find.byWidgetPredicate(
-        (w) => w is UiColorButton && w.label == 'Signal colour'));
+        (w) => w is UiColorButton && w.label == 'Signal line'));
     expect(shown().width, 4);
+    await tester.tap(button('Dashed'));
+    await tester.pump();
+    expect((c.indicatorAt(0) as Macd).signalDash, LineDash.dashed);
+    expect((c.indicatorAt(0) as Macd).macdDash, LineDash.solid);
+    expect(shown().dash, LineDash.dashed);
+    expect(c.indicatorAt(0).id, id);
     await tester.tap(find.byKey(const ValueKey('swatch 8')));
     await tester.pump();
     expect(shown().color, uiSwatches[8]);
@@ -222,6 +228,31 @@ void main() {
     await tester.tap(button('Up colour'));
     await tester.pumpAndSettle();
     expect(find.text('Thickness'), findsNothing);
+  });
+
+  testWidgets('settings: RSI, its line and each level', (tester) async {
+    c.addIndicator(Rsi(14));
+    await openSettings(tester, c.indicatorAt(0).id);
+    Rsi rsi() => c.indicatorAt(0) as Rsi;
+    Future<void> choose(String line, String what) async {
+      await tester.tap(button(line));
+      await tester.pumpAndSettle();
+      await tester.tap(button(what));
+      await tester.pump();
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Line', 'Dashed');
+    await choose('Upper line', 'Solid');
+    await choose('Lower line', 'Line width 3');
+    expect(rsi().dash, LineDash.dashed);
+    expect((rsi().upperLine.dash, rsi().upperLine.width), (LineDash.solid, 1));
+    expect((rsi().lowerLine.dash, rsi().lowerLine.width), (LineDash.dashed, 3));
+    await tester.enterText(field('Upper'), '60');
+    await tester.pump();
+    expect((rsi().upper, rsi().upperLine.dash), (60, LineDash.solid));
+    expect(find.text('Upper line'), findsNothing, reason: 'in the same row');
   });
 
   testWidgets('settings: volume colours', (tester) async {
@@ -239,7 +270,7 @@ void main() {
   testWidgets('settings close when the indicator is gone', (tester) async {
     c.addIndicator(Ema(20));
     await openSettings(tester, 'ema_20_close');
-    await tester.tap(button('Colour'));
+    await tester.tap(button('Line'));
     await tester.pumpAndSettle();
     c.removeIndicator('ema_20_close');
     await tester.pumpAndSettle();

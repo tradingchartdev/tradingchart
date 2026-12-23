@@ -88,14 +88,52 @@ class BackgroundPainter extends CustomPainter {
       _grid.line(plot.right, plot.top, plot.right, plot.bottom);
       _grid.line(plot.left, plot.bottom, plot.right, plot.bottom);
     }
-    _line.color = Color(t.grid);
+    _line
+      ..color = Color(t.grid)
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.butt;
     canvas.drawRawPoints(PointMode.lines, _grid.view, _line);
+    if (t.showPeriods) _periods(canvas, scene, t);
     // The bars to drag between the panes, also over their axes.
     _fill.color = Color.lerp(Color(t.background), Color(t.text), 0.16)!;
     for (final y in scene.frame.dividers) {
       canvas.drawRect(Rect.fromLTRB(0, y - 2, size.width, y + 2), _fill);
     }
     labels.endFrame();
+  }
+
+  /// Lines before the first bar of each period.
+  void _periods(Canvas canvas, ChartScene scene, ChartTheme t) {
+    final range = scene.range;
+    if (range == null) return;
+    final starts = timeTickIndices(
+        controller.bars,
+        range.first,
+        range.last,
+        periodStep(controller.interval ?? const Duration(minutes: 1)),
+        timeZoneOffset.inMilliseconds,
+        wholeDays: controller.hasWholeDays);
+    // Zoomed out so far that they would only cover the bars.
+    if (starts.length * 10 > scene.frame.plotWidth) return;
+    final (on, period) = dashPattern(t.periodDash, t.periodWidth);
+    _grid.clear();
+    for (final i in starts) {
+      final x = scene.xOf(i) - scene.viewport.barSpacing / 2;
+      if (x < 0 || x > scene.frame.plotWidth) continue;
+      for (final pane in scene.panes) {
+        final top = pane.plot.top, bottom = pane.plot.bottom;
+        t.periodDash == LineDash.solid
+            ? _grid.line(x, top, x, bottom)
+            : dashLine(_grid, x, top, x, bottom, on: on, period: period);
+      }
+    }
+    if (_grid.isEmpty) return;
+    _line
+      ..color = Color(t.periodColor)
+      ..strokeWidth = t.periodWidth
+      ..strokeCap =
+          t.periodDash == LineDash.dotted ? StrokeCap.round : StrokeCap.butt;
+    canvas.drawRawPoints(PointMode.lines, _grid.view, _line);
   }
 
   @override

@@ -194,9 +194,19 @@ class SeriesPainter extends CustomPainter {
           final v = values[p];
           buildPoints(_buffer, (i) => v[i], scene, s, shift);
           _points(canvas, _buffer, color, width);
-        case LinePlot(:final color, :final width, :final shift):
+        case LinePlot(:final color, :final width, :final dash, :final shift):
           buildLine(_buffer, values[p], scene, s, shift);
-          _path(canvas, color, width);
+          if (dash == LineDash.solid) {
+            _path(canvas, color, width);
+            continue;
+          }
+          final (on, period) = dashPattern(dash, width);
+          dashSegments(_buffer, _buffer2,
+              on: on,
+              period: period,
+              top: pane.plot.top - width,
+              bottom: pane.plot.bottom + width);
+          _dashes(canvas, _buffer2, color, width, dash);
         case final HistogramPlot h:
           buildHistogram(_byColor, values[p], h, controller.bars, scene, s, t);
           _byColor.forEach((color, b) => _vertices(canvas, b, color));
@@ -205,10 +215,14 @@ class SeriesPainter extends CustomPainter {
     for (final l in ind.levels) {
       final y = s.priceToY(l.value);
       _buffer.clear();
-      l.dashed
-          ? dashLine(_buffer, pane.plot.left, y, pane.plot.right, y)
-          : _buffer.line(pane.plot.left, y, pane.plot.right, y);
-      _segments(canvas, _buffer, l.color, l.width);
+      if (l.dash == LineDash.solid) {
+        _buffer.line(pane.plot.left, y, pane.plot.right, y);
+      } else {
+        final (on, period) = dashPattern(l.dash, l.width);
+        dashLine(_buffer, pane.plot.left, y, pane.plot.right, y,
+            on: on, period: period);
+      }
+      _dashes(canvas, _buffer, l.color, l.width, l.dash);
     }
   }
 
@@ -225,6 +239,14 @@ class SeriesPainter extends CustomPainter {
       ..color = Color(color)
       ..strokeWidth = width;
     canvas.drawRawPoints(PointMode.lines, b.view, _stroke);
+  }
+
+  /// Like [_segments], with round dots.
+  void _dashes(
+      Canvas canvas, FloatBuffer b, int color, double width, LineDash dash) {
+    if (dash == LineDash.dotted) _stroke.strokeCap = StrokeCap.round;
+    _segments(canvas, b, color, width);
+    _stroke.strokeCap = StrokeCap.butt;
   }
 
   void _points(Canvas canvas, FloatBuffer b, int color, double size) {

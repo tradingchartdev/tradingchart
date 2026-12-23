@@ -50,6 +50,15 @@ TimeStep pickTimeStep(double msPerPx, double minLabelPx) =>
     timeSteps.firstWhere((s) => s.approxMs >= msPerPx * minLabelPx,
         orElse: () => timeSteps.last);
 
+/// The period that lines on the chart separate, for bars of [interval]: days,
+/// weeks from 4 hours, months from 1 day and years from 1 month.
+TimeStep periodStep(Duration interval) => switch (interval.inHours) {
+      < 4 => const TimeStep.ms(_day),
+      < 23 => const TimeStep.ms(_week), // a day can be 23 hours long
+      < 28 * 24 => const TimeStep.months(1),
+      _ => const TimeStep.months(12),
+    };
+
 /// Which label bucket [localMs] falls in. Weeks start on Monday.
 int timeBucket(int localMs, TimeStep step) {
   if (step.months > 0) {

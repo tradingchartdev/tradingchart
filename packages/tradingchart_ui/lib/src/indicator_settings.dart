@@ -97,47 +97,72 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
           ? PriceSource.values.map((s) => s.name)
           : null);
 
-  /// `bandColor` as "Band colour".
-  static String _name(String key) {
-    if (key == 'color') return 'Colour';
+  /// Settings that are the value of a level: its line is in the same row.
+  static const _levels = {'upper', 'lower'};
+
+  /// `bandColor` as "Band colour", or "Band line" for a [line].
+  static String _name(String key, {bool line = false}) {
+    if (key == 'color') return line ? 'Line' : 'Colour';
     final words = key
         .replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}')
-        .replaceFirst(RegExp(r'\bcolor$'), 'colour');
-    return words.isEmpty ? key : words[0].toUpperCase() + words.substring(1);
+        .replaceFirst(RegExp(r'\bcolor$'), line ? 'line' : 'colour');
+    return words.isEmpty
+        ? key
+        : (words[0].toUpperCase() + words.substring(1)).replaceFirstMapped(
+            RegExp(r'^(Macd|Adx|Rsi|Atr)\b'), (m) => m[0]!.toUpperCase());
   }
 
-  /// The width of the line that colour [key] is for: `macdWidth` for
-  /// `macdColor`.
-  static String _widthKey(String key) => key.replaceFirstMapped(
-      RegExp(r'([cC])olor$'), (m) => m[1] == 'c' ? 'width' : 'Width');
+  /// The setting [part] of the line that colour [key] is for: `macdWidth`
+  /// and `macdDash` for `macdColor`.
+  static String _lineKey(String key, String part) => key.replaceFirstMapped(
+      RegExp(r'([cC])olor$'),
+      (m) => m[1] == 'c' ? part : part[0].toUpperCase() + part.substring(1));
 
-  Widget _field(String key, Object? value, Object? width) {
-    final name = _name(key);
+  /// The colour [key] as a button, for a line also with its width and type.
+  Widget _look(String key, String label, Map<String, Object?> values) =>
+      UiColorButton(
+          label: label,
+          color: values[key]! as int,
+          wrap: (panel) =>
+              UiCloseWhen(listenable: _c, gone: _gone, child: panel),
+          onChanged: (v) => _set(key, v),
+          width: switch (values[_lineKey(key, 'width')]) {
+            final num w => w.toDouble(),
+            _ => null,
+          },
+          onWidth: (v) => _set(_lineKey(key, 'width'), v),
+          dash: LineDash.values
+              .where((d) => d.name == values[_lineKey(key, 'dash')])
+              .firstOrNull,
+          onDash: (v) => _set(_lineKey(key, 'dash'), v.name));
+
+  Widget _field(String key, Object? value, Map<String, Object?> values) {
+    final line = values[_lineKey(key, 'width')] is num && _isColor(key);
+    final name = _name(key, line: line);
     return switch (value) {
-      final int v when _isColor(key) => UiField(name,
-          child: UiColorButton(
-              label: name,
-              color: v,
-              wrap: (panel) =>
-                  UiCloseWhen(listenable: _c, gone: _gone, child: panel),
-              onChanged: (v) => _set(key, v),
-              width: width is num ? width.toDouble() : null,
-              onWidth: (v) => _set(_widthKey(key), v))),
+      int() when _isColor(key) =>
+        UiField(name, child: _look(key, name, values)),
       final num v => UiField(name,
-          child: SizedBox(
-            width: 110,
-            child: UiValueField(
-                label: name,
-                text: numberText(v.toDouble()),
-                keyboardType: numberKeyboard,
-                apply: (s) {
-                  // On the web 2.0 is an int too: the indicator decides.
-                  final next = v is int
-                      ? int.tryParse(s.trim()) ?? parseNumber(s)
-                      : parseNumber(s);
-                  return next != null && _set(key, next);
-                }),
-          )),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_levels.contains(key) && values['${key}Color'] is int) ...[
+              _look('${key}Color', _name('${key}Color', line: true), values),
+              const SizedBox(width: 6)
+            ],
+            SizedBox(
+              width: 110,
+              child: UiValueField(
+                  label: name,
+                  text: numberText(v.toDouble()),
+                  keyboardType: numberKeyboard,
+                  apply: (s) {
+                    // On the web 2.0 is an int too: the indicator decides.
+                    final next = v is int
+                        ? int.tryParse(s.trim()) ?? parseNumber(s)
+                        : parseNumber(s);
+                    return next != null && _set(key, next);
+                  }),
+            )
+          ])),
       final bool v =>
         UiToggle(label: name, value: v, onChanged: (v) => _set(key, v)),
       final String v when _choices(key, v) != null =>
@@ -159,9 +184,15 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   @override
   Widget build(BuildContext context) {
     final values = _values();
-    final widths = {
+    // They are in the popup of their colour, or next to the level.
+    final elsewhere = {
       for (final key in values.keys)
-        if (_isColor(key) && _widthKey(key) != key) _widthKey(key)
+        if (_lineKey(key, 'width') != key) ...[
+          _lineKey(key, 'width'),
+          _lineKey(key, 'dash')
+        ],
+      for (final level in _levels)
+        if (values[level] is num) '${level}Color'
     };
     return UiCloseWhen(
       listenable: _c,
@@ -173,16 +204,11 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final MapEntry(:key, :value) in values.entries)
-                if (!widths.contains(key))
+                if (!elsewhere.contains(key))
                   Padding(
                       key: ValueKey(key),
                       padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: _field(
-                          key,
-                          value,
-                          widths.contains(_widthKey(key))
-                              ? values[_widthKey(key)]
-                              : null)),
+                      child: _field(key, value, values)),
               if (_refused case final message?)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

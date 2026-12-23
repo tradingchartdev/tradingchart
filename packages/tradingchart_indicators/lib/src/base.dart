@@ -7,16 +7,16 @@ abstract class CatalogIndicator extends Indicator {
   String get type;
 
   /// Settings in display order. Enums as names; colours have keys that end
-  /// in `color`; the width of a colour's line has the same key with `width`:
-  /// `macdColor` and `macdWidth`.
+  /// in `color`; the width and the type of a colour's line have the same key
+  /// with `width` and `dash`: `macdColor`, `macdWidth` and `macdDash`.
   Map<String, Object> get inputs;
 
-  /// The type and every setting except colours and line widths.
+  /// The type and every setting except colours, line widths and types.
   @override
   late final String id = [
     type,
     for (final MapEntry(:key, :value) in inputs.entries)
-      if (!RegExp(r'(color|width)$', caseSensitive: false).hasMatch(key))
+      if (!RegExp(r'(color|width|dash)$', caseSensitive: false).hasMatch(key))
         idText(value),
   ].join('_');
 
@@ -61,6 +61,36 @@ PriceSource sourceOf(Map<String, Object?> j,
 /// Colours of levels, readable on dark and light charts.
 const int levelColor = 0x80888888;
 
-/// Dashed lines at [values].
-List<Level> levelsAt(List<double> values) =>
-    [for (final v in values) Level(v, color: levelColor)];
+/// How a line looks. In the settings of its indicator the line `upper` is
+/// `upperColor`, `upperWidth` and `upperDash`.
+final class LineStyle {
+  const LineStyle(
+      {required this.color, this.width = 1.5, this.dash = LineDash.solid});
+
+  /// What is missing in [j] comes from [or].
+  LineStyle.fromJson(Map<String, Object?> j, String name,
+      [LineStyle or = levelLine])
+      : this(
+            color: intOf(j, '${name}Color', or.color),
+            width: widthOf(j, '${name}Width', or.width),
+            dash: enumOf(j, '${name}Dash', LineDash.values, or.dash));
+
+  final int color;
+  final double width;
+  final LineDash dash;
+
+  Map<String, Object> inputs(String name) => {
+        '${name}Color': color,
+        '${name}Width': width,
+        '${name}Dash': dash.name,
+      };
+
+  Level at(double value) =>
+      Level(value, color: color, width: width, dash: dash);
+
+  LinePlot plot(String name) =>
+      LinePlot(name: name, color: color, width: width, dash: dash);
+}
+
+/// The line of a level, unless the user chose another.
+const levelLine = LineStyle(color: levelColor, width: 1, dash: LineDash.dashed);

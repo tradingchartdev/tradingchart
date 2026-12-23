@@ -15,20 +15,23 @@ sealed class _VolumeStudy extends CatalogIndicator {
 
 /// The running total of [step].
 sealed class _Total extends _VolumeStudy {
-  _Total(this.color, this.width);
+  _Total(this.color, this.width, this.dash);
 
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
-  Map<String, Object> get inputs => {'color': color, 'width': width};
+  Map<String, Object> get inputs =>
+      {'color': color, 'width': width, 'dash': dash.name};
 
   @override
   late final List<PlotSpec> plots = [
     LinePlot(
         name: type == 'ad' ? 'A/D' : type.toUpperCase(),
         color: color,
-        width: width),
+        width: width,
+        dash: dash),
   ];
 
   /// What bar [i] adds.
@@ -46,9 +49,13 @@ sealed class _Total extends _VolumeStudy {
 /// On balance volume: adds the volume of rising bars, takes off that of
 /// falling ones.
 final class Obv extends _Total {
-  Obv({int color = _color, double width = 1.5}) : super(color, width);
+  Obv({int color = _color, double width = 1.5, LineDash dash = LineDash.solid})
+      : super(color, width, dash);
   Obv.fromJson(Map<String, Object?> j)
-      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
+      : this(
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   @override
   String get type => 'obv';
@@ -60,9 +67,13 @@ final class Obv extends _Total {
 
 /// Price volume trend: adds volume times the change of the price.
 final class Pvt extends _Total {
-  Pvt({int color = _color, double width = 1.5}) : super(color, width);
+  Pvt({int color = _color, double width = 1.5, LineDash dash = LineDash.solid})
+      : super(color, width, dash);
   Pvt.fromJson(Map<String, Object?> j)
-      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
+      : this(
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   @override
   String get type => 'pvt';
@@ -77,10 +88,14 @@ final class Pvt extends _Total {
 
 /// Accumulation/distribution: adds volume by where the close is in the bar.
 final class AccumulationDistribution extends _Total {
-  AccumulationDistribution({int color = _color, double width = 1.5})
-      : super(color, width);
+  AccumulationDistribution(
+      {int color = _color, double width = 1.5, LineDash dash = LineDash.solid})
+      : super(color, width, dash);
   AccumulationDistribution.fromJson(Map<String, Object?> j)
-      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
+      : this(
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   @override
   String get type => 'ad';
@@ -100,8 +115,11 @@ final class Mfi extends _VolumeStudy {
   Mfi(this.period,
       {this.upper = 80,
       this.lower = 20,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine,
       this.color = _color,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
     finite(upper, 'upper');
     finite(lower, 'lower');
@@ -111,14 +129,20 @@ final class Mfi extends _VolumeStudy {
       : this(intOf(j, 'period', 14),
             upper: numOf(j, 'upper', 80),
             lower: numOf(j, 'lower', 20),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
             color: intOf(j, 'color', _color),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final double upper;
   final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
   String get type => 'mfi';
@@ -127,18 +151,21 @@ final class Mfi extends _VolumeStudy {
   Map<String, Object> get inputs => {
         'period': period,
         'upper': upper,
+        ...upperLine.inputs('upper'),
         'lower': lower,
+        ...lowerLine.inputs('lower'),
         'color': color,
-        'width': width
+        'width': width,
+        'dash': dash.name
       };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'MFI $period', color: color, width: width),
+    LinePlot(name: 'MFI $period', color: color, width: width, dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([upper, lower]);
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
 
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
@@ -162,32 +189,46 @@ final class Mfi extends _VolumeStudy {
 /// Chaikin money flow: whether volume comes with closes near the high (up to
 /// 1) or near the low (down to -1).
 final class ChaikinMoneyFlow extends _VolumeStudy {
-  ChaikinMoneyFlow(this.period, {this.color = _color, this.width = 1.5}) {
+  ChaikinMoneyFlow(this.period,
+      {this.color = _color,
+      this.width = 1.5,
+      this.dash = LineDash.solid,
+      this.zeroLine = levelLine}) {
     checkPeriod(period, 'period');
   }
 
   ChaikinMoneyFlow.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
-            color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
 
   final int period;
   final int color;
   final double width;
+  final LineDash dash;
+  final LineStyle zeroLine;
 
   @override
   String get type => 'cmf';
 
   @override
-  Map<String, Object> get inputs =>
-      {'period': period, 'color': color, 'width': width};
+  Map<String, Object> get inputs => {
+        'period': period,
+        'color': color,
+        'width': width,
+        'dash': dash.name,
+        ...zeroLine.inputs('zero')
+      };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'CMF $period', color: color, width: width),
+    LinePlot(name: 'CMF $period', color: color, width: width, dash: dash),
   ];
 
   @override
-  late final List<Level> levels = levelsAt([0]);
+  late final List<Level> levels = [zeroLine.at(0)];
 
   @override
   void compute(BarData bars, int fromIndex, List<Float64List> out) {

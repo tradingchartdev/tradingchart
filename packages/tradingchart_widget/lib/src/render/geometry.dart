@@ -381,3 +381,39 @@ void dashLine(FloatBuffer out, double x1, double y1, double x2, double y2,
     out.line(x1 + dx * s, y1 + dy * s, x1 + dx * e, y1 + dy * e);
   }
 }
+
+/// How a [dash]ed line of [width] goes: this many px on, in every so many.
+/// Dots are drawn as almost nothing with round ends.
+(double on, double period) dashPattern(LineDash dash, double width) =>
+    dash == LineDash.dotted ? (0.1, 2 + width * 2) : (3 + width, 6 + width * 2);
+
+/// The segments of [line] as dashes in [out]. The pattern goes on over the
+/// joints. Only from [top] to [bottom]: a line can go far outside the pane.
+void dashSegments(FloatBuffer line, FloatBuffer out,
+    {required double on,
+    required double period,
+    required double top,
+    required double bottom}) {
+  out.clear();
+  final v = line.view;
+  var along = 0.0;
+  for (var i = 0; i < v.length; i += 4) {
+    final x1 = v[i], y1 = v[i + 1], x2 = v[i + 2], y2 = v[i + 3];
+    if (i > 0 && (x1 != v[i - 2] || y1 != v[i - 1])) along = 0;
+    final dx = x2 - x1, dy = y2 - y1;
+    final length = math.sqrt(dx * dx + dy * dy);
+    var from = 0.0, to = 1.0;
+    if (dy != 0) {
+      final a = (top - y1) / dy, b = (bottom - y1) / dy;
+      from = math.max(from, math.min(a, b));
+      to = math.min(to, math.max(a, b));
+    } else if (y1 < top || y1 > bottom) {
+      to = 0;
+    }
+    if (from < to) {
+      dashLine(out, x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to,
+          on: on, period: period, phase: (along + length * from) % period);
+    }
+    along += length;
+  }
+}

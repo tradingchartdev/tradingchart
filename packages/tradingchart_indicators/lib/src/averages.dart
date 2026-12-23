@@ -11,7 +11,8 @@ sealed class MovingAverage extends CatalogIndicator {
   MovingAverage(this.period,
       {this.source = PriceSource.close,
       required this.color,
-      this.width = 1.5}) {
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
     checkPeriod(period, 'period');
   }
 
@@ -19,23 +20,34 @@ sealed class MovingAverage extends CatalogIndicator {
       : this(intOf(j, 'period', period),
             source: sourceOf(j),
             color: intOf(j, 'color', color),
-            width: widthOf(j, 'width', 1.5));
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
 
   final int period;
   final PriceSource source;
   final int color;
   final double width;
+  final LineDash dash;
 
   @override
-  Map<String, Object> get inputs =>
-      {'period': period, 'source': source.name, 'color': color, 'width': width};
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width,
+        'dash': dash.name
+      };
 
   @override
   IndicatorPlacement get placement => IndicatorPlacement.overlay;
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: '${type.toUpperCase()} $period', color: color, width: width),
+    LinePlot(
+        name: '${type.toUpperCase()} $period',
+        color: color,
+        width: width,
+        dash: dash),
   ];
 
   /// [source] of [bars].
@@ -44,7 +56,8 @@ sealed class MovingAverage extends CatalogIndicator {
 
 /// Weighted moving average: the newer a bar, the more it counts.
 final class Wma extends MovingAverage {
-  Wma(super.period, {super.source, super.color = 0xFFB07CF0, super.width});
+  Wma(super.period,
+      {super.source, super.color = 0xFFB07CF0, super.width, super.dash});
   Wma.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFFB07CF0);
 
   @override
@@ -57,7 +70,8 @@ final class Wma extends MovingAverage {
 
 /// Hull moving average: smooth, with little delay.
 final class Hma extends MovingAverage {
-  Hma(super.period, {super.source, super.color = 0xFF26C6DA, super.width});
+  Hma(super.period,
+      {super.source, super.color = 0xFF26C6DA, super.width, super.dash});
   Hma.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFF26C6DA);
 
   @override
@@ -79,7 +93,8 @@ final class Hma extends MovingAverage {
 
 /// Wilder's moving average, also called smoothed or SMMA.
 final class Rma extends MovingAverage {
-  Rma(super.period, {super.source, super.color = 0xFFEC6FA9, super.width});
+  Rma(super.period,
+      {super.source, super.color = 0xFFEC6FA9, super.width, super.dash});
   Rma.fromJson(Map<String, Object?> j) : super._json(j, 7, 0xFFEC6FA9);
 
   @override
@@ -92,7 +107,8 @@ final class Rma extends MovingAverage {
 
 /// Double exponential moving average.
 final class Dema extends MovingAverage {
-  Dema(super.period, {super.source, super.color = 0xFF66BB6A, super.width});
+  Dema(super.period,
+      {super.source, super.color = 0xFF66BB6A, super.width, super.dash});
   Dema.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFF66BB6A);
 
   @override
@@ -115,7 +131,8 @@ final class Dema extends MovingAverage {
 
 /// Triple exponential moving average.
 final class Tema extends MovingAverage {
-  Tema(super.period, {super.source, super.color = 0xFFFF8A65, super.width});
+  Tema(super.period,
+      {super.source, super.color = 0xFFFF8A65, super.width, super.dash});
   Tema.fromJson(Map<String, Object?> j) : super._json(j, 9, 0xFFFF8A65);
 
   @override
@@ -139,7 +156,8 @@ final class Tema extends MovingAverage {
 
 /// Volume weighted moving average. No value where the bars have no volume.
 final class Vwma extends MovingAverage {
-  Vwma(super.period, {super.source, super.color = 0xFFFFD54F, super.width});
+  Vwma(super.period,
+      {super.source, super.color = 0xFFFFD54F, super.width, super.dash});
   Vwma.fromJson(Map<String, Object?> j) : super._json(j, 20, 0xFFFFD54F);
 
   @override

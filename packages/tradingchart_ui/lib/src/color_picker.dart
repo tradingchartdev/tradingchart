@@ -49,7 +49,7 @@ int? parseHexColor(String text, int alpha) {
 }
 
 /// A table of colours, the user's own ones, opacity and, for a line, its
-/// thickness.
+/// thickness and type.
 class UiColorPicker extends StatefulWidget {
   const UiColorPicker({
     super.key,
@@ -59,6 +59,8 @@ class UiColorPicker extends StatefulWidget {
     this.onEnd,
     this.width,
     this.onWidth,
+    this.dash,
+    this.onDash,
   });
 
   final int color;
@@ -72,6 +74,10 @@ class UiColorPicker extends StatefulWidget {
   final double? width;
   final ValueChanged<double>? onWidth;
 
+  /// Its type. Null: no choice of it.
+  final LineDash? dash;
+  final ValueChanged<LineDash>? onDash;
+
   @override
   State<UiColorPicker> createState() => _UiColorPickerState();
 }
@@ -79,6 +85,7 @@ class UiColorPicker extends StatefulWidget {
 class _UiColorPickerState extends State<UiColorPicker> {
   late int _color = widget.color;
   late double? _width = widget.width;
+  late LineDash? _dash = widget.dash;
 
   /// The colour on the wheel; null while the table shows. Black and greys
   /// keep their place on the wheel this way.
@@ -250,6 +257,17 @@ class _UiColorPickerState extends State<UiColorPicker> {
                     widget.onWidth?.call(v);
                   }),
             ],
+            if (_dash case final dash?) ...[
+              const SizedBox(height: 8),
+              _faint('Line type'),
+              const SizedBox(height: 4),
+              UiDashPicker(
+                  value: dash,
+                  onChanged: (v) {
+                    setState(() => _dash = v);
+                    widget.onDash?.call(v);
+                  }),
+            ],
           ]);
 }
 
@@ -366,6 +384,8 @@ class UiColorButton extends StatelessWidget {
     this.onEnd,
     this.width,
     this.onWidth,
+    this.dash,
+    this.onDash,
   });
 
   final String label;
@@ -384,6 +404,10 @@ class UiColorButton extends StatelessWidget {
   final double? width;
   final ValueChanged<double>? onWidth;
 
+  /// Its type. Null: no choice of it.
+  final LineDash? dash;
+  final ValueChanged<LineDash>? onDash;
+
   @override
   Widget build(BuildContext context) => UiButton(
         label: label,
@@ -397,7 +421,9 @@ class UiColorButton extends StatelessWidget {
                   onChanged: onChanged,
                   onEnd: onEnd,
                   width: width,
-                  onWidth: onWidth));
+                  onWidth: onWidth,
+                  dash: dash,
+                  onDash: onDash));
           return wrap?.call(panel) ?? panel;
         }),
         child: Flex(
@@ -406,11 +432,12 @@ class UiColorButton extends StatelessWidget {
             children: [
               if (child != null) child!,
               if (width case final width?)
-                Container(
-                    width: 24,
-                    height: width.clamp(1, 6),
-                    margin: const EdgeInsets.only(right: 8),
-                    color: Color(color)),
+                Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: UiLinePicture(
+                        color: Color(color),
+                        width: width.clamp(1, 6),
+                        dash: dash ?? LineDash.solid)),
               Container(
                   width: 20,
                   height: child == null ? 20 : 4,

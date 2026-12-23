@@ -18,6 +18,23 @@ void main() {
     expect(timeBucket(utc(2026, 12, 27, 23, 59), week), monday);
   });
 
+  test('periods get longer with the bars', () {
+    TimeStep of(String timeframe) =>
+        periodStep(Timeframe.parse(timeframe).duration);
+    for (final t in ['30S', '1', '15', '60', '180']) {
+      expect(of(t).ms, 86400000, reason: t);
+    }
+    for (final t in ['240', '480', '720']) {
+      expect(of(t).ms, 7 * 86400000, reason: t);
+    }
+    for (final t in ['1D', '3D', '1W', '2W']) {
+      expect(of(t).months, 1, reason: t);
+    }
+    for (final t in ['1M', '3M', '12M']) {
+      expect(of(t).months, 12, reason: t);
+    }
+  });
+
   test('month buckets follow the calendar', () {
     const quarter = TimeStep.months(3);
     expect(timeBucket(utc(2026, 3, 31), quarter),

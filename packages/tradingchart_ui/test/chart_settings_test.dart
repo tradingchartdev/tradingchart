@@ -105,6 +105,14 @@ void main() {
       await check(() => tap(tester, toggle('Grid lines')), {'showGrid'});
       await check(() => color(tester, 'Grid colour', '0000F3'), {'grid'});
       await check(
+          () => tap(tester, toggle('Period separator')), {'showPeriods'});
+      await tap(tester, button('Separator line'));
+      await check(() => tap(tester, button('Line width 3')), {'periodWidth'});
+      await check(() => tap(tester, button('Dotted')), {'periodDash'});
+      expect(c.theme.periodDash, LineDash.dotted);
+      await check(() => pickColor(tester, 0xFF0000F6), {'periodColor'});
+      await tap(tester, button('Close'));
+      await check(
           () => color(tester, 'Crosshair', '0000F4'), {'crosshairColor'});
       await check(() => color(tester, 'Text colour', '0000F5'), {'text'});
       await check(
@@ -466,11 +474,11 @@ void main() {
       await t.open(tester, null);
       expect(look(tester), ChartTheme.light);
       expect(find.byType(TradingChart), findsNWidgets(2));
-      // Something is saved again: nothing lost, and the only new key is the
-      // width of the RSI's line, as it always was.
+      // Something is saved again: nothing lost, and the only new keys
+      // are of the RSI's line, as it always was.
       final kept = jsonDecode(text) as Map<String, Object?>;
-      ((kept['charts'] as dynamic)[1]['template']['indicators'][1]
-          as Map)['width'] = 1.5;
+      ((kept['charts'] as dynamic)[1]['template']['indicators'] as List)[1] =
+          jsonDecode(jsonEncode(Rsi(14)));
       t.chart(tester, 0).chartType = ChartType.line;
       await save(tester);
       t.chart(tester, 0).chartType = ChartType.candles;
