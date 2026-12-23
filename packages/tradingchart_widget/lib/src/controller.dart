@@ -370,6 +370,16 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     notifyListeners();
   }
 
+  /// Makes the price axes of all panes automatic again: for other bars, which
+  /// would be off a scale that the user moved.
+  void fitScales() {
+    if (_panes.panes.every((p) => p.scale.auto)) return;
+    for (final p in _panes.panes) {
+      _panes = _panes.withScale(p.id, p.scale.automatic);
+    }
+    notifyListeners();
+  }
+
   Comparison _comparison = const Comparison();
   final _compared = <String, BarSeries>{};
 

@@ -344,6 +344,51 @@ void main() {
     expect(c.viewport.value.rightIndex, 100);
   });
 
+  testWidgets('a drag moves the chart freely, up and down too', (tester) async {
+    final c = await pump(tester);
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 300);
+    double y(double price) =>
+        ChartScene.compute(c, const Size(800, 400)).main.price.priceToY(price);
+    final price = c.bars.close(290);
+    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      c.setScale('main', c.panes.main.scale.automatic);
+      final g = await tester.startGesture(const Offset(400, 150), kind: kind);
+      await g.moveBy(const Offset(10, 30));
+      expect(c.panes.main.scale.auto, isTrue, reason: 'no jump at the start');
+      await g.moveBy(const Offset(0, 1));
+      final from = y(price), right = c.viewport.value.rightIndex;
+      await g.moveBy(const Offset(16, 40));
+      expect(y(price), closeTo(from + 40, 1e-6), reason: '$kind');
+      expect(c.viewport.value.rightIndex, closeTo(right - 2, 1e-9));
+      await g.moveBy(const Offset(0, -90));
+      expect(y(price), closeTo(from - 50, 1e-6));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(c.panes.main.scale.auto, isFalse);
+    }
+  });
+
+  testWidgets('a scroll that is not quite level keeps the scale automatic',
+      (tester) async {
+    final c = await pump(tester);
+    final g = await tester.startGesture(const Offset(200, 150));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(15, 2));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(c.panes.main.scale.auto, isTrue);
+    // Nor does one finger that stays after a pinch.
+    final a = await tester.startGesture(const Offset(300, 100), pointer: 11);
+    final b = await tester.startGesture(const Offset(400, 100), pointer: 12);
+    await b.moveTo(const Offset(500, 160));
+    await a.up();
+    await b.moveBy(const Offset(4, 4));
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(c.panes.main.scale.auto, isTrue);
+  });
+
   testWidgets('dragging the price axis stretches it; double tap resets',
       (tester) async {
     final c = await pump(tester);

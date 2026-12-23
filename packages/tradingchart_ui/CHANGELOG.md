@@ -3,6 +3,8 @@
 - Top bar: the symbol on the left, the tools on the right, without a menu.
 - Where it does not fit, such as on phones, one bar at the bottom takes the place of the top bar and the drawing toolbar: a menu in the left corner, undo, redo, all drawing tools in one list, chart type, timeframe and symbol. Turn one of the last three to go to the next, tap it for the full list. The timeframes are the favourites, the symbols those of the open watchlist.
 - New: `ChartBottomBar`, `UiWheel`, `showDrawingTools`, `TradingChartScaffold.symbolBuilder`, `ChartTopBar.onFits`, `WatchlistPanel.onSearch` and `UiMenu.more`. `actions` are in the menu of the bottom bar.
+- Fixed: after the price axis was moved, another symbol or interval could be off the screen. The chart now fits its prices again.
+- A drag moves the chart freely, up and down too (tradingchart_widget 0.3.4).
 - Touch: the crosshair shows after a long press, until the next tap (tradingchart_widget 0.3.4).
 - A shared crosshair also has its horizontal line, at the same price, in charts of the same symbol.
 - `TradingTerminal.chartOverlay`: your own buttons, logo or anything else over each chart. It gets the chart and its symbol.

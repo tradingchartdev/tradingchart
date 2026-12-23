@@ -1,6 +1,7 @@
 ## 0.3.3
 
 - `tradingDay`: the date a bar of whole days is meant for, when a server's days do not start at midnight UTC. `timeTickIndices` takes `wholeDays`.
+- `PriceScale.shifted`: the range after a move of some pixels.
 
 ## 0.3.2
 

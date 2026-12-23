@@ -119,6 +119,9 @@ class TradingChartState extends State<TradingChart>
   /// The finger went down while the crosshair of a long press shows.
   bool _held = false;
   bool _moved = false;
+
+  /// Where the finger was while it moves the prices up and down; null before.
+  double? _pricesY;
   Offset _downPos = Offset.zero;
   double? _pinchDistance;
   double _trackpadScale = 1;
@@ -493,6 +496,7 @@ class TradingChartState extends State<TradingChart>
     }
     if (_pointers.length == 1) {
       _moved = false;
+      _pricesY = null;
       _downPos = e.localPosition;
       _velocity = VelocityTracker.withKind(e.kind)
         ..addPosition(e.timeStamp, e.localPosition);
@@ -513,6 +517,13 @@ class TradingChartState extends State<TradingChart>
     _moved = true;
     _velocity = null;
     _pinchDistance = _pointers.length >= 2 ? _spread() : null;
+    _restart();
+  }
+
+  /// The finger that is left starts from where it is.
+  void _restart() {
+    _pricesY = null;
+    if (_pointers.length == 1) _downPos = _pointers.values.first;
   }
 
   void _move(PointerMoveEvent e) {
@@ -557,7 +568,28 @@ class TradingChartState extends State<TradingChart>
       return;
     }
     if (e.kind == PointerDeviceKind.mouse) _c.crosshair.value = e.localPosition;
-    if (_moved) _setViewport(_vp.pan(e.delta.dx));
+    if (!_moved) return;
+    _setViewport(_vp.pan(e.delta.dx));
+    _panPrices(e.localPosition);
+  }
+
+  /// Moves the prices of the pane under the finger up and down. An automatic
+  /// scale stays so until the finger clearly goes that way, not just drifts.
+  void _panPrices(Offset at) {
+    final scene = _scene, j = scene.frame.paneAt(_downPos);
+    if (j == null) return;
+    final pane = scene.panes[j], s = pane.pane.scale;
+    final by = at - _downPos, dy = by.dy.abs(), from = _pricesY;
+    if (from == null) {
+      final clear = dy > 24 && (dy > by.dx.abs() / 2 || dy > 60);
+      if (!s.auto || clear) _pricesY = at.dy;
+      return;
+    }
+    if (at.dy == from) return;
+    _pricesY = at.dy;
+    final r = pane.price.shifted(at.dy - from);
+    if (!(r.min.isFinite && r.max.isFinite && r.min < r.max)) return;
+    _c.setScale(pane.pane.id, s.manual(r.min, r.max));
   }
 
   void _up(PointerEvent e) {
@@ -589,6 +621,7 @@ class TradingChartState extends State<TradingChart>
     _longPress?.cancel();
     if (_pointers.isNotEmpty) {
       _pinchDistance = _pointers.length >= 2 ? _spread() : null;
+      _restart();
       return;
     }
     _pinchDistance = null;

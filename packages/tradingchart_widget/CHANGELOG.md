@@ -1,6 +1,7 @@
 ## 0.3.4
 
 - Bars of a day or more are labelled with their trading day, the same in every time zone, and without a clock time under the crosshair. Before, a day that starts at 22:00 UTC was shown as the day before west of UTC+2.
+- A drag moves the chart freely: up and down too, which ends automatic scaling until a double tap on the price axis. `TradingChartController.fitScales` does the same for all panes.
 - Touch: a long press shows the crosshair and it stays. A drag then moves it, the next tap hides it. Fixed: in browsers every touch left a crosshair behind.
 - New `TradingChartController.markedPrice`: a line at a price that another chart shows, next to `markedTime`. `crosshairPrice` is the price under the crosshair.
 - `TradingChart.axisInsets`: the room that the axes take.

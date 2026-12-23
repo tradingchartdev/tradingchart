@@ -179,6 +179,34 @@ void main() {
     expect(errors, isEmpty);
   });
 
+  testWidgets('another symbol or interval is on the screen at once',
+      (tester) async {
+    await open(tester);
+    void move() {
+      final c = chart(tester);
+      c.setScale(
+          PaneLayout.mainId,
+          c.panes.main.scale
+              .copyWith(mode: ScaleMode.log, inverted: true)
+              .manual(99, 102));
+    }
+
+    move();
+    await pick(tester, 'BBB'); // at 200
+    var s = chart(tester).panes.main.scale;
+    expect((s.auto, s.mode, s.inverted), (true, ScaleMode.log, true));
+    move();
+    await tester.tap(button('1D'));
+    await settle(tester);
+    s = chart(tester).panes.main.scale;
+    expect(s.auto, isTrue);
+    // Nor does it start with prices of another day.
+    move();
+    await tester.pump(const Duration(milliseconds: 500));
+    await restart(tester);
+    expect(chart(tester).panes.main.scale.auto, isTrue);
+  });
+
   testWidgets('phones: turning the interval goes through the favourites',
       (tester) async {
     await open(tester, size: phone, timeframe: Timeframe.minutes(5));

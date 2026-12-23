@@ -115,6 +115,32 @@ void main() {
     expect(r.max, closeTo(1000, 1e-9));
   });
 
+  test('shifted moves what is on the screen by pixels', () {
+    for (final mode in [ScaleMode.linear, ScaleMode.log]) {
+      for (final inverted in [false, true]) {
+        final s = PriceScale(
+            top: 0,
+            bottom: 100,
+            min: 10,
+            max: 20,
+            mode: mode,
+            inverted: inverted);
+        final r = s.shifted(25);
+        final after = PriceScale(
+            top: 0,
+            bottom: 100,
+            min: r.min,
+            max: r.max,
+            mode: mode,
+            inverted: inverted);
+        for (final p in [11.0, 15.0]) {
+          expect(after.priceToY(p), closeTo(s.priceToY(p) + 25, 1e-9),
+              reason: '$mode $inverted');
+        }
+      }
+    }
+  });
+
   test('settings JSON round trip, validation and helpers', () {
     final s = const PriceScaleSettings(mode: ScaleMode.log, inverted: true)
         .manual(5, 50);

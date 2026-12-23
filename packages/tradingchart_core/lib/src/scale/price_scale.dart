@@ -216,6 +216,13 @@ final class PriceScale {
     return (min: _inv(c - h), max: _inv(c + h));
   }
 
+  /// The range after everything moved down by [dy] pixels. Prices.
+  ({double min, double max}) shifted(double dy) {
+    final a = _v(min), b = _v(max);
+    final by = (b - a) * dy / (bottom - top) * (inverted ? -1 : 1);
+    return (min: _inv(a + by), max: _inv(b + by));
+  }
+
   bool get _log => mode == ScaleMode.log;
   double _v(double p) => _log ? _log10(math.max(p, 1e-300)) : p;
   double _inv(double v) => _log ? _pow10(v) : v;

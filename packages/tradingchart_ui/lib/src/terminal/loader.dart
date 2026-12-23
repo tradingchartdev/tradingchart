@@ -110,6 +110,7 @@ class ChartLoader extends ChangeNotifier {
     // The old bars first: a replay would cut them by the new length.
     controller
       ..setBars(const [])
+      ..fitScales()
       ..barEnd = ((start) => barEnd(start, t))
       ..interval = t.duration;
     _set(LoadStatus.loading);
