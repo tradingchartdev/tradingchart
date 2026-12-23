@@ -48,10 +48,10 @@
 - [x] 1 Core: `Indicator.shapes` and `shapeStyle`, `Segment.width`
 - [x] 2 Widget: areas behind the bars, the rest over them; clicks find the indicator
 - [x] 3 UI: more tabs and short marks in the indicator window
-- [ ] 4 Review, site, publish
+- [x] 4 Review, site, publish
 
 # tradingchart - info box on drawings (core 0.3.7, widget 0.3.8, ui 0.7.6)
 - [x] 1 Pip size per symbol, pips in every text that measures
 - [x] 2 Box by the end of a line: change, percent, pips, bars, time; while placing, dragging or selected
 - [x] 3 Setting to always show it; the info line has the same box
-- [ ] 4 Site, publish
+- [x] 4 Site, publish
