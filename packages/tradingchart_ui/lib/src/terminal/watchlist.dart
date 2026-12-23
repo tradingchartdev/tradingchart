@@ -487,8 +487,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         ];
         // Numbers grow with the letters, but leave room for the name; in the
         // rest they are scaled down.
-        const widths = {_Column.last: 72.0, _Column.change: 60.0};
-        double width(_Column column) => widths[column] ?? 60;
+        const widths = {_Column.last: 68.0, _Column.change: 68.0};
+        double width(_Column column) => widths[column] ?? 56;
         final all = columns.skip(1).map(width).reduce((a, b) => a + b);
         final scale = math.min(
             MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),

@@ -925,7 +925,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onPicked: _pick,
             onTap: open,
             onError: _report),
-        leftWidth: 300,
+        leftWidth: 320,
         leftBuilder: (_, close) => WatchlistPanel(
             source: widget.source,
             state: state,
