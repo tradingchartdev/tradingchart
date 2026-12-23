@@ -23,10 +23,8 @@ extension BarTimes on BarData {
   /// How many bars start at or before [time].
   int countUntil(num time) {
     final b = this;
-    // Drawings ask thousands of times per frame: read the list itself.
-    if (b is BarSeries) {
-      return _countUntil(b._cols[0], b._start, b._length, time);
-    }
+    // Drawings ask thousands of times per frame.
+    if (b is BarSeries) return b._countUntil(time.toDouble());
     var lo = 0, hi = length;
     while (lo < hi) {
       final mid = (lo + hi) >> 1;
@@ -51,15 +49,6 @@ extension BarTimes on BarData {
     final length = i == this.length - 1 ? step : this.time(i + 1) - from;
     return i + (time - from) / length;
   }
-}
-
-int _countUntil(Float64List times, int start, int length, num time) {
-  var lo = start, hi = start + length;
-  while (lo < hi) {
-    final mid = (lo + hi) >> 1;
-    times[mid] <= time ? lo = mid + 1 : hi = mid;
-  }
-  return lo - start;
 }
 
 /// Columnar OHLCV storage: one [Float64List] per field, with free room at
@@ -92,6 +81,25 @@ final class BarSeries implements BarData {
   double close(int i) => _cols[4][_start + i];
   @override
   double volume(int i) => _cols[5][_start + i];
+
+  /// The last answer of [_countUntil]: the next point of a drawing is mostly
+  /// at the same bar or the one after it.
+  int _near = 0;
+
+  int _countUntil(double time) {
+    final times = _cols[0], start = _start;
+    var lo = 0, hi = _length;
+    for (var k = _near; k > 0 && k < hi && k <= _near + 1; k++) {
+      if (times[start + k - 1] <= time && time < times[start + k]) {
+        return _near = k;
+      }
+    }
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      times[start + mid] <= time ? lo = mid + 1 : hi = mid;
+    }
+    return _near = lo;
+  }
 
   @override
   Bar operator [](int i) {

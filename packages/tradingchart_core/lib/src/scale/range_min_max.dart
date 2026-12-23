@@ -32,9 +32,11 @@ final class RangeMinMax implements RangeQuery {
   void build(
       int length, double Function(int i) low, double Function(int i) high) {
     _alloc(length);
+    final min = _min, max = _max, size = _size;
     for (var i = 0; i < length; i++) {
-      _min[_size + i] = _finiteOr(low(i), double.infinity);
-      _max[_size + i] = _finiteOr(high(i), double.negativeInfinity);
+      final l = low(i), h = high(i);
+      if (l.isFinite) min[size + i] = l; // the others are empty by now
+      if (h.isFinite) max[size + i] = h;
     }
     _rebuildParents(length);
   }

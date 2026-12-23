@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:test/test.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
@@ -67,5 +69,30 @@ void main() {
 
   test('operator [] checks the range', () {
     expect(() => BarSeries()[0], throwsRangeError);
+  });
+
+  test('countUntil is right in any order, with gaps and after changes', () {
+    final rng = Random(4);
+    final all = <int>[];
+    for (var t = 0; all.length < 300;) {
+      all.add(t += 1 + rng.nextInt(rng.nextInt(10) == 0 ? 500 : 5));
+    }
+    Bar bar(int t) => Bar(time: t, open: 1, high: 1, low: 1, close: 1);
+    final b = BarSeries();
+    var time = 0;
+    for (final (from, to) in [(0, 0), (100, 101), (100, 200), (0, 300)]) {
+      b.setAll([for (final t in all.sublist(from, to)) bar(t)]);
+      for (var k = 0; k < 3000; k++) {
+        time = rng.nextInt(8) == 0 ? rng.nextInt(all.last + 9) : time + 1;
+        expect(b.countUntil(time),
+            all.sublist(from, to).where((t) => t <= time).length);
+      }
+    }
+    b.setAll([bar(all[50])]);
+    b.countUntil(all[50]);
+    b.prepend([for (final t in all.take(50)) bar(t)]);
+    b.append(bar(all[51]));
+    expect(b.countUntil(all[1]), 2);
+    expect(b.countUntil(all[50]), 51);
   });
 }
