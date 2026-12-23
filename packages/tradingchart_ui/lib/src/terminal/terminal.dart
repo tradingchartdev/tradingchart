@@ -60,6 +60,7 @@ class TradingTerminal extends StatefulWidget {
     this.clock = DateTime.now,
     this.logoBuilder,
     this.chartOverlay,
+    this.watchlistFooter,
     this.onError,
   });
 
@@ -105,6 +106,9 @@ class TradingTerminal extends StatefulWidget {
   /// of its axes. Where it is empty the chart gets the touches: place them
   /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
   final ChartOverlayBuilder? chartOverlay;
+
+  /// The app's own things under the watchlist, such as a logo or a link.
+  final Widget? watchlistFooter;
 
   /// Hears of failed requests, broken streams and saved data that could not
   /// be read or written. The user sees what matters to them. Default: they
@@ -926,21 +930,27 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onTap: open,
             onError: _report),
         leftWidth: 320,
-        leftBuilder: (_, close) => WatchlistPanel(
-            source: widget.source,
-            state: state,
-            onChange: (change) => _set(change(_state!)),
-            onOpen: (s) {
-              close();
-              _pick(s);
-            },
-            onAdd: _add,
-            onSearch: () {
-              close();
-              _find();
-            },
-            logoBuilder: widget.logoBuilder,
-            onError: _report),
+        leftBuilder: (_, close) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: WatchlistPanel(
+                source: widget.source,
+                state: state,
+                onChange: (change) => _set(change(_state!)),
+                onOpen: (s) {
+                  close();
+                  _pick(s);
+                },
+                onAdd: _add,
+                onSearch: () {
+                  close();
+                  _find();
+                },
+                logoBuilder: widget.logoBuilder,
+                onError: _report),
+          ),
+          if (widget.watchlistFooter case final own?) own,
+        ]),
         bodyBuilder: _body,
         families: widget.families,
         indicators: widget.indicators,

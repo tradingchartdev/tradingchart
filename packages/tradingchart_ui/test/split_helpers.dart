@@ -80,6 +80,7 @@ class SplitTester {
       TerminalStorage? store,
       TradingChartController? controller,
       ChartOverlayBuilder? chartOverlay,
+      Widget? watchlistFooter,
       Size size = wide}) async {
     errors = [];
     tester.view
@@ -99,6 +100,7 @@ class SplitTester {
           storage: store ?? storage,
           controller: controller,
           chartOverlay: chartOverlay,
+          watchlistFooter: watchlistFooter,
           initialSymbol: symbol,
           initialTimeframe: Timeframe.minutes(1),
           initialLayout: layout == null ? null : ChartLayout.parse(layout),

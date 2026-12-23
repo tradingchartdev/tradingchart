@@ -549,6 +549,29 @@ void main() {
     expect(t.chart(tester, 1).viewport.value, isNot(view));
   });
 
+  testWidgets('the app puts its own things under the watchlist',
+      (tester) async {
+    var taps = 0;
+    for (final size in [wide, phone]) {
+      await t.open(tester, null,
+          size: size,
+          watchlistFooter:
+              UiButton(label: 'Broker', showLabel: true, onTap: () => taps++));
+      if (size == phone) {
+        await tester.tap(button('Instruments'));
+        await tester.pumpAndSettle();
+      }
+      final list = tester.getRect(find.byType(WatchlistPanel));
+      final own = tester.getRect(button('Broker'));
+      expect(own.top, greaterThanOrEqualTo(list.bottom));
+      expect(own.left, lessThan(list.center.dx));
+      expect(list.height, greaterThan(200));
+      await tester.tap(button('Broker'));
+      await tester.pumpAndSettle();
+    }
+    expect(taps, 2);
+  });
+
   testWidgets('phone: another chart takes the crosshair away', (tester) async {
     t.save('r1,1', five);
     await t.open(tester, null, size: phone);

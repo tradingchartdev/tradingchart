@@ -110,6 +110,7 @@ chart's.
 
 `actions` are your buttons in the top bar, or in the menu of the bottom bar. `chartOverlay` puts
 anything over each chart and gets the chart and its symbol. Where it is empty the chart gets the touches.
+`watchlistFooter` goes under the watchlist.
 
 ```dart
 TradingTerminal(

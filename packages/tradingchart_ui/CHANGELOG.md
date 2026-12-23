@@ -1,3 +1,7 @@
+## 0.7.5
+
+- `TradingTerminal.watchlistFooter`: your own logo, link or anything else under the watchlist.
+
 ## 0.7.4
 
 - Indicator settings: colour, thickness and line type for every line, every level and each band, and the colour of shaded areas.
