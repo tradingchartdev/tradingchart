@@ -15,6 +15,35 @@ List<double> run(Indicator ind, BarSeries s) {
   return o[0].sublist(0, s.length);
 }
 
+/// A box over the bodies of the bars asked for.
+final class _Box extends Indicator {
+  @override
+  String get id => 'box';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+  @override
+  List<PlotSpec> get plots => const [];
+  @override
+  int get hiddenCount => 1;
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = bars.close(i);
+    }
+  }
+
+  @override
+  List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
+      int from, int to) {
+    Pt at(int i) =>
+        space.toPixel((time: bars.time(i).toDouble(), price: values[0][i]));
+    return [Segment(at(from), at(to))];
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'box'};
+}
+
 void main() {
   // Expected values use KLineChart's formulas: SMA seed, then 2/(n+1).
   test('SMA', () {
@@ -168,5 +197,29 @@ void main() {
     final s = BarSeries()
       ..setAll([const Bar(time: 0, open: 1, high: 6, low: 1, close: 4)]);
     expect(PriceSource.ohlc4.of(s, 0), 3);
+  });
+
+  group('shapes', () {
+    final bars = closes([1, 2, 3, 4, 5]);
+    final space = PaneSpace(
+        bars: bars,
+        viewport: const ChartViewport(barSpacing: 10, rightIndex: 4),
+        width: 100,
+        scale: const PriceScale(min: 0, max: 10, top: 0, bottom: 200));
+
+    test('none unless an indicator has them', () {
+      expect(Sma(3).shapes(space, bars, [Float64List(8)], 0, 4), isEmpty);
+      expect(Sma(3).shapeStyle, const DrawingStyle());
+    });
+
+    test('are placed at the bars and the prices of the values', () {
+      final ind = _Box();
+      final out = [Float64List(8)];
+      ind.compute(bars, 0, out);
+      final line = ind.shapes(space, bars, out, 1, 3).single as Segment;
+      expect(line.a.y, 160);
+      expect(line.b.y, 120);
+      expect(line.b.x - line.a.x, closeTo(20, 1e-9));
+    });
   });
 }

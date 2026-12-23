@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
 import '../bar_series.dart';
-import '../drawings/drawing.dart' show LineDash;
+import '../drawings/drawing.dart' show DrawingStyle, LineDash;
+import '../drawings/pane_space.dart';
+import '../drawings/shape.dart';
 
 /// Where an indicator goes when added without a pane: on the main pane or in
 /// a new pane below. Users can move it anywhere later.
@@ -182,6 +184,21 @@ abstract class Indicator {
   /// A live bar is computed again on every tick, so keep running values in
   /// [hiddenCount] arrays and read them at `i - 1`, never in fields.
   void compute(BarData bars, int fromIndex, List<Float64List> out);
+
+  /// What to draw besides the plots, such as zones, marks and texts, in
+  /// pixels: [space] turns a time and a price into a place. Drawn over the
+  /// plots and clipped to the pane; the automatic scale ignores them.
+  ///
+  /// Called for every frame with the bars [from] to [to] that are on the
+  /// screen, so look up here what [compute] kept in [values] (the plots, then
+  /// the [hiddenCount] arrays) and do not go through all bars.
+  List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
+          int from, int to) =>
+      const [];
+
+  /// How [shapes] look where a shape has no colour, line type or size of its
+  /// own.
+  DrawingStyle get shapeStyle => const DrawingStyle();
 
   /// Must include a `type` key known to the [IndicatorRegistry].
   Map<String, Object?> toJson();

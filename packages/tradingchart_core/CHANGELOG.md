@@ -1,3 +1,7 @@
+## 0.3.7
+
+- `Indicator.shapes` and `shapeStyle`: an indicator can draw zones, marks and texts with the shapes of the drawing tools.
+
 ## 0.3.6
 
 - `PriceScaleSettings.locked`: a range set by hand that must not change.
