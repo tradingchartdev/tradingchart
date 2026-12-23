@@ -43,3 +43,9 @@
 - [x] 1 `drawingMenu`: the app's own items at the top of a drawing's menu, nothing when not used
 - [x] 2 Indicators get a menu (right click, long press on the title) and `indicatorMenu`
 - [x] 3 Tests, README, changelog, site
+
+# tradingchart - indicators that draw shapes (core 0.3.7, widget 0.3.8, ui 0.7.6)
+- [x] 1 Core: `Indicator.shapes` and `shapeStyle`, `Segment.width`
+- [x] 2 Widget: areas behind the bars, the rest over them; clicks find the indicator
+- [x] 3 UI: more tabs and short marks in the indicator window
+- [ ] 4 Review, site, publish
