@@ -1,3 +1,7 @@
+## 0.7.3
+
+- Faster replays, compared symbols and drawings (tradingchart_core 0.3.4, tradingchart_widget 0.3.5). Nothing looks or works differently.
+
 ## 0.7.2
 
 - Top bar: the symbol on the left, the tools on the right, without a menu.

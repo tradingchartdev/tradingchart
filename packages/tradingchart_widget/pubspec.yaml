@@ -1,6 +1,6 @@
 name: tradingchart_widget
 description: Fast, customisable financial charts for Flutter - candlesticks and 11 more types, indicator panes, 68 drawing tools, log scales, live updates and templates.
-version: 0.3.4
+version: 0.3.5
 homepage: https://flutter.tradingchart.dev
 repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_widget
 issue_tracker: https://github.com/tradingchartdev/tradingchart/issues
@@ -12,7 +12,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  tradingchart_core: ^0.3.3
+  tradingchart_core: ^0.3.4
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

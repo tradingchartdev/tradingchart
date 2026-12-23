@@ -1,3 +1,8 @@
+## 0.3.4
+
+- Faster: brush strokes and other drawings with many points find their bars several times faster on phones and desktops. `RangeMinMax` builds faster and takes up to half the memory.
+- `BarTimes` on `BarData`: `countUntil`, `timeAt` and `indexAt`, between times and places on the time axis.
+
 ## 0.3.3
 
 - `tradingDay`: the date a bar of whole days is meant for, when a server's days do not start at midnight UTC. `timeTickIndices` takes `wholeDays`.

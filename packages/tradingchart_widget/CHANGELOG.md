@@ -1,3 +1,7 @@
+## 0.3.5
+
+- Faster: a step back in a replay no longer counts the indicators again (0.002 ms, before 106 ms with 8 indicators on 50,000 bars). Layout and scales are worked out once per frame, which helps most with compared symbols.
+
 ## 0.3.4
 
 - Bars of a day or more are labelled with their trading day, the same in every time zone, and without a clock time under the crosshair. Before, a day that starts at 22:00 UTC was shown as the day before west of UTC+2.

@@ -6,4 +6,4 @@ Nothing the user sees or a public name changes; goldens stay as they are. One co
 - [x] 4 One scene per frame for all painters, renewed before listeners hear of a change
 - [x] 5 One place for time <-> bar index and its binary search
 - [x] 6 Terminal: header, tabs, status and the store of drawings in their own files; one menu mapping in the bars
-- [ ] 7 All tests, analyze, benchmarks before and after, then on the site for a try
+- [x] 7 All tests, analyze, benchmarks before and after, then on the site for a try

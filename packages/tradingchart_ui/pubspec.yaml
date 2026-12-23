@@ -1,6 +1,6 @@
 name: tradingchart_ui
 description: Complete trading screen - candlestick chart, symbol search, watchlists, timeframes, 68 drawing tools, 36 indicators and settings. Bring your own prices.
-version: 0.7.2
+version: 0.7.3
 homepage: https://flutter.tradingchart.dev
 repository: https://github.com/tradingchartdev/tradingchart/tree/master/packages/tradingchart_ui
 issue_tracker: https://github.com/tradingchartdev/tradingchart/issues
@@ -12,9 +12,9 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  tradingchart_core: ^0.3.3
+  tradingchart_core: ^0.3.4
   tradingchart_indicators: ^0.1.0
-  tradingchart_widget: ^0.3.4
+  tradingchart_widget: ^0.3.5
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
