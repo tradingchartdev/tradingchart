@@ -31,6 +31,11 @@ A replay with 8 indicators and 10 steps a second in place of the panning, `INDIC
 A step back counts all indicators again: 105 ms at 50,000 bars. The same day without a replay: p90 3.05 / 2.90, and
 with the EMA alone p90 2.00 / 2.26. Not measured on a phone yet.
 
+Before and after the clean-up of 2026-12-23 (Apple M1, macOS, 50,000 bars, build p50 / p90, the same day):
+a step back in a replay with 8 indicators 106 / 113 and now 0.002 ms; `COMPARE=5` 2.5 / 3.5 and now 1.8 / 3.1;
+`DRAWINGS=200 UI=true` 4.2 / 4.6 and now 3.3 / 4.0. The version of 2026-12-22 took 3.2 / 3.8 for the last one on this
+day, so compare only runs of one day. `tool/check.sh` runs these three: do it before a release.
+
 Frame cost stays flat from 10k to 200k bars: only visible bars are drawn and autoscale is O(log n).
 
 Target (spec): at 50k bars, p90 build + raster under 8 ms on a mid-range Android phone.
