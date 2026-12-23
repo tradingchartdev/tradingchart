@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import '../indicator_picker.dart';
 import '../context_menu.dart';
 import '../chart_area.dart';
 import '../chart_settings.dart';
@@ -72,6 +73,8 @@ class TradingTerminal extends StatefulWidget {
     this.initialLayout,
     this.families = toolFamilies,
     this.indicators,
+    this.indicatorTabs = const [],
+    this.indicatorBadges = const {},
     this.registry,
     this.translate,
     this.fontFamily,
@@ -115,6 +118,8 @@ class TradingTerminal extends StatefulWidget {
   // As in TradingChartScaffold.
   final List<ToolFamily> families;
   final List<IndicatorEntry>? indicators;
+  final List<IndicatorTab> indicatorTabs;
+  final Map<String, String> indicatorBadges;
   final IndicatorRegistry? registry;
   final String Function(String english)? translate;
   final String? fontFamily;
@@ -1199,6 +1204,8 @@ class _TradingTerminalState extends State<TradingTerminal> {
         drawingMenu: _drawingMenu(_active),
         families: widget.families,
         indicators: widget.indicators,
+        indicatorTabs: widget.indicatorTabs,
+        indicatorBadges: widget.indicatorBadges,
         registry: widget.registry,
         prefs: state.prefs,
         onPrefsChanged: (p) => _set(_state!.copyWith(prefs: p)),

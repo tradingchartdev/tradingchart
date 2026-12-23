@@ -47,6 +47,8 @@ class TradingChartScaffold extends StatefulWidget {
     this.bodyBuilder,
     this.families = toolFamilies,
     this.indicators,
+    this.indicatorTabs = const [],
+    this.indicatorBadges = const {},
     this.registry,
     this.prefs = const ChartUiPrefs(),
     this.onPrefsChanged,
@@ -133,6 +135,13 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// What the indicator picker offers. Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
+
+  /// More tabs of the indicator picker, after "Indicators".
+  final List<IndicatorTab> indicatorTabs;
+
+  /// A short mark after a name in the indicator picker, such as NEW or BETA,
+  /// by [IndicatorEntry] id.
+  final Map<String, String> indicatorBadges;
 
   /// For the settings of the app's own indicators:
   /// `IndicatorRegistry({...catalogFactories, 'mine': Mine.fromJson})`.
@@ -291,6 +300,8 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 dark: widget.dark,
                 onInstruments: onInstruments,
                 indicators: widget.indicators,
+                indicatorTabs: widget.indicatorTabs,
+                indicatorBadges: widget.indicatorBadges,
                 registry: widget.registry,
                 actions: widget.actions,
                 onFits: (fits) => setState(() {
@@ -337,6 +348,8 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               dark: widget.dark,
               onInstruments: onInstruments,
               indicators: widget.indicators,
+              indicatorTabs: widget.indicatorTabs,
+              indicatorBadges: widget.indicatorBadges,
               registry: widget.registry,
               actions: widget.actions,
               families: widget.families,

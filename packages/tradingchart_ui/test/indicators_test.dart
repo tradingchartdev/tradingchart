@@ -117,6 +117,69 @@ void main() {
     });
   }
 
+  final mine =
+      (id: 'mine', name: 'My band', category: 'Bands', create: Mine.new);
+  for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+    testWidgets('picker: more tabs and badges ($name)', (tester) async {
+      await pump(tester, size: size);
+      showIndicatorPicker(page, controller: c, prefs: prefs, tabs: [
+        (name: 'Mine', entries: [mine])
+      ], badges: {
+        'sma': 'BETA',
+        'mine': 'NEW'
+      });
+      await tester.pumpAndSettle();
+      expect(rows(tester).first, 'Simple moving average');
+      expect(rows(tester), isNot(contains('My band')));
+      expect(find.text('BETA'), findsOneWidget);
+      // The search goes over all tabs.
+      await tester.enterText(field('Search'), 'my b');
+      await tester.pump();
+      expect(rows(tester), ['My band']);
+      await tester.enterText(field('Search'), '');
+      await tester.pump();
+      await tester.tap(button('Mine'));
+      await tester.pump();
+      expect(rows(tester), ['My band']);
+      expect(find.text('Favourites'), findsNothing);
+      expect(find.bySemanticsLabel('My band, NEW'), findsOneWidget);
+      await tester.tap(button('Add to favourites'));
+      await tester.tap(row('My band'));
+      await tester.pump();
+      expect(c.indicatorAt(0), isA<Mine>());
+      await expectLater(find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/indicators_tabs_$name.png'));
+      // So do the favourites.
+      await tester.tap(button('Indicators'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Favourites'));
+      await tester.tap(find.text('Favourites'));
+      await tester.pump();
+      expect(rows(tester), ['My band']);
+    });
+  }
+
+  testWidgets('an indicator of a tab gets its last look', (tester) async {
+    prefs.value = const ChartUiPrefs(indicatorStyles: {
+      'mine': {'bandColor': 0xFF445566},
+    });
+    final registry = IndicatorRegistry({'mine': Mine.fromJson});
+    await pump(tester);
+    showIndicatorPicker(page,
+        controller: c,
+        prefs: prefs,
+        registry: registry,
+        tabs: [
+          (name: 'Mine', entries: [mine])
+        ]);
+    await tester.pumpAndSettle();
+    await tester.tap(button('Mine'));
+    await tester.pump();
+    await tester.tap(row('My band'));
+    await tester.pump();
+    expect((c.indicatorAt(0) as Mine).bandColor, 0xFF445566);
+  });
+
   testWidgets('ticks keep the search and the list', (tester) async {
     await openPicker(tester);
     await tester.enterText(field('Search'), 'vol');

@@ -1,3 +1,8 @@
+## 0.7.6
+
+- More tabs in the indicator window: `indicatorTabs` on `TradingTerminal`, `TradingChartScaffold` and `ChartTopBar`, or `tabs` on `IndicatorPicker`. The search and the favourites go over all of them.
+- `indicatorBadges`: a short mark after an indicator's name, such as NEW or BETA.
+
 ## 0.7.5
 
 - A new indicator starts with the colours, thickness and line types the user chose last for its kind, on every chart and layout.

@@ -38,6 +38,8 @@ class ChartTopBar extends StatefulWidget {
     this.onThemeSwitch,
     this.dark,
     this.indicators,
+    this.indicatorTabs = const [],
+    this.indicatorBadges = const {},
     this.registry,
     this.actions = const [],
     this.onFits,
@@ -84,6 +86,13 @@ class ChartTopBar extends StatefulWidget {
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
+
+  /// More tabs of the indicator picker, after "Indicators".
+  final List<IndicatorTab> indicatorTabs;
+
+  /// A short mark after a name in the indicator picker, such as NEW or BETA,
+  /// by [IndicatorEntry] id.
+  final Map<String, String> indicatorBadges;
 
   /// Builds the app's own indicators with the look the user chose last.
   final IndicatorRegistry? registry;
@@ -173,6 +182,8 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
             controller: _c,
             prefs: widget.prefs,
             entries: widget.indicators,
+            tabs: widget.indicatorTabs,
+            badges: widget.indicatorBadges,
             registry: widget.registry)
       ),
       (label: 'Chart type', icon: _types[_c.chartType]!.$2, onTap: _chartType),
@@ -416,6 +427,8 @@ class ChartBottomBar extends ChartTopBar {
     super.onThemeSwitch,
     super.dark,
     super.indicators,
+    super.indicatorTabs,
+    super.indicatorBadges,
     super.registry,
     super.actions,
     this.families = toolFamilies,

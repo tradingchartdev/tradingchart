@@ -268,6 +268,9 @@ TradingChartScaffold(
 );
 ```
 
+`indicatorTabs: [(name: 'Mine', entries: [...])]` puts them in a tab of their own, and
+`indicatorBadges: {'mine': 'NEW'}` adds a short mark after a name.
+
 `builtInIndicators` is the whole catalog of
 [tradingchart_indicators](https://pub.dev/packages/tradingchart_indicators); give a shorter list to
 offer fewer. `catalogFactories` rebuilds them from JSON, here and in templates:

@@ -371,6 +371,7 @@ class UiRow extends StatelessWidget {
     super.key,
     required this.label,
     this.translated = false,
+    this.badge,
     this.leading,
     this.trailing = const [],
     this.checked,
@@ -382,6 +383,9 @@ class UiRow extends StatelessWidget {
 
   /// [label] is a name of the user's or the app's: do not translate it.
   final bool translated;
+
+  /// A short mark after [label], such as NEW.
+  final String? badge;
   final Widget? leading;
   final List<Widget> trailing;
   final bool? checked;
@@ -400,7 +404,7 @@ class UiRow extends StatelessWidget {
           button: true,
           enabled: onTap != null,
           checked: checked,
-          label: text,
+          label: badge == null ? text : '$text, $badge',
           onTap: onTap,
           excludeSemantics: true,
           child: Opacity(
@@ -416,8 +420,26 @@ class UiRow extends StatelessWidget {
                 child: Row(children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 10)],
                   Expanded(
-                      child: Text(text,
-                          maxLines: 2, overflow: TextOverflow.ellipsis)),
+                    child: Row(children: [
+                      Flexible(
+                          child: Text(text,
+                              maxLines: 2, overflow: TextOverflow.ellipsis)),
+                      if (badge case final mark?)
+                        Container(
+                          margin: const EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                              color: c.accent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(4)),
+                          child: Text(mark,
+                              style: TextStyle(
+                                  color: c.accent,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                    ]),
+                  ),
                   if (checked ?? false) UiIcon(UiIcons.check, color: c.accent),
                   if (opens) UiIcon(UiIcons.right, size: 14, color: c.faint),
                 ]),

@@ -15,12 +15,17 @@ import 'ui_theme.dart';
 /// app's own after them.
 final List<IndicatorEntry> builtInIndicators = indicatorCatalog;
 
+/// More indicators, in a tab of their own.
+typedef IndicatorTab = ({String name, List<IndicatorEntry> entries});
+
 /// Opens the [IndicatorPicker]. [registry] is for the app's own indicators, as
 /// in [showIndicatorSettings].
 Future<void> showIndicatorPicker(BuildContext context,
         {required TradingChartController controller,
         required ValueNotifier<ChartUiPrefs> prefs,
         List<IndicatorEntry>? entries,
+        List<IndicatorTab> tabs = const [],
+        Map<String, String> badges = const {},
         IndicatorRegistry? registry}) =>
     showUiPanel<void>(context,
         width: 520,
@@ -29,6 +34,8 @@ Future<void> showIndicatorPicker(BuildContext context,
             controller: controller,
             prefs: prefs,
             entries: entries,
+            tabs: tabs,
+            badges: badges,
             registry: registry));
 
 /// Search, categories and favourites; a tap adds the indicator. For use in a
@@ -39,6 +46,8 @@ class IndicatorPicker extends StatefulWidget {
       required this.controller,
       required this.prefs,
       this.entries,
+      this.tabs = const [],
+      this.badges = const {},
       this.registry});
 
   final TradingChartController controller;
@@ -46,6 +55,13 @@ class IndicatorPicker extends StatefulWidget {
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? entries;
+
+  /// More tabs, after "Indicators" with [entries]. They show their entries
+  /// without categories; the search and the favourites go over all tabs.
+  final List<IndicatorTab> tabs;
+
+  /// A short mark after a name, such as NEW or BETA, by entry id.
+  final Map<String, String> badges;
 
   /// Builds an indicator with the look the user chose last.
   final IndicatorRegistry? registry;
@@ -64,31 +80,44 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
     ...{for (final e in _entries) e.category}
   ];
 
+  /// Of all tabs.
+  late final _every = [
+    ..._entries,
+    for (final t in widget.tabs) ...t.entries,
+  ];
+
   /// The chart id each entry gets when added.
-  late final _ids = {for (final e in _entries) e.id: e.create().id};
+  late final _ids = {for (final e in _every) e.id: e.create().id};
   String _query = '';
   int _category = 0;
+
+  /// 0: [_entries]; then those of [IndicatorPicker.tabs].
+  int _tab = 0;
 
   List<IndicatorEntry> _found(List<String> favourites) {
     final q = _query.trim().toLowerCase();
     if (q.isNotEmpty) {
       return [
-        for (final e in _entries)
+        for (final e in _every)
           if (e.name.toLowerCase().contains(q) ||
               e.id.toLowerCase().contains(q) ||
               uiTr(context, e.name).toLowerCase().contains(q))
             e
       ];
     }
+    if (_tab > 0) return widget.tabs[_tab - 1].entries;
     final category = _categories[_category];
-    return [
-      for (final e in _entries)
-        if (_category == 0 ||
-            (_category == 1
-                ? favourites.contains(e.id)
-                : e.category == category))
-          e
-    ];
+    return switch (_category) {
+      0 => _entries,
+      1 => [
+          for (final e in _every)
+            if (favourites.contains(e.id)) e
+        ],
+      _ => [
+          for (final e in _entries)
+            if (e.category == category) e
+        ],
+    };
   }
 
   void _pick(int i) => setState(() => _category = i);
@@ -130,39 +159,67 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
           onChanged: (s) => setState(() => _query = s)),
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: phone
-            ? Column(children: [
-                UiTabs(labels: _categories, index: _category, onChanged: _pick),
-                Expanded(child: list),
-              ])
-            : SizedBox(
-                height: 360,
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: 150,
-                        child: ListView(padding: EdgeInsets.zero, children: [
-                          for (final (i, name) in _categories.indexed)
-                            ColoredBox(
-                              color: i == _category
-                                  ? UiColors.of(context).hover
-                                  : const Color(0x00000000),
-                              child: UiRow(label: name, onTap: () => _pick(i)),
+        child: _withTabs(
+            phone,
+            phone
+                ? Column(children: [
+                    if (_tab == 0)
+                      UiTabs(
+                          labels: _categories,
+                          index: _category,
+                          onChanged: _pick),
+                    Expanded(child: list),
+                  ])
+                : SizedBox(
+                    height: 360,
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_tab == 0)
+                            SizedBox(
+                              width: 150,
+                              child:
+                                  ListView(padding: EdgeInsets.zero, children: [
+                                for (final (i, name) in _categories.indexed)
+                                  ColoredBox(
+                                    color: i == _category
+                                        ? UiColors.of(context).hover
+                                        : const Color(0x00000000),
+                                    child: UiRow(
+                                        label: name, onTap: () => _pick(i)),
+                                  ),
+                              ]),
                             ),
+                          Expanded(child: list),
                         ]),
-                      ),
-                      Expanded(child: list),
-                    ]),
-              ),
+                  )),
       ),
     );
   }
+
+  /// [body] under the row of tabs, if there are more than one.
+  Widget _withTabs(bool phone, Widget body) => widget.tabs.isEmpty
+      ? body
+      : Column(
+          mainAxisSize: phone ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+              UiTabs(
+                  labels: ['Indicators', for (final t in widget.tabs) t.name],
+                  index: _tab,
+                  onChanged: (i) => setState(() => _tab = i)),
+              Container(
+                  height: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  color: UiColors.of(context).border),
+              phone ? Expanded(child: body) : body,
+            ]);
 
   Widget _row(IndicatorEntry e, bool favourite) {
     final on = widget.controller.indexOfIndicator(_ids[e.id]!) >= 0;
     return UiRow(
       label: e.name,
+      badge: widget.badges[e.id],
       checked: on,
       trailing: [
         StarButton(

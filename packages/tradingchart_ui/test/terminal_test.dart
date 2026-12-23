@@ -54,6 +54,10 @@ void main() {
           initialTimeframe: timeframe,
           initialWatchlists: lists,
           fontFamily: 'Mine',
+          indicatorTabs: [
+            (name: 'Extra', entries: [builtInIndicators.last])
+          ],
+          indicatorBadges: {builtInIndicators.last.id: 'NEW'},
           clock: () => DateTime.utc(2026, 12, 1, 3, 20),
           onError: (e, _) => errors.add(e),
         );
@@ -118,6 +122,17 @@ void main() {
     expect(find.byType(UiTextField), findsWidgets);
     check();
   });
+
+  for (final size in [wide, phone]) {
+    testWidgets('more tabs of indicators, ${size.width} wide', (tester) async {
+      await open(tester, size: size);
+      await fromBar(tester, 'Indicators');
+      await tester.tap(button('Extra'));
+      await tester.pumpAndSettle();
+      expect(find.text(builtInIndicators.last.name), findsOneWidget);
+      expect(find.text('NEW'), findsOneWidget);
+    });
+  }
 
   testWidgets('starts with nothing', (tester) async {
     await open(tester, symbol: null, lists: null);
