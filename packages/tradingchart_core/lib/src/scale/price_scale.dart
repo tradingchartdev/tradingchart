@@ -7,7 +7,8 @@ import '../json.dart';
 enum ScaleMode { linear, log, percent, indexed }
 
 /// A pane's price axis settings. With [auto] false, [min] and [max] (prices)
-/// are used as they are. Immutable.
+/// are used as they are, and with [locked] only the user's unlocking or a new
+/// range changes them, not a gesture or other bars. Immutable.
 final class PriceScaleSettings {
   const PriceScaleSettings({
     this.mode = ScaleMode.linear,
@@ -15,6 +16,7 @@ final class PriceScaleSettings {
     this.inverted = false,
     this.min,
     this.max,
+    this.locked = false,
   });
 
   /// Throws [FormatException] for anything that is not valid settings.
@@ -22,12 +24,15 @@ final class PriceScaleSettings {
     if (json is! Map<String, Object?>) {
       throw const FormatException('scale must be a JSON object');
     }
+    final auto = readField<bool>(json, 'auto');
     final s = PriceScaleSettings(
       mode: readEnum(json, 'mode', ScaleMode.values),
-      auto: readField<bool>(json, 'auto'),
+      auto: auto,
       inverted: readField<bool>(json, 'inverted'),
       min: readOptNum(json, 'min'),
       max: readOptNum(json, 'max'),
+      locked:
+          !auto && json['locked'] != null && readField<bool>(json, 'locked'),
     );
     final error = s.check();
     if (error != null) throw FormatException(error);
@@ -39,6 +44,7 @@ final class PriceScaleSettings {
   final bool inverted;
   final double? min;
   final double? max;
+  final bool locked;
 
   /// Why these settings cannot be used, or null.
   String? check() {
@@ -61,11 +67,18 @@ final class PriceScaleSettings {
         inverted: inverted ?? this.inverted,
         min: min,
         max: max,
+        locked: locked,
       );
 
   /// Same mode and direction with a fixed range.
-  PriceScaleSettings manual(double min, double max) => PriceScaleSettings(
-      mode: mode, auto: false, inverted: inverted, min: min, max: max);
+  PriceScaleSettings manual(double min, double max, {bool locked = false}) =>
+      PriceScaleSettings(
+          mode: mode,
+          auto: false,
+          inverted: inverted,
+          min: min,
+          max: max,
+          locked: locked);
 
   /// Same mode and direction, autoscaled again.
   PriceScaleSettings get automatic =>
@@ -77,6 +90,7 @@ final class PriceScaleSettings {
         'inverted': inverted,
         if (min != null) 'min': min,
         if (max != null) 'max': max,
+        if (locked) 'locked': true,
       };
 }
 

@@ -384,10 +384,17 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   /// Makes the price axes of all panes automatic again: for other bars, which
-  /// would be off a scale that the user moved.
-  void fitScales() {
-    if (_panes.panes.every((p) => p.scale.auto)) return;
-    for (final p in _panes.panes) {
+  /// would be off a scale that the user moved. Locked ones stay, that of the
+  /// main pane only with [sameSymbol]: other symbols have other prices.
+  void fitScales({bool sameSymbol = false}) {
+    final moved = [
+      for (final p in _panes.panes)
+        if (!p.scale.auto &&
+            !(p.scale.locked && (sameSymbol || p.id != PaneLayout.mainId)))
+          p
+    ];
+    if (moved.isEmpty) return;
+    for (final p in moved) {
       _panes = _panes.withScale(p.id, p.scale.automatic);
     }
     notifyListeners();
@@ -402,7 +409,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// Compares with [s]: a line over the main pane, without bars yet. The
   /// first one makes a linear or logarithmic scale percent, until the last
-  /// one is removed or another scale is chosen. Throws [ArgumentError] for an
+  /// one is removed or another scale is chosen, and it unlocks. Throws [ArgumentError] for an
   /// id that is there and for more than [Comparison.maxSeries].
   void addCompared(ComparedSeries s) {
     final list = [..._comparison.series, s];
@@ -413,6 +420,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
         (scale.mode == ScaleMode.linear || scale.mode == ScaleMode.log)) {
       before = scale.mode;
       _setMainMode(ScaleMode.percent);
+    } else if (scale.locked) {
+      _setMainMode(scale.mode); // room for the new line
     }
     _compared[s.id] = BarSeries();
     _setCompared(list, before);

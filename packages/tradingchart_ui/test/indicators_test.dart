@@ -186,7 +186,8 @@ void main() {
     await openSettings(tester, 'mine',
         registry: IndicatorRegistry({'mine': Mine.fromJson}));
     await tester.enterText(field('Mult'), '1.5');
-    await tester.tap(find.byType(UiToggle));
+    await tester.tap(find.byWidgetPredicate(
+        (w) => w is UiToggle && w.label == 'Fast'));
     await tester.pump();
     var mine = c.indicatorAt(0) as Mine;
     expect((mine.mult, mine.fast), (1.5, false));
@@ -396,6 +397,37 @@ void main() {
     expect((rsi().period, rsi().upper), (7, 80));
     expect(rsi().color, Rsi(14).color);
     expect(prefs.value.indicatorStyles, isEmpty);
+  });
+
+  testWidgets('settings: the scale of its pane, locked from 10 to 90',
+      (tester) async {
+    c
+      ..addIndicator(Rsi(14))
+      ..addIndicator(Ema(20));
+    await openSettings(tester, Rsi(14).id);
+    PriceScaleSettings scale() => c.panes.panes.last.scale;
+    expect(field('Scale max'), findsNothing);
+    await tapAndSettle(tester, find.byType(UiToggle));
+    expect(scale().locked, isTrue);
+    await tester.enterText(field('Scale max'), '90');
+    await tester.enterText(field('Scale min'), '95');
+    await tester.pump();
+    expect(scale().max, 90);
+    expect(scale().min, isNot(95), reason: 'above the maximum');
+    await tester.enterText(field('Scale min'), '10');
+    await tester.pump();
+    expect((scale().min, scale().max, scale().locked), (10, 90, true));
+    // Another period is the same pane.
+    await tester.enterText(field('Period'), '21');
+    await tester.pump();
+    expect((scale().min, scale().locked), (10, true));
+    await tapAndSettle(tester, find.byType(UiToggle));
+    expect(scale().locked, isFalse);
+    Navigator.of(page).pop();
+    await tester.pumpAndSettle();
+    showIndicatorSettings(page, controller: c, id: Ema(20).id);
+    await tester.pumpAndSettle();
+    expect(find.byType(UiToggle), findsNothing, reason: 'over the prices');
   });
 
   testWidgets('settings: volume colours', (tester) async {

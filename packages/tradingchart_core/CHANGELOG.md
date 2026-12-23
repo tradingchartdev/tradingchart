@@ -1,3 +1,7 @@
+## 0.3.6
+
+- `PriceScaleSettings.locked`: a range set by hand that must not change.
+
 ## 0.3.5
 
 - Line types: `LinePlot.dash` and `Level.dash` (solid, dashed or dotted), and `Level.width`. `Sma` and `Ema` have `width` and `dash`.

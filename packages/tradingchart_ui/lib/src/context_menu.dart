@@ -9,11 +9,13 @@ import 'panel.dart';
 
 /// The right click menu at [at] on the screen, for [TradingChart.onContextMenu]:
 /// of drawing [drawingId], which gets selected, or of the chart. [onSettings]
-/// opens the chart's settings; null: no such item.
+/// opens the chart's settings; null: no such item. [paneId] is the pane there
+/// ([ScaleLock.paneAt]), whose scale can be locked.
 void showChartMenu(BuildContext context,
     {required TradingChartController controller,
     required Offset at,
     String? drawingId,
+    String? paneId,
     Duration timeZoneOffset = Duration.zero,
     VoidCallback? onSettings}) {
   final c = controller;
@@ -35,6 +37,7 @@ void showChartMenu(BuildContext context,
   }
   final empty = c.drawings.value.drawings.isEmpty;
   final epoch = c.drawingsEpoch;
+  final pane = c.panes.panes.where((p) => p.id == paneId).firstOrNull;
   show((_) => UiCloseWhen(
       listenable: c,
       gone: () => c.drawingsEpoch != epoch,
@@ -43,9 +46,13 @@ void showChartMenu(BuildContext context,
             icon: UiIcons.right, onTap: c.scrollToLast),
         UiMenuItem('Reset the price scale', icon: UiIcons.scale, onTap: () {
           for (final p in c.panes.panes) {
-            c.setScale(p.id, p.scale.automatic);
+            if (!p.scale.locked) c.setScale(p.id, p.scale.automatic);
           }
         }),
+        if (pane != null)
+          UiMenuItem(pane.scale.locked ? 'Unlock scale' : 'Lock scale',
+              icon: pane.scale.locked ? UiIcons.unlock : UiIcons.lock,
+              onTap: () => c.lockScale(pane.id, !pane.scale.locked)),
         UiMenuItem(c.hideAll ? 'Show all drawings' : 'Hide all drawings',
             icon: c.hideAll ? UiIcons.eye : UiIcons.eyeOff,
             onTap: () => c.hideAll = !c.hideAll),

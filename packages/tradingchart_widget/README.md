@@ -84,6 +84,7 @@ controller.interval = const Duration(minutes: 5); // optional; guessed from the 
 Types: bars, candles, hollow candles, line, line with markers, step line, area, HLC area,
 baseline, columns, High-Low, Heikin Ashi. Scales per pane: linear, log, percent, indexed,
 each optionally inverted. Drag a price axis to stretch it; double tap it to autoscale again.
+`controller.lockScale(paneId, true)` keeps the range as it is, until another symbol is shown.
 A countdown to the bar close shows under the last price. Chart type and scales are saved in
 the template; colours for the line types are in `ChartTheme`.
 

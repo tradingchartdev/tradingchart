@@ -141,6 +141,22 @@ void main() {
     }
   });
 
+  test('locked: a kept range, saved, until automatic or moved', () {
+    final s = const PriceScaleSettings().manual(10, 90, locked: true);
+    expect((s.locked, s.auto, s.min, s.max), (true, false, 10, 90));
+    expect(s.copyWith(inverted: true).locked, isTrue);
+    expect(PriceScaleSettings.fromJson(s.toJson()).locked, isTrue);
+    expect(s.automatic.locked, isFalse);
+    expect(s.manual(0, 100).locked, isFalse);
+    expect(const PriceScaleSettings().manual(1, 2).toJson(),
+        isNot(contains('locked')));
+    expect(
+        PriceScaleSettings.fromJson(
+            {...const PriceScaleSettings().toJson(), 'locked': true}).locked,
+        isFalse,
+        reason: 'no range to lock');
+  });
+
   test('settings JSON round trip, validation and helpers', () {
     final s = const PriceScaleSettings(mode: ScaleMode.log, inverted: true)
         .manual(5, 50);

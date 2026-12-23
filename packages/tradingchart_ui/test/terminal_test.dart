@@ -227,6 +227,19 @@ void main() {
     expect(chart(tester).panes.main.scale.auto, isTrue);
   });
 
+  testWidgets('a locked price scale stays on another interval only',
+      (tester) async {
+    await open(tester);
+    PriceScaleSettings scale() => chart(tester).panes.main.scale;
+    final c = chart(tester);
+    c.setScale(PaneLayout.mainId, scale().manual(99, 102, locked: true));
+    await tester.tap(button('1D'));
+    await settle(tester);
+    expect((scale().locked, scale().min, scale().max), (true, 99, 102));
+    await pick(tester, 'BBB');
+    expect((scale().locked, scale().auto), (false, true));
+  });
+
   testWidgets('phones: turning the interval goes through the favourites',
       (tester) async {
     await open(tester, size: phone, timeframe: Timeframe.minutes(5));

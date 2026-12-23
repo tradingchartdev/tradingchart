@@ -12,9 +12,9 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  tradingchart_core: ^0.3.5
+  tradingchart_core: ^0.3.6
   tradingchart_indicators: ^0.1.1
-  tradingchart_widget: ^0.3.6
+  tradingchart_widget: ^0.3.7
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

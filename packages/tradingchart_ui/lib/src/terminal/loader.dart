@@ -99,6 +99,8 @@ class ChartLoader extends ChangeNotifier {
     if (from == null) throw ArgumentError.value(t, 't', 'cannot be served');
     _stop();
     _switched = Completer();
+    // Without one it is what was saved, with its scale.
+    final same = _symbol == null || _symbol!.id == s.id;
     _symbol = s;
     _timeframe = t;
     _from = from;
@@ -110,7 +112,7 @@ class ChartLoader extends ChangeNotifier {
     // The old bars first: a replay would cut them by the new length.
     controller
       ..setBars(const [])
-      ..fitScales()
+      ..fitScales(sameSymbol: same)
       ..barEnd = ((start) => barEnd(start, t))
       ..interval = t.duration;
     _set(LoadStatus.loading);

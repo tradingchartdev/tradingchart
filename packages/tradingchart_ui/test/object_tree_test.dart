@@ -169,6 +169,28 @@ void main() {
     expect(button('OK'), findsOneWidget);
   });
 
+  testWidgets('right click locks the scale of a pane', (tester) async {
+    await open(tester);
+    c.addIndicator(Rsi(14));
+    await tester.pumpAndSettle();
+    final id = c.panes.panes.last.id;
+    Future<void> choose(String what) async {
+      showChartMenu(page,
+          controller: c, at: const Offset(300, 300), paneId: id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(what));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Lock scale');
+    expect(c.panes.panes.last.scale.locked, isTrue);
+    expect(c.panes.main.scale.locked, isFalse);
+    await choose('Reset the price scale');
+    expect(c.panes.panes.last.scale.locked, isTrue);
+    await choose('Unlock scale');
+    expect(c.panes.panes.last.scale.locked, isFalse);
+  });
+
   testWidgets('right click on the empty chart', (tester) async {
     c.setDrawings(DrawingSet([
       sample(c, 'horizontalLine').copyWith(anchors: [(time: 0, price: 100)])

@@ -1,3 +1,9 @@
+## 0.3.7
+
+- A scale can be locked, on the prices and in every indicator pane: `TradingChartController.lockScale`. Dragging, stretching and a double tap then leave it alone, and a padlock beside the title unlocks it.
+- `fitScales` takes `sameSymbol`: a locked price scale stays for the same symbol and is released for another one, and when a symbol is added to compare.
+- `TradingChartController.paneAt`: the pane at a place on the chart.
+
 ## 0.3.6
 
 - Indicator lines and levels can be solid, dashed or dotted.

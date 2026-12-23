@@ -123,6 +123,9 @@ class _ChartAreaState extends State<ChartArea> {
                 controller: _c,
                 at: at,
                 drawingId: id,
+                paneId: _c.paneAt(
+                    (this.context.findRenderObject()! as RenderBox)
+                        .globalToLocal(at)),
                 timeZoneOffset: widget.timeZoneOffset,
                 onSettings: widget.onSettings),
           ),

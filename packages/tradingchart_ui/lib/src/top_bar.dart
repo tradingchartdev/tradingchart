@@ -147,6 +147,9 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
           onTap: () => set(s.copyWith(inverted: !s.inverted))),
       UiMenuItem('Automatic',
           checked: s.auto, onTap: s.auto ? () {} : () => set(s.automatic)),
+      UiMenuItem('Locked',
+          checked: s.locked,
+          onTap: () => _c.lockScale(PaneLayout.mainId, !s.locked)),
     ]);
   }
 

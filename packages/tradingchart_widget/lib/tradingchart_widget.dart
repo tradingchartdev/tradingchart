@@ -8,4 +8,5 @@ export 'src/controller.dart';
 export 'src/drawing_controls.dart';
 export 'src/drawing_tool_icon.dart';
 export 'src/legend.dart';
+export 'src/scale_lock.dart';
 export 'src/trading_chart.dart';

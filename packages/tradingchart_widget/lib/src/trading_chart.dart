@@ -10,6 +10,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 import 'controller.dart';
 import 'drawing_input.dart';
 import 'legend.dart';
+import 'scale_lock.dart';
 import 'render/background_painter.dart';
 import 'render/frame.dart';
 import 'render/hit.dart';
@@ -472,7 +473,7 @@ class TradingChartState extends State<TradingChart>
     final j = panes.indexWhere((p) => p.id == _stretchPane);
     if (j < 0) return;
     if ((y - _downPos.dy).abs() > kTouchSlop) _moved = true;
-    if (!_moved) return;
+    if (!_moved || panes[j].scale.locked) return;
     final r = _stretchFrom!.stretched(math.exp((y - _downPos.dy) / 200));
     if (!(r.min.isFinite && r.max.isFinite && r.min < r.max)) return;
     _c.setScale(panes[j].id, panes[j].scale.manual(r.min, r.max));
@@ -612,6 +613,7 @@ class TradingChartState extends State<TradingChart>
     final scene = _scene, j = scene.frame.paneAt(_downPos);
     if (j == null) return;
     final pane = scene.panes[j], s = pane.pane.scale;
+    if (s.locked) return;
     final by = at - _downPos, dy = by.dy.abs(), from = _pricesY;
     if (from == null) {
       final clear = dy > 24 && (dy > by.dx.abs() / 2 || dy > 60);
@@ -706,7 +708,7 @@ class TradingChartState extends State<TradingChart>
     final a = _frame.axisAt(e.localPosition);
     if (a != null) {
       final p = _c.panes.panes[a];
-      _c.setScale(p.id, p.scale.automatic);
+      if (!p.scale.locked) _c.setScale(p.id, p.scale.automatic);
     } else if (!_openSettings(e)) {
       _c.scrollToLast();
     }
@@ -831,12 +833,24 @@ class TradingChartState extends State<TradingChart>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isMain) _mainLegend(i),
+                        if (isMain && pane.scale.locked)
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            _padlock(pane),
+                            _mainLegend(i),
+                          ])
+                        else if (isMain)
+                          _mainLegend(i),
                         if (isMain && _c.comparison.series.isNotEmpty)
                           _comparedLegends(i),
                         for (final id in pane.indicatorIds)
                           if (_c.indexOfIndicator(id) >= 0)
-                            _indicatorLegend(id, pane, i),
+                            if (!isMain && id == pane.indicatorIds.first)
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                _indicatorLegend(id, pane, i),
+                                _padlock(pane),
+                              ])
+                            else
+                              _indicatorLegend(id, pane, i),
                       ],
                     ),
                   ));
@@ -862,6 +876,11 @@ class TradingChartState extends State<TradingChart>
                     child: Stack(children: children));
               },
             );
+
+  Widget _padlock(Pane pane) => LegendPadlock(
+      locked: pane.scale.locked,
+      theme: _c.theme,
+      onTap: () => _c.lockScale(pane.id, !pane.scale.locked));
 
   Widget _mainLegend(int? i) {
     final bar = i == null ? null : _c.seriesBars[i];

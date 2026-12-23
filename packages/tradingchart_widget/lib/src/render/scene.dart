@@ -82,6 +82,12 @@ final class ChartScene {
     return scene;
   }
 
+  /// Of the size it was last shown in; null before that.
+  static ChartScene? last(TradingChartController c) => switch (_last[c]) {
+        (_, _, final size, _) => compute(c, size),
+        _ => null
+      };
+
   static ChartScene _compute(TradingChartController c, Size size) {
     final layout = c.panes.panes;
     final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);

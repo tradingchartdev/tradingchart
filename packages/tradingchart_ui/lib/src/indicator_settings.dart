@@ -261,6 +261,48 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
     };
   }
 
+  /// Of the pane the indicator has below the chart; the prices have their own.
+  List<Widget> _scale() {
+    final pane = _c.panes.paneOf(_id);
+    if (pane == null || pane.id == PaneLayout.mainId) return const [];
+    final s = pane.scale;
+    Widget field(String name, double value,
+            (double, double) Function(double) range) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: UiField(name,
+              child: SizedBox(
+                width: 110,
+                child: UiValueField(
+                    label: name,
+                    text: numberText(value),
+                    keyboardType: numberKeyboard,
+                    apply: (text) {
+                      final v = parseNumber(text);
+                      if (v == null) return false;
+                      final (min, max) = range(v);
+                      if (!(min < max)) return false;
+                      setState(() => _c.setScale(
+                          pane.id, s.manual(min, max, locked: true)));
+                      return true;
+                    }),
+              )),
+        );
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: UiToggle(
+            label: 'Lock scale',
+            value: s.locked,
+            onChanged: (v) => setState(() => _c.lockScale(pane.id, v))),
+      ),
+      if (s.locked) ...[
+        field('Scale max', s.max!, (v) => (s.min!, v)),
+        field('Scale min', s.min!, (v) => (v, s.max!)),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final values = _values();
@@ -302,6 +344,7 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
                       key: ValueKey(key),
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: _field(key, value, values)),
+              ..._scale(),
               if (_refused case final message?)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

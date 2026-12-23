@@ -20,6 +20,7 @@ Bring your prices; it does the rest.
 - 36 indicators behind one button, with search, categories and favourites
 - Indicators remember the look the user chose last; templates save all their settings under a name
 - Object tree: reorder, rename, hide, lock and delete drawings and indicators
+- Scales that can be locked, such as the RSI from 10 to 90
 - Right click menus, undo and redo, 12 chart types, 4 price scales, light and dark
 - Wide screens and phones from the same widget, down to 320 px
 - Every label can be translated

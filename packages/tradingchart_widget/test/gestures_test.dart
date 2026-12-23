@@ -438,6 +438,81 @@ void main() {
     expect(c.viewport.value, v); // no jump to the last bar
   });
 
+  testWidgets('a locked scale stays through every gesture and other bars',
+      (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(Sma(14), newPane: true);
+    await tester.pump();
+    final id = c.panes.panes.last.id;
+    c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 100);
+    await tester.pump();
+    PriceScaleSettings scale() => c.panes.panes.last.scale;
+    final shown = ChartScene.compute(c, const Size(800, 400)).panes.last.price;
+    await tester
+        .tap(find.byWidgetPredicate((w) => w is LegendPadlock && !w.locked));
+    await tester.pump();
+    expect((scale().locked, scale().min, scale().max),
+        (true, shown.min, shown.max));
+
+    await tester.dragFrom(const Offset(770, 340), const Offset(0, 40));
+    await tester.timedDragFrom(const Offset(400, 320), const Offset(30, 60),
+        const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(c.viewport.value.rightIndex, lessThan(100), reason: 'it still pans');
+    await tester.tapAt(const Offset(770, 340));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(770, 340));
+    c
+      ..setBars(sampleBars(50, seed: 5))
+      ..fitScales();
+    await tester.pump();
+    expect((scale().locked, scale().min, scale().max),
+        (true, shown.min, shown.max));
+
+    await tester
+        .tap(find.byWidgetPredicate((w) => w is LegendPadlock && w.locked));
+    await tester.pump();
+    expect(
+        (scale().locked, scale().auto, scale().min), (false, false, shown.min));
+    c.fitScales();
+    expect(c.panes.panes.last.id, id);
+    expect(scale().auto, isTrue);
+  });
+
+  testWidgets('locked prices stay for the same symbol only', (tester) async {
+    final c = await pump(tester);
+    expect(find.byType(LegendPadlock), findsNothing);
+    c.lockScale(PaneLayout.mainId, true);
+    await tester.pump();
+    c.fitScales(sameSymbol: true);
+    expect(c.panes.main.scale.locked, isTrue);
+    expect(find.byType(LegendPadlock), findsOneWidget);
+    c.fitScales();
+    expect(c.panes.main.scale.auto, isTrue);
+    // Each compared symbol needs room, not only the first.
+    for (final id in ['a', 'b']) {
+      c.lockScale(PaneLayout.mainId, true);
+      expect(c.panes.main.scale.locked, isTrue);
+      c.addCompared(ComparedSeries(id: id, color: 0xFFE8710A));
+      expect(c.panes.main.scale.auto, isTrue);
+      await tester.pump();
+    }
+  });
+
+  testWidgets('paneAt, and a lock without a chart does nothing',
+      (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(Sma(14), newPane: true);
+    await tester.pump();
+    expect(c.paneAt(const Offset(100, 50)), PaneLayout.mainId);
+    expect(c.paneAt(const Offset(770, 340)), c.panes.panes.last.id);
+    expect(c.paneAt(const Offset(100, 398)), isNull, reason: 'the time axis');
+    final alone = TradingChartController();
+    alone.lockScale(PaneLayout.mainId, true);
+    expect(alone.panes.main.scale.auto, isTrue);
+    expect(alone.paneAt(Offset.zero), isNull);
+  });
+
   testWidgets('a pane closing during an axis drag does not throw',
       (tester) async {
     final c = await pump(tester);

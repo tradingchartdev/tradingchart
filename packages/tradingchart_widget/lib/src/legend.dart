@@ -106,6 +106,68 @@ class LegendButton extends StatelessWidget {
       );
 }
 
+/// Shows whether a pane's scale is locked; a tap changes it.
+class LegendPadlock extends StatelessWidget {
+  const LegendPadlock(
+      {super.key,
+      required this.locked,
+      required this.theme,
+      required this.onTap});
+
+  final bool locked;
+  final ChartTheme theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: locked ? 'Unlock scale' : 'Lock scale',
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: CustomPaint(
+                size: Size.square(theme.textSize),
+                painter: _Padlock(locked, Color(theme.text))),
+          ),
+        ),
+      );
+}
+
+/// Closed and full, or open and only its outline.
+class _Padlock extends CustomPainter {
+  const _Padlock(this.locked, this.color);
+
+  final bool locked;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 12;
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2 * u;
+    final body = Rect.fromLTRB(2 * u, 5.5 * u, 10 * u, 11 * u);
+    if (locked) canvas.drawRect(body, Paint()..color = color);
+    canvas
+      ..drawRect(body, line)
+      ..drawPath(
+          Path()
+            ..moveTo(3.7 * u, 5.5 * u)
+            ..lineTo(3.7 * u, 3.5 * u)
+            ..arcToPoint(Offset(8.3 * u, 3.5 * u),
+                radius: Radius.circular(2.3 * u))
+            ..lineTo(8.3 * u, (locked ? 5.5 : 3.8) * u),
+          line);
+  }
+
+  @override
+  bool shouldRepaint(_Padlock old) =>
+      old.locked != locked || old.color != color;
+}
+
 /// One indicator's legend row: title, values at bar [index] and buttons.
 class IndicatorLegend extends StatelessWidget {
   const IndicatorLegend({

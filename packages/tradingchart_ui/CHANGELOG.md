@@ -2,6 +2,7 @@
 
 - A new indicator starts with the colours, thickness and line types the user chose last for its kind, on every chart and layout.
 - Indicator settings: templates with names (save, load, delete), and a button to reset the style. Both are kept in `ChartUiPrefs`.
+- Lock a scale: in the right click menu of the prices or an indicator, in the menu of the price scale, or in the indicator's settings with a lowest and highest value, such as 10 and 90 for the RSI.
 - `IndicatorPicker`, `showIndicatorPicker` and `ChartTopBar` take a `registry` for your own indicators.
 
 ## 0.7.4
