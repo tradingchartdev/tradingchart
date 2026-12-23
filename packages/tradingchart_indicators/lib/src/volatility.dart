@@ -183,3 +183,59 @@ final class BollingerWidth extends _FromBands {
   double _value(double price, double middle, double distance) =>
       middle == 0 ? 0 : 2 * distance / middle * 100;
 }
+
+/// Standard deviation: how far prices are from their average.
+final class StandardDeviation extends CatalogIndicator {
+  StandardDeviation(this.period,
+      {this.source = PriceSource.close,
+      this.color = _color,
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
+    checkPeriod(period, 'period');
+  }
+
+  StandardDeviation.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 20),
+            source: sourceOf(j),
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
+
+  final int period;
+  final PriceSource source;
+  final int color;
+  final double width;
+  final LineDash dash;
+
+  @override
+  String get type => 'stddev';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width,
+        'dash': dash.name
+      };
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+
+  @override
+  ValueFormat get format => ValueFormat.fine;
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'StdDev $period', color: color, width: width, dash: dash),
+  ];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    double v(int i) => source.of(bars, i);
+    final sum = m.sums(v, period);
+    final deviation = m.deviation(v, fromIndex, bars.length, period);
+    m.eachWindow(out[0], fromIndex, bars.length, period, 0,
+        (i) => deviation(i, sum(i) / period));
+  }
+}

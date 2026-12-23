@@ -1,3 +1,7 @@
+## 0.7.8
+
+- 17 more indicators in the picker: all of MetaTrader's standard set is here now.
+
 ## 0.7.7
 
 - Indicators that read other symbols or timeframes (`Indicator.otherBars`): `TradingTerminal` loads those bars from its source, as far back as the chart, and keeps them live.

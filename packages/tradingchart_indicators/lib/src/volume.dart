@@ -240,3 +240,205 @@ final class ChaikinMoneyFlow extends _VolumeStudy {
     });
   }
 }
+
+/// Force index of Elder, as MetaTrader has it: the change of an average price
+/// times the volume of the bar.
+final class ForceIndex extends _VolumeStudy {
+  ForceIndex(this.period,
+      {this.source = PriceSource.close,
+      this.color = _color,
+      this.width = 1.5,
+      this.dash = LineDash.solid,
+      this.zeroLine = levelLine}) {
+    checkPeriod(period, 'period');
+  }
+
+  ForceIndex.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 13),
+            source: sourceOf(j),
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
+
+  final int period;
+  final PriceSource source;
+  final int color;
+  final double width;
+  final LineDash dash;
+  final LineStyle zeroLine;
+
+  @override
+  String get type => 'force';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width,
+        'dash': dash.name,
+        ...zeroLine.inputs('zero')
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'Force $period', color: color, width: width, dash: dash),
+  ];
+
+  @override
+  late final List<Level> levels = [zeroLine.at(0)];
+
+  // An average moves by what comes in less what goes out.
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) =>
+      m.eachWindow(
+          out[0],
+          fromIndex,
+          bars.length,
+          1,
+          period,
+          (i) =>
+              (source.of(bars, i) - source.of(bars, i - period)) /
+              period *
+              bars.volume(i));
+}
+
+/// Chaikin oscillator: a quick less a slow average of [AccumulationDistribution].
+final class ChaikinOscillator extends _VolumeStudy {
+  ChaikinOscillator(
+      {this.fast = 3,
+      this.slow = 10,
+      this.color = _color,
+      this.width = 1.5,
+      this.dash = LineDash.solid,
+      this.zeroLine = levelLine}) {
+    checkPeriod(fast, 'fast');
+    checkPeriod(slow, 'slow');
+  }
+
+  ChaikinOscillator.fromJson(Map<String, Object?> j)
+      : this(
+            fast: intOf(j, 'fast', 3),
+            slow: intOf(j, 'slow', 10),
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
+
+  final int fast;
+  final int slow;
+  final int color;
+  final double width;
+  final LineDash dash;
+  final LineStyle zeroLine;
+
+  @override
+  String get type => 'chaikin';
+
+  @override
+  Map<String, Object> get inputs => {
+        'fast': fast,
+        'slow': slow,
+        'color': color,
+        'width': width,
+        'dash': dash.name,
+        ...zeroLine.inputs('zero')
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(
+        name: 'Chaikin $fast $slow', color: color, width: width, dash: dash),
+  ];
+
+  @override
+  late final List<Level> levels = [zeroLine.at(0)];
+
+  @override
+  int get hiddenCount => 3;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [o, total, quick, calm] = out;
+    for (var i = fromIndex; i < n; i++) {
+      total[i] = (i == 0 ? 0 : total[i - 1]) + _flow(bars, i);
+    }
+    m.ema((i) => total[i], quick, fromIndex, n, fast);
+    m.ema((i) => total[i], calm, fromIndex, n, slow);
+    for (var i = fromIndex; i < n; i++) {
+      o[i] = quick[i] - calm[i];
+    }
+  }
+}
+
+/// Market facilitation index of Bill Williams: how far the price goes per
+/// volume, in 0.00001. The colours tell whether it and the volume rose.
+final class MarketFacilitation extends _VolumeStudy {
+  MarketFacilitation(
+      {this.greenColor = 0xFF1DB98A,
+      this.fadeColor = 0xFFA1744F,
+      this.fakeColor = _color,
+      this.squatColor = 0xFFEC6FA9});
+
+  MarketFacilitation.fromJson(Map<String, Object?> j)
+      : this(
+            greenColor: intOf(j, 'greenColor', 0xFF1DB98A),
+            fadeColor: intOf(j, 'fadeColor', 0xFFA1744F),
+            fakeColor: intOf(j, 'fakeColor', _color),
+            squatColor: intOf(j, 'squatColor', 0xFFEC6FA9));
+
+  /// Both rose.
+  final int greenColor;
+
+  /// Neither did.
+  final int fadeColor;
+
+  /// Only the index did.
+  final int fakeColor;
+
+  /// Only the volume did.
+  final int squatColor;
+
+  @override
+  String get type => 'bwmfi';
+
+  @override
+  String get title => 'BW MFI';
+
+  @override
+  Map<String, Object> get inputs => {
+        'greenColor': greenColor,
+        'fadeColor': fadeColor,
+        'fakeColor': fakeColor,
+        'squatColor': squatColor,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    for (final (name, color) in [
+      ('Green', greenColor),
+      ('Fade', fadeColor),
+      ('Fake', fakeColor),
+      ('Squat', squatColor),
+    ])
+      HistogramPlot(name: name, up: color, down: color),
+  ];
+
+  static double _size(BarData b, int i) =>
+      b.volume(i) == 0 ? 0 : (b.high(i) - b.low(i)) / b.volume(i) * 100000;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      final size = _size(bars, i);
+      final more = i == 0 || size > _size(bars, i - 1);
+      final busier = i == 0 || bars.volume(i) > bars.volume(i - 1);
+      final at = more ? (busier ? 0 : 2) : (busier ? 3 : 1);
+      for (var p = 0; p < 4; p++) {
+        out[p][i] = p == at ? size : double.nan;
+      }
+    }
+  }
+}

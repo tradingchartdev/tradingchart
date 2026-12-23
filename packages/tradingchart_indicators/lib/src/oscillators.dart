@@ -867,3 +867,303 @@ final class Trix extends _AroundZero {
     });
   }
 }
+
+/// Columns from an exponential average of the closes to one end of the bar.
+sealed class _Power extends _Oscillator {
+  _Power(this.period, {this.upColor = _up, this.downColor = _down}) {
+    checkPeriod(period, 'period');
+  }
+
+  _Power._json(Map<String, Object?> j)
+      : this(intOf(j, 'period', 13),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int period;
+  final int upColor;
+  final int downColor;
+
+  @override
+  Map<String, Object> get inputs =>
+      {'period': period, 'upColor': upColor, 'downColor': downColor};
+
+  @override
+  ValueFormat get format => ValueFormat.fine;
+
+  @override
+  late final List<PlotSpec> plots = [
+    HistogramPlot(name: title, up: upColor, down: downColor),
+  ];
+
+  @override
+  int get hiddenCount => 1;
+
+  double _price(BarData bars, int i);
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [o, average] = out;
+    m.ema(bars.close, average, fromIndex, bars.length, period);
+    for (var i = fromIndex; i < bars.length; i++) {
+      o[i] = _price(bars, i) - average[i];
+    }
+  }
+}
+
+/// Bulls power of Elder: how far buyers push the high above the average.
+final class BullsPower extends _Power {
+  BullsPower(super.period, {super.upColor, super.downColor});
+  BullsPower.fromJson(super.j) : super._json();
+
+  @override
+  String get type => 'bulls';
+
+  @override
+  String get title => 'Bulls $period';
+
+  @override
+  double _price(BarData bars, int i) => bars.high(i);
+}
+
+/// Bears power of Elder: how far sellers push the low below the average.
+final class BearsPower extends _Power {
+  BearsPower(super.period, {super.upColor, super.downColor});
+  BearsPower.fromJson(super.j) : super._json();
+
+  @override
+  String get type => 'bears';
+
+  @override
+  String get title => 'Bears $period';
+
+  @override
+  double _price(BarData bars, int i) => bars.low(i);
+}
+
+/// DeMarker: 0 to 1, high when highs rise more than lows fall.
+final class DeMarker extends _Oscillator {
+  DeMarker(this.period,
+      {this.upper = 0.7,
+      this.lower = 0.3,
+      this.upperLine = levelLine,
+      this.lowerLine = levelLine,
+      this.color = _blue,
+      this.width = 1.5,
+      this.dash = LineDash.solid}) {
+    checkPeriod(period, 'period');
+    finite(upper, 'upper');
+    finite(lower, 'lower');
+  }
+
+  DeMarker.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 14),
+            upper: numOf(j, 'upper', 0.7),
+            lower: numOf(j, 'lower', 0.3),
+            upperLine: LineStyle.fromJson(j, 'upper'),
+            lowerLine: LineStyle.fromJson(j, 'lower'),
+            color: intOf(j, 'color', _blue),
+            width: widthOf(j, 'width', 1.5),
+            dash: enumOf(j, 'dash', LineDash.values, LineDash.solid));
+
+  final int period;
+  final double upper;
+  final double lower;
+  final LineStyle upperLine;
+  final LineStyle lowerLine;
+  final int color;
+  final double width;
+  final LineDash dash;
+
+  @override
+  String get type => 'demarker';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'upper': upper,
+        'lower': lower,
+        'color': color,
+        'width': width,
+        'dash': dash.name,
+        ...upperLine.inputs('upper'),
+        ...lowerLine.inputs('lower'),
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'DeM $period', color: color, width: width, dash: dash),
+  ];
+
+  @override
+  late final List<Level> levels = [upperLine.at(upper), lowerLine.at(lower)];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final up =
+        m.sums((i) => math.max(bars.high(i) - bars.high(i - 1), 0), period, 1);
+    final down =
+        m.sums((i) => math.max(bars.low(i - 1) - bars.low(i), 0), period, 1);
+    m.eachWindow(out[0], fromIndex, bars.length, period, 1, (i) {
+      final rise = up(i);
+      return m.place(rise, 0, rise + down(i));
+    });
+  }
+}
+
+/// Relative vigor index (RVI): whether bars close far from where they opened,
+/// for their size, with a signal line.
+final class RelativeVigor extends _Oscillator {
+  RelativeVigor(this.period,
+      {this.rviColor = _up,
+      this.rviWidth = 1.5,
+      this.rviDash = LineDash.solid,
+      this.signalColor = _down,
+      this.signalWidth = 1.5,
+      this.signalDash = LineDash.solid,
+      this.zeroLine = levelLine}) {
+    checkPeriod(period, 'period');
+  }
+
+  RelativeVigor.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 10),
+            rviColor: intOf(j, 'rviColor', _up),
+            rviWidth: widthOf(j, 'rviWidth', 1.5),
+            rviDash: enumOf(j, 'rviDash', LineDash.values, LineDash.solid),
+            signalColor: intOf(j, 'signalColor', _down),
+            signalWidth: widthOf(j, 'signalWidth', 1.5),
+            signalDash:
+                enumOf(j, 'signalDash', LineDash.values, LineDash.solid),
+            zeroLine: LineStyle.fromJson(j, 'zero'));
+
+  final int period;
+  final int rviColor;
+  final double rviWidth;
+  final LineDash rviDash;
+  final int signalColor;
+  final double signalWidth;
+  final LineDash signalDash;
+  final LineStyle zeroLine;
+
+  @override
+  String get type => 'rvi';
+
+  @override
+  String get title => 'RVI $period';
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'rviColor': rviColor,
+        'rviWidth': rviWidth,
+        'rviDash': rviDash.name,
+        'signalColor': signalColor,
+        'signalWidth': signalWidth,
+        'signalDash': signalDash.name,
+        ...zeroLine.inputs('zero')
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    LinePlot(name: 'RVI', color: rviColor, width: rviWidth, dash: rviDash),
+    LinePlot(
+        name: 'Signal',
+        color: signalColor,
+        width: signalWidth,
+        dash: signalDash),
+  ];
+
+  @override
+  late final List<Level> levels = [zeroLine.at(0)];
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [main, signal] = out;
+    // The two bars in the middle count twice.
+    double four(m.Values v, int i) =>
+        (v(i) + 2 * v(i - 1) + 2 * v(i - 2) + v(i - 3)) / 6;
+    final move =
+        m.sums((i) => four((k) => bars.close(k) - bars.open(k), i), period, 3);
+    final range =
+        m.sums((i) => four((k) => bars.high(k) - bars.low(k), i), period, 3);
+    m.eachWindow(main, fromIndex, n, period, 3, (i) {
+      final top = move(i), all = range(i);
+      return all == 0 ? 0 : top / all;
+    });
+    m.eachWindow(
+        signal, fromIndex, n, 1, period + 5, (i) => four((k) => main[k], i));
+  }
+}
+
+/// Moving average of oscillator (OsMA): the MACD line less its plain average,
+/// as in MetaTrader. The columns of [Macd] use an exponential one.
+final class Osma extends _Oscillator {
+  Osma(
+      {this.fast = 12,
+      this.slow = 26,
+      this.signal = 9,
+      this.source = PriceSource.close,
+      this.upColor = _up,
+      this.downColor = _down}) {
+    checkPeriod(fast, 'fast');
+    checkPeriod(slow, 'slow');
+    checkPeriod(signal, 'signal');
+  }
+
+  Osma.fromJson(Map<String, Object?> j)
+      : this(
+            fast: intOf(j, 'fast', 12),
+            slow: intOf(j, 'slow', 26),
+            signal: intOf(j, 'signal', 9),
+            source: sourceOf(j),
+            upColor: intOf(j, 'upColor', _up),
+            downColor: intOf(j, 'downColor', _down));
+
+  final int fast;
+  final int slow;
+  final int signal;
+  final PriceSource source;
+  final int upColor;
+  final int downColor;
+
+  @override
+  String get type => 'osma';
+
+  @override
+  String get title => 'OsMA $fast $slow $signal';
+
+  @override
+  ValueFormat get format => ValueFormat.fine;
+
+  @override
+  Map<String, Object> get inputs => {
+        'fast': fast,
+        'slow': slow,
+        'signal': signal,
+        'source': source.name,
+        'upColor': upColor,
+        'downColor': downColor,
+      };
+
+  @override
+  late final List<PlotSpec> plots = [
+    HistogramPlot(name: 'OsMA', up: upColor, down: downColor),
+  ];
+
+  @override
+  int get hiddenCount => 2;
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final n = bars.length;
+    final [o, quick, calm] = out;
+    double v(int i) => source.of(bars, i);
+    m.ema(v, quick, fromIndex, n, fast);
+    m.ema(v, calm, fromIndex, n, slow);
+    double macd(int i) => quick[i] - calm[i];
+    final first = math.max(fast, slow) - 1;
+    final sum = m.sums(macd, signal, first);
+    m.eachWindow(
+        o, fromIndex, n, signal, first, (i) => macd(i) - sum(i) / signal);
+  }
+}

@@ -35,11 +35,14 @@ void main() {
       'boll',
       'keltner',
       'donchian',
+      'envelopes',
       'sar',
       'supertrend',
       'ichimoku',
       'vwap',
-      'adx'
+      'adx',
+      'alligator',
+      'fractals'
     ]);
   });
 
@@ -58,18 +61,26 @@ void main() {
       'roc',
       'mom',
       'ao',
-      'trix'
+      'trix',
+      'ac',
+      'gator',
+      'bulls',
+      'bears',
+      'demarker',
+      'rvi',
+      'osma'
     ]);
   });
 
   test('the full catalog', () {
-    expect(indicatorCatalog.length, 36);
-    expect(catalogFactories.length, 33);
+    expect(indicatorCatalog.length, 53);
+    expect(catalogFactories.length, 50);
     expect([
       for (final e in indicatorCatalog)
         if (e.category == 'Volatility' || e.category == 'Volume') e.id
     ], [
-      'atr', 'bollb', 'bollw', 'volume', 'obv', 'mfi', 'cmf', 'pvt', 'ad' //
+      'atr', 'bollb', 'bollw', 'stddev', //
+      'volume', 'obv', 'mfi', 'cmf', 'pvt', 'ad', 'force', 'chaikin', 'bwmfi'
     ]);
   });
 
@@ -169,7 +180,7 @@ void main() {
   });
 
   test('bands and clouds: each line and the shade has its own colour', () {
-    for (final id in ['boll', 'keltner', 'donchian']) {
+    for (final id in ['boll', 'keltner', 'donchian', 'envelopes']) {
       Indicator make(Map<String, Object?> j) =>
           registry.fromJson({'type': id, ...j});
       List<Object> look(Indicator x) => [

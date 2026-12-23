@@ -794,3 +794,79 @@ final class Adx extends CatalogIndicator {
     }, adx, fromIndex, n, adxPeriod, diPeriod);
   }
 }
+
+/// How an [Envelopes] averages prices: simple, exponential, smoothed (Wilder)
+/// or weighted.
+enum AverageKind { sma, ema, rma, wma }
+
+/// Envelopes: an average with lines [percent] of it above and below.
+final class Envelopes extends _Channel {
+  Envelopes(this.period,
+      {this.percent = 0.1,
+      this.average = AverageKind.sma,
+      this.source = PriceSource.close,
+      int bandColor = _band,
+      int middleColor = _middle,
+      LineStyle? upperLine,
+      LineStyle? middleLine,
+      LineStyle? lowerLine,
+      int? fillColor})
+      : super(bandColor, middleColor, upperLine, middleLine, lowerLine,
+            fillColor) {
+    checkPeriod(period, 'period');
+    positive(percent, 'percent');
+  }
+
+  Envelopes.fromJson(Map<String, Object?> j)
+      : this(intOf(j, 'period', 14),
+            percent: numOf(j, 'percent', 0.1),
+            average: enumOf(j, 'average', AverageKind.values, AverageKind.sma),
+            source: sourceOf(j),
+            bandColor: intOf(j, 'bandColor', _band),
+            upperLine: _channelLine(j, 'upper'),
+            middleLine: LineStyle.fromJson(
+                j, 'middle', const LineStyle(color: _middle)),
+            lowerLine: _channelLine(j, 'lower'),
+            fillColor:
+                j.containsKey('fillColor') ? intOf(j, 'fillColor', 0) : null);
+
+  final int period;
+  final double percent;
+  final AverageKind average;
+  final PriceSource source;
+
+  @override
+  String get type => 'envelopes';
+
+  @override
+  String get title => 'Envelopes $period ${idText(percent)}%';
+
+  @override
+  Map<String, List<String>> get choices => {
+        'average': [for (final a in AverageKind.values) a.name],
+      };
+
+  @override
+  Map<String, Object> get inputs => {
+        'period': period,
+        'percent': percent,
+        'average': average.name,
+        'source': source.name,
+        ..._looks,
+      };
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    final [up, mid, down] = out;
+    (switch (average) {
+      AverageKind.sma => m.average,
+      AverageKind.ema => m.ema,
+      AverageKind.rma => m.rma,
+      AverageKind.wma => m.weighted,
+    })((i) => source.of(bars, i), mid, fromIndex, bars.length, period);
+    for (var i = fromIndex; i < bars.length; i++) {
+      up[i] = mid[i] * (1 + percent / 100);
+      down[i] = mid[i] * (1 - percent / 100);
+    }
+  }
+}

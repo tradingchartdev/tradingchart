@@ -17,7 +17,7 @@ Bring your prices; it does the rest.
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
 - A style bar for the selected drawing, and settings for every tool: style, text, levels,
   coordinates, and the timeframes it shows on
-- 36 indicators behind one button, with search, categories and favourites
+- 53 indicators behind one button, with search, categories and favourites
 - Indicators remember the look the user chose last; templates save all their settings under a name
 - Object tree: reorder, rename, hide, lock and delete drawings and indicators
 - Scales that can be locked, such as the RSI from 10 to 90

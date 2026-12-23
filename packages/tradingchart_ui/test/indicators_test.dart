@@ -617,8 +617,8 @@ void main() {
           jsonDecode(jsonEncode(c.template.toJson())),
           IndicatorRegistry(catalogFactories)))
       ..setBars(all);
-    expect(fresh.indicatorCount, 36);
-    for (var k = 0; k < 36; k++) {
+    expect(fresh.indicatorCount, indicatorCatalog.length);
+    for (var k = 0; k < indicatorCatalog.length; k++) {
       final a = c.plotValues(k), b = fresh.plotValues(k);
       for (var p = 0; p < a.length; p++) {
         final (x, y) = (a[p].last, b[p].last);

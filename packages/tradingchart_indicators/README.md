@@ -1,9 +1,10 @@
 # tradingchart_indicators
 
-33 technical indicators for [tradingchart_widget](https://pub.dev/packages/tradingchart_widget), in
+50 technical indicators for [tradingchart_widget](https://pub.dev/packages/tradingchart_widget), in
 pure Dart. [tradingchart_ui](https://pub.dev/packages/tradingchart_ui) already includes them, with an
 indicator picker and settings.
 
+- All of MetaTrader's standard indicators, with its formulas and first settings
 - Live: a tick computes only the last bar
 - Every setting is plain JSON, and works as a template on any platform
 - Flat prices and missing volume never give infinite values
@@ -23,11 +24,11 @@ controller
 
 | | |
 |---|---|
-| Averages | `Wma` `Hma` `Rma` `Dema` `Tema` `Vwma` |
-| Trend | `Bollinger` `Keltner` `Donchian` `ParabolicSar` `Supertrend` `Ichimoku` `Vwap` `Adx` |
-| Oscillators | `Rsi` `Macd` `Stochastic` `StochRsi` `Kdj` `Cci` `WilliamsR` `Roc` `Momentum` `AwesomeOscillator` `Trix` |
-| Volatility | `Atr` `BollingerPercentB` `BollingerWidth` |
-| Volume | `Obv` `Mfi` `ChaikinMoneyFlow` `Pvt` `AccumulationDistribution` |
+| Averages | `Wma` `Hma` `Rma` `Dema` `Tema` `Vwma` `AdaptiveAverage` `Vidya` `FractalAverage` |
+| Trend | `Bollinger` `Keltner` `Donchian` `Envelopes` `ParabolicSar` `Supertrend` `Ichimoku` `Vwap` `Adx` `Alligator` `Fractals` |
+| Oscillators | `Rsi` `Macd` `Stochastic` `StochRsi` `Kdj` `Cci` `WilliamsR` `Roc` `Momentum` `AwesomeOscillator` `Trix` `AcceleratorOscillator` `Gator` `BullsPower` `BearsPower` `DeMarker` `RelativeVigor` `Osma` |
+| Volatility | `Atr` `BollingerPercentB` `BollingerWidth` `StandardDeviation` |
+| Volume | `Obv` `Mfi` `ChaikinMoneyFlow` `Pvt` `AccumulationDistribution` `ForceIndex` `ChaikinOscillator` `MarketFacilitation` |
 
 `Sma`, `Ema` and `Volume` are in tradingchart_core.
 
@@ -36,6 +37,9 @@ Good to know:
 - Exponential averages start from the plain average of their first bars.
 - `Vwap` starts again every day, week or month at midnight UTC; `hourOffset` is the
   time zone to use instead: with 2 (UTC+2), days start at 22:00 UTC.
+- `Osma` smooths the MACD line with a plain average, as MetaTrader does; the columns of
+  `Macd` use an exponential one.
+- A dot of `Fractals` is only known two bars later.
 - `Vwap` and `Vwma` show nothing where the bars have no volume.
 
 ## Saving
