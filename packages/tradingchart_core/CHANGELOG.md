@@ -1,3 +1,8 @@
+## 0.3.8
+
+- An indicator can read the bars of other symbols or timeframes: name them in `Indicator.otherBars` and read them in `computeWith`.
+- `Indicator.changes`: a stream that tells charts to compute an indicator again, for one that draws something an app loads.
+
 ## 0.3.7
 
 - `Indicator.shapes` and `shapeStyle`: an indicator can draw zones, marks and texts with the shapes of the drawing tools.

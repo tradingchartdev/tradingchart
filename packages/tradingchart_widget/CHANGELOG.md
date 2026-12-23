@@ -1,3 +1,7 @@
+## 0.3.9
+
+- `TradingChartController.shows` (symbol and timeframe) and `setOtherBars`: they give indicators the bars of other symbols or timeframes that they name. `TradingTerminal` does this by itself.
+
 ## 0.3.8
 
 - Indicators can draw zones, marks and texts besides their lines: override `Indicator.shapes`. They are clipped to the pane, leave the automatic scale alone, and a click on one finds its indicator.

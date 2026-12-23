@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
@@ -159,6 +160,40 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// Increments on every [setBars]: a new data set.
   int get epoch => _epoch;
+
+  BarsKey? _shows;
+
+  /// The symbol and timeframe of the bars, for indicators that read others
+  /// ([Indicator.otherBars]). Set it before the bars; the bars that such
+  /// indicators had are gone then. Null, as at first: not known.
+  BarsKey? get shows => _shows;
+  set shows(BarsKey? value) {
+    if (value == _shows) return;
+    _shows = value;
+    for (final a in _active) {
+      a.others = null;
+      _recompute(a);
+    }
+    notifyListeners();
+  }
+
+  /// Gives indicator [id] the bars that it named in [Indicator.otherBars], in
+  /// that order. They are read again on each change of the chart, not copied:
+  /// after one of [others] changed, call this again with [from], the time of
+  /// its first changed bar (UTC ms), to compute only from there on.
+  void setOtherBars(String id, List<BarData> others, {int? from}) {
+    final k = indexOfIndicator(id);
+    if (k < 0) return;
+    final a = _active[k]..others = others;
+    // A bar of a longer timeframe counts for all bars after its start.
+    final first = from == null ? 0 : math.max(0, bars.countUntil(from) - 1);
+    if (first == 0) {
+      _recompute(a);
+    } else {
+      _update(a, first);
+    }
+    notifyListeners();
+  }
 
   double? _pip;
 
@@ -331,7 +366,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
         (pane == null && indicator.placement == IndicatorPlacement.pane);
     _panes = _panes.withIndicator(indicator.id,
         pane: toNew ? null : pane ?? PaneLayout.mainId, usedIds: _closedPanes);
-    final a = _Active(indicator);
+    final a = _activate(indicator);
     _active.add(a);
     _recompute(a);
     notifyListeners();
@@ -340,7 +375,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Removes indicator [id]; its pane closes if it was the last one there.
   void removeIndicator(String id) {
     if (indexOfIndicator(id) < 0) return;
-    _active.removeWhere((a) => a.indicator.id == id);
+    _active.removeAt(indexOfIndicator(id)).close();
     _replacePanes(_panes.without(id));
     notifyListeners();
   }
@@ -355,8 +390,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       throw ArgumentError('indicator "${next.id}" is already on the chart');
     }
     _checkOutputs(next);
-    final a = _Active(next);
+    final a = _activate(next);
     _recompute(a);
+    _active[k].close();
     _active[k] = a;
     _panes = _panes.renamed(id, next.id);
     notifyListeners();
@@ -653,9 +689,12 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     t.indicators.forEach(_checkOutputs);
     final error = t.panes.check(ids);
     if (error != null) throw ArgumentError('template panes: $error');
+    for (final a in _active) {
+      a.close();
+    }
     _active
       ..clear()
-      ..addAll(t.indicators.map(_Active.new));
+      ..addAll(t.indicators.map(_activate));
     _active.forEach(_recompute);
     _replacePanes(t.panes);
     _keepChoice();
@@ -707,11 +746,29 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     return Duration(milliseconds: gap.toInt());
   }
 
+  _Active _activate(Indicator x) {
+    final a = _Active(x);
+    a.changes = x.changes?.listen((_) {
+      _recompute(a);
+      notifyListeners();
+    });
+    return a;
+  }
+
+  void _compute(_Active a, int from) {
+    final x = a.indicator, shows = _shows;
+    final others = a.others ??= [
+      if (shows != null)
+        for (final _ in x.otherBars(shows)) BarSeries(),
+    ];
+    x.computeWith(bars, from, a.out, shows, others);
+  }
+
   void _recompute(_Active a) {
     final capacity = math.max(256, bars.length * 2);
     final count = a.indicator.plots.length + a.indicator.hiddenCount;
     a.out = [for (var p = 0; p < count; p++) Float64List(capacity)];
-    a.indicator.compute(bars, 0, a.out);
+    _compute(a, 0);
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
       a.ranges[p].build(bars.length, (i) => values[i], (i) => values[i]);
@@ -721,7 +778,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Computes [a] from bar [from] on.
   void _update(_Active a, int from) {
     if (a.out.isNotEmpty && a.out.first.length < _shown) return _recompute(a);
-    a.indicator.compute(bars, from, a.out);
+    _compute(a, from);
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
       for (var i = from; i < _shown; i++) {
@@ -732,6 +789,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   @override
   void dispose() {
+    for (final a in _active) {
+      a.close();
+    }
     viewport.dispose();
     crosshair.dispose();
     markedTime.dispose();
@@ -747,4 +807,10 @@ class _Active {
   final Indicator indicator;
   final List<RangeMinMax> ranges;
   List<Float64List> out = const [];
+
+  /// What [Indicator.otherBars] named. Null: not made yet.
+  List<BarData>? others;
+  StreamSubscription<void>? changes;
+
+  void close() => changes?.cancel();
 }

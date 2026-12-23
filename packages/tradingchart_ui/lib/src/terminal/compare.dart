@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'loader.dart';
+import 'other_bars.dart';
 
 /// For new lines: easy to tell apart, on light and dark.
 const compareColors = [
@@ -27,9 +28,14 @@ final class CompareFeed {
       required this.infos,
       required this.translate,
       required this.onError}) {
+    _others;
     controller.addListener(_changed);
     main.addListener(_later);
   }
+
+  /// What the indicators read besides the chart's own bars.
+  late final OtherBars _others = OtherBars(
+      source: source, controller: controller, infos: infos, onError: onError);
 
   final SymbolSource source;
   final TradingChartController controller;
@@ -237,10 +243,12 @@ final class CompareFeed {
     for (final line in _lines.values) {
       line.loader?.refresh();
     }
+    _others.refresh();
   }
 
   void dispose() {
     _closed = true;
+    _others.dispose();
     controller.removeListener(_changed);
     main.removeListener(_later);
     for (final line in _lines.values) {

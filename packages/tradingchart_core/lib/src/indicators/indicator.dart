@@ -4,6 +4,7 @@ import '../bar_series.dart';
 import '../drawings/drawing.dart' show DrawingStyle, LineDash;
 import '../drawings/pane_space.dart';
 import '../drawings/shape.dart';
+import '../timeframe.dart';
 
 /// Where an indicator goes when added without a pane: on the main pane or in
 /// a new pane below. Users can move it anywhere later.
@@ -143,6 +144,9 @@ enum PriceSource {
       };
 }
 
+/// The bars of a symbol (its id) in a timeframe.
+typedef BarsKey = ({String symbol, Timeframe timeframe});
+
 /// Turns bars into plots. Built-ins and (later) user scripts both extend
 /// this, so the renderer cannot tell them apart.
 abstract class Indicator {
@@ -184,6 +188,26 @@ abstract class Indicator {
   /// A live bar is computed again on every tick, so keep running values in
   /// [hiddenCount] arrays and read them at `i - 1`, never in fields.
   void compute(BarData bars, int fromIndex, List<Float64List> out);
+
+  /// The bars of other symbols or timeframes that this one reads on a chart of
+  /// [chart]. `TradingTerminal` loads them from its source, back to where the
+  /// chart begins, and keeps them live. Never those of [chart] itself. The
+  /// same for the same [chart].
+  List<BarsKey> otherBars(BarsKey chart) => const [];
+
+  /// As [compute], for one that also reads what the chart shows (null: its app
+  /// did not say) and the bars of [otherBars]: [others] has as many lists,
+  /// empty while there are none.
+  ///
+  /// They can end later than [bars], as in a replay: for bar `i` use only what
+  /// was known at its end.
+  void computeWith(BarData bars, int fromIndex, List<Float64List> out,
+          BarsKey? chart, List<BarData> others) =>
+      compute(bars, fromIndex, out);
+
+  /// Tells that something else it draws has changed, such as events that an
+  /// app loads. Charts then compute it again. A broadcast stream.
+  Stream<void>? get changes => null;
 
   /// What to draw besides the plots, such as zones, marks and texts, in
   /// pixels: [space] turns a time and a price into a place. Areas are drawn
