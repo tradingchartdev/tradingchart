@@ -2,6 +2,7 @@
 
 - An indicator can read the bars of other symbols or timeframes: name them in `Indicator.otherBars` and read them in `computeWith`.
 - `Indicator.changes`: a stream that tells charts to compute an indicator again, for one that draws something an app loads.
+- `ChartTemplate.fromJson`: a saved chart opens also when one of its indicators has other settings since, which change its id. Before, the chart was not read.
 
 ## 0.3.7
 

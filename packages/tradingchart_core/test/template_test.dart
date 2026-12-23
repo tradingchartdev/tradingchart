@@ -81,6 +81,30 @@ void main() {
     expect(t.panes.main.indicatorIds, ['volume', 'ema_20_close']);
   });
 
+  test('an indicator that got another setting since keeps its place', () {
+    ChartTemplate read(List<String> panes) => ChartTemplate.fromJson(
+        jsonDecode(jsonEncode({
+          ...ChartTemplate(theme: ChartTheme.dark).toJson(),
+          'indicators': [Ema(20).toJson(), Sma(5).toJson(), Ema(50).toJson()],
+          'panes': [
+            {'id': 'main', 'weight': 1, 'indicators': panes.sublist(0, 2)},
+            {
+              'id': 'pane_1',
+              'weight': 0.5,
+              'indicators': panes.sublist(2),
+              'hidden': panes.sublist(2)
+            },
+          ],
+        })),
+        IndicatorRegistry());
+    final a = Ema(20).id, b = Ema(50).id, sma = Sma(5).id;
+    // Saved when the id of an average had no source.
+    final t = read(['ema_20', sma, 'ema_50']);
+    expect(t.panes.main.indicatorIds, [a, sma]);
+    expect(t.panes.paneOf(b)!.hidden, {b});
+    expect(() => read(['ema_20', sma, 'wma_50']), throwsFormatException);
+  });
+
   test('template v2 with bad panes or duplicate ids throws', () {
     Map<String, Object?> good() => jsonDecode(jsonEncode(
         ChartTemplate(theme: ChartTheme.dark, indicators: [Ema(5)])

@@ -73,6 +73,42 @@ final class ChartTemplate {
         theme: theme,
         chartType: chartType,
         indicators: indicators,
-        panes: PaneLayout.fromJson(json['panes'], ids));
+        panes: PaneLayout.fromJson(_renamed(json['panes'], indicators), ids));
+  }
+
+  /// [panes] with the ids of today. Ids are made of settings, so one that got
+  /// another setting after the chart was saved has a new id: it takes the
+  /// place of an unknown one of its type, in order.
+  static Object? _renamed(Object? panes, List<Indicator> indicators) {
+    if (panes is! List<Object?>) return panes;
+    final maps = panes.whereType<Map<String, Object?>>();
+    final saved = {
+      for (final p in maps)
+        if (p['indicators'] case final List<Object?> ids)
+          ...ids.whereType<String>()
+    };
+    final names = <String, String>{};
+    final free = [
+      for (final i in indicators)
+        if (!saved.remove(i.id)) i
+    ];
+    for (final old in saved) {
+      final k =
+          free.indexWhere((i) => old.startsWith('${i.toJson()['type']}_'));
+      if (k >= 0) names[old] = free.removeAt(k).id;
+    }
+    if (names.isEmpty) return panes;
+    Object? rename(Object? ids) =>
+        ids is List<Object?> ? [for (final i in ids) names[i] ?? i] : ids;
+    return [
+      for (final p in panes)
+        p is Map<String, Object?>
+            ? {
+                ...p,
+                'indicators': rename(p['indicators']),
+                'hidden': rename(p['hidden']),
+              }
+            : p
+    ];
   }
 }
