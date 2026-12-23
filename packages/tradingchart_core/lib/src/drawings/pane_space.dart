@@ -59,34 +59,11 @@ final class PaneSpace {
           formatPrice: formatPrice,
           paneFixed: fixed);
 
-  double indexOf(double time) {
-    final n = bars.length;
-    if (n == 0) return time / interval;
-    final first = bars.time(0), last = bars.time(n - 1);
-    if (time <= first) return (time - first) / interval;
-    if (time >= last) return n - 1 + (time - last) / interval;
-    var lo = 0, hi = n - 1; // time(lo) <= time < time(hi)
-    while (hi - lo > 1) {
-      final mid = (lo + hi) >> 1;
-      if (bars.time(mid) <= time) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    final t0 = bars.time(lo);
-    return lo + (time - t0) / (bars.time(hi) - t0);
-  }
+  double indexOf(double time) =>
+      bars.isEmpty ? time / interval : bars.indexAt(time, interval);
 
-  double timeOf(double index) {
-    final n = bars.length;
-    if (n == 0) return index * interval;
-    if (index <= 0) return bars.time(0) + index * interval;
-    if (index >= n - 1) return bars.time(n - 1) + (index - (n - 1)) * interval;
-    final i = index.floor();
-    final t0 = bars.time(i);
-    return t0 + (index - i) * (bars.time(i + 1) - t0);
-  }
+  double timeOf(double index) =>
+      bars.isEmpty ? index * interval : bars.timeAt(index, interval);
 
   Pt toPixel(Anchor a) => paneFixed
       ? (x: a.time * width, y: top + a.price * (bottom - top))

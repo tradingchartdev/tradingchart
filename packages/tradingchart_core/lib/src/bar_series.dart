@@ -17,6 +17,37 @@ abstract interface class BarData {
   Bar operator [](int i);
 }
 
+/// Places on the time axis: `i` is where bar `i` starts. Between two bars in
+/// proportion, outside them in steps of `step` ms. They need a bar.
+extension BarTimes on BarData {
+  /// How many bars start at or before [time].
+  int countUntil(num time) {
+    var lo = 0, hi = length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      this.time(mid) <= time ? lo = mid + 1 : hi = mid;
+    }
+    return lo;
+  }
+
+  double timeAt(double index, double step) {
+    final last = length - 1;
+    if (index <= 0) return time(0) + index * step;
+    if (index >= last) return time(last) + (index - last) * step;
+    final i = index.floor(), from = time(i);
+    return from + (index - i) * (time(i + 1) - from);
+  }
+
+  /// The inverse of [timeAt].
+  double indexAt(double time, double step) {
+    final i = countUntil(time) - 1;
+    if (i < 0) return (time - this.time(0)) / step;
+    final from = this.time(i);
+    final length = i == this.length - 1 ? step : this.time(i + 1) - from;
+    return i + (time - from) / length;
+  }
+}
+
 /// Columnar OHLCV storage: one [Float64List] per field, with free room at
 /// both ends so [prepend] (older history) and [append] (live bars) rarely copy.
 ///

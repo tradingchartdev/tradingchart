@@ -29,6 +29,19 @@ void main() {
     expect(r.query(0, 99).low, -5);
   });
 
+  test('built again with fewer bars it forgets the others', () {
+    final r = RangeMinMax();
+    for (final n in [100, 70, 64, 1, 0, 65]) {
+      r.build(n, (i) => -i.toDouble(), (i) => i.toDouble());
+      for (var i = 0; i < n; i++) {
+        expect(r.query(i ~/ 2, i), (low: -i.toDouble(), high: i.toDouble()));
+      }
+      r.set(n, 5, 7);
+      expect(r.query(n, n), (low: 5.0, high: 7.0));
+      expect(r.query(0, n).high, max(7, n - 1));
+    }
+  });
+
   test('non-finite values are ignored', () {
     final r = RangeMinMax()
       ..build(

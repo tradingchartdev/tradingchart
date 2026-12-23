@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Range min/max over a growing array: an iterative segment tree with
-/// O(log n) query and point update. Non-finite values are ignored.
 /// Read-only min/max lookup over an index range.
 abstract interface class RangeQuery {
   /// Min and max over `first..last` inclusive.
   ({double low, double high}) query(int first, int last);
 }
 
+/// Range min/max over a growing array: an iterative segment tree with
+/// O(log n) query and point update. Non-finite values are ignored.
 final class RangeMinMax implements RangeQuery {
   RangeMinMax() {
     _alloc(1);
@@ -28,15 +28,15 @@ final class RangeMinMax implements RangeQuery {
       ..fillRange(0, 2 * _size, double.negativeInfinity);
   }
 
-  /// Rebuilds from [length] values. Leaves room to grow to twice the length.
+  /// Rebuilds from [length] values.
   void build(
       int length, double Function(int i) low, double Function(int i) high) {
-    _alloc(math.max(1, length * 2));
+    _alloc(length);
     for (var i = 0; i < length; i++) {
       _min[_size + i] = _finiteOr(low(i), double.infinity);
       _max[_size + i] = _finiteOr(high(i), double.negativeInfinity);
     }
-    _rebuildParents();
+    _rebuildParents(length);
   }
 
   /// Sets index [i], growing when [i] is past the current room.
@@ -79,13 +79,21 @@ final class RangeMinMax implements RangeQuery {
     _alloc(leaves * 2);
     _min.setRange(_size, _size + oldSize, oldMin, oldSize);
     _max.setRange(_size, _size + oldSize, oldMax, oldSize);
-    _rebuildParents();
+    _rebuildParents(oldSize);
   }
 
-  void _rebuildParents() {
-    for (var p = _size - 1; p >= 1; p--) {
-      _min[p] = math.min(_min[2 * p], _min[2 * p + 1]);
-      _max[p] = math.max(_max[2 * p], _max[2 * p + 1]);
+  /// Those above the first [length] leaves; the others stay empty.
+  void _rebuildParents(int length) {
+    final min = _min, max = _max;
+    var first = _size >> 1, last = (_size + length - 1) >> 1;
+    for (; first >= 1; first >>= 1, last >>= 1) {
+      for (var p = first; p <= last; p++) {
+        // Much faster than math.min, and no value here is NaN.
+        final a = min[2 * p], b = min[2 * p + 1];
+        final c = max[2 * p], d = max[2 * p + 1];
+        min[p] = a < b ? a : b;
+        max[p] = c > d ? c : d;
+      }
     }
   }
 }
