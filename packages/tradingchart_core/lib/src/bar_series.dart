@@ -22,6 +22,10 @@ abstract interface class BarData {
 extension BarTimes on BarData {
   /// How many bars start at or before [time].
   int countUntil(num time) {
+    final b = this;
+    // Drawings ask thousands of times per frame: read the list itself.
+    if (b is BarSeries)
+      return _countUntil(b._cols[0], b._start, b._length, time);
     var lo = 0, hi = length;
     while (lo < hi) {
       final mid = (lo + hi) >> 1;
@@ -46,6 +50,15 @@ extension BarTimes on BarData {
     final length = i == this.length - 1 ? step : this.time(i + 1) - from;
     return i + (time - from) / length;
   }
+}
+
+int _countUntil(Float64List times, int start, int length, num time) {
+  var lo = start, hi = start + length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    times[mid] <= time ? lo = mid + 1 : hi = mid;
+  }
+  return lo - start;
 }
 
 /// Columnar OHLCV storage: one [Float64List] per field, with free room at
