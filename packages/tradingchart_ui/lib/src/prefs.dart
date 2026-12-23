@@ -10,6 +10,8 @@ final class ChartUiPrefs {
     this.leftOpen = true,
     this.leftWidth,
     this.ownColors = const [],
+    this.indicatorStyles = const {},
+    this.indicatorTemplates = const [],
   });
 
   /// Missing keys take the defaults. Throws [FormatException] for another
@@ -44,6 +46,27 @@ final class ChartUiPrefs {
                 ? e
                 : throw const FormatException('"ownColors" holds colours')
       ],
+      indicatorStyles: {
+        if (json['indicatorStyles'] != null)
+          for (final key
+              in readField<Map<String, Object?>>(json, 'indicatorStyles').keys)
+            key: readField<Map<String, Object?>>(
+                json['indicatorStyles']! as Map<String, Object?>, key)
+      },
+      indicatorTemplates: [
+        if (json['indicatorTemplates'] != null)
+          for (final e in readField<List<Object?>>(json, 'indicatorTemplates'))
+            switch (e) {
+              {
+                'name': final String name,
+                'settings': final Map<String, Object?> settings
+              }
+                  when settings['type'] is String =>
+                (name: name, settings: settings),
+              _ => throw const FormatException(
+                  '"indicatorTemplates" holds names and settings')
+            }
+      ],
     );
   }
 
@@ -67,6 +90,13 @@ final class ChartUiPrefs {
   /// Colours the user added in the colour picker (ARGB), oldest first.
   final List<int> ownColors;
 
+  /// The colours, line widths and line types the user chose last for each
+  /// type of indicator, as in its JSON. A new one starts with them.
+  final Map<String, Map<String, Object?>> indicatorStyles;
+
+  /// Settings of indicators the user saved, oldest first.
+  final List<IndicatorTemplate> indicatorTemplates;
+
   ChartUiPrefs copyWith({
     List<String>? favoriteTools,
     List<String>? favoriteIndicators,
@@ -74,6 +104,8 @@ final class ChartUiPrefs {
     bool? leftOpen,
     double? leftWidth,
     List<int>? ownColors,
+    Map<String, Map<String, Object?>>? indicatorStyles,
+    List<IndicatorTemplate>? indicatorTemplates,
   }) =>
       ChartUiPrefs(
         favoriteTools: favoriteTools ?? this.favoriteTools,
@@ -82,6 +114,8 @@ final class ChartUiPrefs {
         leftOpen: leftOpen ?? this.leftOpen,
         leftWidth: leftWidth ?? this.leftWidth,
         ownColors: ownColors ?? this.ownColors,
+        indicatorStyles: indicatorStyles ?? this.indicatorStyles,
+        indicatorTemplates: indicatorTemplates ?? this.indicatorTemplates,
       );
 
   Map<String, Object?> toJson() => {
@@ -92,8 +126,17 @@ final class ChartUiPrefs {
         'leftOpen': leftOpen,
         if (leftWidth != null) 'leftWidth': leftWidth,
         if (ownColors.isNotEmpty) 'ownColors': ownColors,
+        if (indicatorStyles.isNotEmpty) 'indicatorStyles': indicatorStyles,
+        if (indicatorTemplates.isNotEmpty)
+          'indicatorTemplates': [
+            for (final t in indicatorTemplates)
+              {'name': t.name, 'settings': t.settings}
+          ],
       };
 }
+
+/// All settings of an indicator under a name: its JSON, with its `type`.
+typedef IndicatorTemplate = ({String name, Map<String, Object?> settings});
 
 /// [list] with [item] removed if it was there, else added at the end.
 List<String> toggled(List<String> list, String item) => list.contains(item)

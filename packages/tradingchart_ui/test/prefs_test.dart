@@ -11,7 +11,13 @@ void main() {
         favoriteIndicators: ['ema'],
         lastTools: {'Lines': 'ray'},
         leftOpen: false,
-        ownColors: [0xFFFF0000]);
+        ownColors: [0xFFFF0000],
+        indicatorStyles: {
+          'rsi': {'color': 0xFF00FF00, 'dash': 'dashed'}
+        },
+        indicatorTemplates: [
+          (name: 'Fast', settings: {'type': 'rsi', 'period': 7})
+        ]);
     final json = jsonDecode(jsonEncode(p.toJson()));
     expect(ChartUiPrefs.fromJson(json).toJson(), p.toJson());
     expect(ChartUiPrefs.fromJson({...json as Map<String, Object?>, 'new': 1}),
@@ -38,6 +44,19 @@ void main() {
       const {
         'version': 1,
         'ownColors': ['red']
+      },
+      const {
+        'version': 1,
+        'indicatorStyles': {'rsi': 1}
+      },
+      const {
+        'version': 1,
+        'indicatorTemplates': [
+          {
+            'name': 'Fast',
+            'settings': {'period': 7}
+          }
+        ]
       },
     ]) {
       expect(() => ChartUiPrefs.fromJson(bad), throwsFormatException,

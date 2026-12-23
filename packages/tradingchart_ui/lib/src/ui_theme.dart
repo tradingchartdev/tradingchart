@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'prefs.dart';
+
 /// The open panels of a screen, to close them together: when the chart they
 /// are about is replaced or removed.
 final class UiPanels {
@@ -28,6 +30,7 @@ class UiTheme extends StatelessWidget {
       this.panels,
       this.fontFamily,
       this.ownColors,
+      this.prefs,
       required this.child});
 
   final ChartTheme chart;
@@ -46,6 +49,10 @@ class UiTheme extends StatelessWidget {
   /// The colours the user added in the colour picker. Default: kept until the
   /// app closes.
   final ValueNotifier<List<int>>? ownColors;
+
+  /// Where the looks and templates of indicators are. Default: kept until the
+  /// app closes.
+  final ValueNotifier<ChartUiPrefs>? prefs;
   final Widget child;
 
   static _UiScope _scope(BuildContext context) =>
@@ -56,6 +63,11 @@ class UiTheme extends StatelessWidget {
 
   static ValueNotifier<List<int>> ownColorsOf(BuildContext context) =>
       _scope(context).ownColors ?? _sessionColors;
+
+  static final _sessionPrefs = ValueNotifier(const ChartUiPrefs());
+
+  static ValueNotifier<ChartUiPrefs> prefsOf(BuildContext context) =>
+      _scope(context).prefs ?? _sessionPrefs;
 
   static UiPanels? panelsOf(BuildContext context) => _scope(context).panels;
 
@@ -68,6 +80,7 @@ class UiTheme extends StatelessWidget {
         panels: s.panels,
         fontFamily: s.fontFamily,
         ownColors: s.ownColors,
+        prefs: s.prefs,
         child: child);
   }
 
@@ -78,6 +91,7 @@ class UiTheme extends StatelessWidget {
         panels: panels,
         fontFamily: fontFamily,
         ownColors: ownColors,
+        prefs: prefs,
         child: DefaultTextStyle(
           style: TextStyle(
               inherit: false,
@@ -97,6 +111,7 @@ class _UiScope extends InheritedWidget {
       required this.panels,
       required this.fontFamily,
       required this.ownColors,
+      required this.prefs,
       required super.child});
 
   final ChartTheme chart;
@@ -104,6 +119,7 @@ class _UiScope extends InheritedWidget {
   final UiPanels? panels;
   final String? fontFamily;
   final ValueNotifier<List<int>>? ownColors;
+  final ValueNotifier<ChartUiPrefs>? prefs;
 
   @override
   bool updateShouldNotify(_UiScope old) =>
@@ -111,7 +127,8 @@ class _UiScope extends InheritedWidget {
       old.translate != translate ||
       old.panels != panels ||
       old.fontFamily != fontFamily ||
-      old.ownColors != ownColors;
+      old.ownColors != ownColors ||
+      old.prefs != prefs;
 }
 
 /// [english] in the app's language. A number in it reaches the translation

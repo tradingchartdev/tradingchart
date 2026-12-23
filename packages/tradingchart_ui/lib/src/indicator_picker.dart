@@ -4,6 +4,8 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
 import 'drawing_toolbar.dart';
+import 'indicator_settings.dart';
+import 'indicator_style.dart';
 import 'panel.dart';
 import 'prefs.dart';
 import 'ui_select.dart';
@@ -13,28 +15,40 @@ import 'ui_theme.dart';
 /// app's own after them.
 final List<IndicatorEntry> builtInIndicators = indicatorCatalog;
 
-/// Opens the [IndicatorPicker].
+/// Opens the [IndicatorPicker]. [registry] is for the app's own indicators, as
+/// in [showIndicatorSettings].
 Future<void> showIndicatorPicker(BuildContext context,
         {required TradingChartController controller,
         required ValueNotifier<ChartUiPrefs> prefs,
-        List<IndicatorEntry>? entries}) =>
+        List<IndicatorEntry>? entries,
+        IndicatorRegistry? registry}) =>
     showUiPanel<void>(context,
         width: 520,
         fullOnPhone: true,
         builder: (_) => IndicatorPicker(
-            controller: controller, prefs: prefs, entries: entries));
+            controller: controller,
+            prefs: prefs,
+            entries: entries,
+            registry: registry));
 
 /// Search, categories and favourites; a tap adds the indicator. For use in a
 /// panel.
 class IndicatorPicker extends StatefulWidget {
   const IndicatorPicker(
-      {super.key, required this.controller, required this.prefs, this.entries});
+      {super.key,
+      required this.controller,
+      required this.prefs,
+      this.entries,
+      this.registry});
 
   final TradingChartController controller;
   final ValueNotifier<ChartUiPrefs> prefs;
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? entries;
+
+  /// Builds an indicator with the look the user chose last.
+  final IndicatorRegistry? registry;
 
   @override
   State<IndicatorPicker> createState() => _IndicatorPickerState();
@@ -158,7 +172,9 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
                     toggled(widget.prefs.value.favoriteIndicators, e.id))),
       ],
       onTap: () {
-        if (!on) widget.controller.addIndicator(e.create());
+        if (on) return;
+        widget.controller.addIndicator(
+            withLastStyle(e.create(), widget.prefs.value, widget.registry));
       },
     );
   }

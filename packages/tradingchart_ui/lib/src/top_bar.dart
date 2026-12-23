@@ -38,6 +38,7 @@ class ChartTopBar extends StatefulWidget {
     this.onThemeSwitch,
     this.dark,
     this.indicators,
+    this.registry,
     this.actions = const [],
     this.onFits,
   });
@@ -83,6 +84,9 @@ class ChartTopBar extends StatefulWidget {
 
   /// Default: [builtInIndicators].
   final List<IndicatorEntry>? indicators;
+
+  /// Builds the app's own indicators with the look the user chose last.
+  final IndicatorRegistry? registry;
 
   /// The app's own buttons. They are always in the bar.
   final List<Widget> actions;
@@ -163,7 +167,10 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
         label: 'Indicators',
         icon: UiIcons.indicators,
         onTap: (context) => showIndicatorPicker(context,
-            controller: _c, prefs: widget.prefs, entries: widget.indicators)
+            controller: _c,
+            prefs: widget.prefs,
+            entries: widget.indicators,
+            registry: widget.registry)
       ),
       (label: 'Chart type', icon: _types[_c.chartType]!.$2, onTap: _chartType),
       (
@@ -406,6 +413,7 @@ class ChartBottomBar extends ChartTopBar {
     super.onThemeSwitch,
     super.dark,
     super.indicators,
+    super.registry,
     super.actions,
     this.families = toolFamilies,
     this.symbolBuilder,

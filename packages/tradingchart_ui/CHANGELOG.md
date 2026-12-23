@@ -1,3 +1,9 @@
+## 0.7.5
+
+- A new indicator starts with the colours, thickness and line types the user chose last for its kind, on every chart and layout.
+- Indicator settings: templates with names (save, load, delete), and a button to reset the style. Both are kept in `ChartUiPrefs`.
+- `IndicatorPicker`, `showIndicatorPicker` and `ChartTopBar` take a `registry` for your own indicators.
+
 ## 0.7.4
 
 - Layouts with names: new, copy, rename, delete, and a list with search. Each has its own charts, indicators and drawings. What users had before becomes their first layout.

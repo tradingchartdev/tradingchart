@@ -18,6 +18,7 @@ Bring your prices; it does the rest.
 - A style bar for the selected drawing, and settings for every tool: style, text, levels,
   coordinates, and the timeframes it shows on
 - 36 indicators behind one button, with search, categories and favourites
+- Indicators remember the look the user chose last; templates save all their settings under a name
 - Object tree: reorder, rename, hide, lock and delete drawings and indicators
 - Right click menus, undo and redo, 12 chart types, 4 price scales, light and dark
 - Wide screens and phones from the same widget, down to 320 px

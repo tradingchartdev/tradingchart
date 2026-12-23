@@ -245,6 +245,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               fontFamily: widget.fontFamily,
               panels: _panels,
               ownColors: _ownColors,
+              prefs: _prefs,
               child: Builder(builder: _screen)),
         ),
       );
@@ -279,6 +280,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 dark: widget.dark,
                 onInstruments: onInstruments,
                 indicators: widget.indicators,
+                registry: widget.registry,
                 actions: widget.actions,
                 onFits: (fits) => setState(() {
                   _fits = fits;
@@ -324,6 +326,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               dark: widget.dark,
               onInstruments: onInstruments,
               indicators: widget.indicators,
+              registry: widget.registry,
               actions: widget.actions,
               families: widget.families,
             ),

@@ -20,3 +20,9 @@
 - [x] 3 Open, new, copy (with drawings), rename, delete; light/dark stays as it is on
 - [x] 4 Menu in the top bar and on phones, list with search
 - [x] 5 Tests, README, changelog, site
+
+# tradingchart - indicator looks and templates (ui 0.7.5)
+- [x] 1 Prefs: the last look (colours, thickness, line types) per kind of indicator, and named templates
+- [x] 2 Add: a new indicator starts with that look, on every chart and layout
+- [x] 3 Settings: Templates (save, load, delete) and Reset style
+- [x] 4 Tests, README, changelog, site

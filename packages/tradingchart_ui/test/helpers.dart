@@ -31,6 +31,7 @@ Future<void> pumpUi(WidgetTester tester, Widget child,
     {Size size = wide,
     ChartTheme theme = ChartTheme.dark,
     double textScale = 1,
+    ValueNotifier<ChartUiPrefs>? prefs,
     String Function(String)? translate}) async {
   tester.view
     ..physicalSize = size
@@ -46,6 +47,7 @@ Future<void> pumpUi(WidgetTester tester, Widget child,
     home: UiTheme(
       chart: theme,
       translate: translate,
+      prefs: prefs,
       child: Builder(
           builder: (context) =>
               ColoredBox(color: UiColors.of(context).background, child: child)),

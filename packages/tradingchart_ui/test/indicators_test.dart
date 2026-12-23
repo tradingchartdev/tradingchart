@@ -52,7 +52,7 @@ void main() {
       pumpUi(tester, Builder(builder: (context) {
         page = context;
         return TradingChart(controller: c);
-      }), size: size);
+      }), size: size, prefs: prefs);
 
   final List<IndicatorEntry> entries = [
     ...builtInIndicators,
@@ -253,6 +253,149 @@ void main() {
     await tester.pump();
     expect((rsi().upper, rsi().upperLine.dash), (60, LineDash.solid));
     expect(find.text('Upper line'), findsNothing, reason: 'in the same row');
+  });
+
+  Future<void> add(WidgetTester tester, String name,
+      {IndicatorRegistry? registry}) async {
+    showIndicatorPicker(page,
+        controller: c, prefs: prefs, entries: entries, registry: registry);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Search'), name);
+    await tester.pump();
+    await tester.tap(row(name));
+    await tester.pump();
+    Navigator.of(page).pop();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapAndSettle(WidgetTester tester, Finder what) async {
+    await tester.ensureVisible(what);
+    await tester.tap(what);
+    await tester.pumpAndSettle();
+  }
+
+  const rsiName = 'Relative strength index (RSI)';
+  Rsi rsi() => c.indicatorAt(0) as Rsi;
+
+  testWidgets('a new indicator has the last look, not the last period',
+      (tester) async {
+    c.addIndicator(Rsi(14));
+    await openSettings(tester, Rsi(14).id);
+    await tapAndSettle(tester, button('Upper line'));
+    await tester.tap(find.byKey(const ValueKey('swatch 8')));
+    await tapAndSettle(tester, button('Line width 3'));
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Period'), '21');
+    await tester.enterText(field('Upper'), '80');
+    await tester.pump();
+    Navigator.of(page).pop();
+    await tester.pumpAndSettle();
+    // Another chart.
+    c = TradingChartController(volume: false)..setBars(sampleBars(300));
+    await pump(tester);
+    await add(tester, rsiName);
+    expect((rsi().period, rsi().upper), (14, 70));
+    expect(rsi().upperLine.color & 0xFFFFFF, uiSwatches[8] & 0xFFFFFF);
+    expect(rsi().upperLine.width, 3);
+    expect(rsi().lowerLine.color, Rsi(14).lowerLine.color);
+  });
+
+  testWidgets('a period alone is not a look', (tester) async {
+    c.addIndicator(Rsi(14));
+    await openSettings(tester, Rsi(14).id);
+    await tester.enterText(field('Period'), '21');
+    await tester.pump();
+    expect(prefs.value.indicatorStyles, isEmpty);
+  });
+
+  testWidgets('a saved look that does not fit any more is left out',
+      (tester) async {
+    prefs.value = const ChartUiPrefs(indicatorStyles: {
+      'rsi': {'width': -1},
+      'mine': {'bandColor': 'red'},
+    });
+    await pump(tester);
+    await add(tester, rsiName);
+    await add(tester, 'My band',
+        registry: IndicatorRegistry({'mine': Mine.fromJson}));
+    expect(tester.takeException(), isNull);
+    expect(rsi().width, Rsi(14).width);
+    expect((c.indicatorAt(1) as Mine).bandColor, Mine().bandColor);
+  });
+
+  testWidgets('templates: save, load on another chart, delete', (tester) async {
+    c.addIndicator(Rsi(7, upper: 80, color: 0xFF00FF00));
+    await openSettings(tester, c.indicatorAt(0).id);
+    await tapAndSettle(tester, button('Templates'));
+    await tapAndSettle(tester, row('Save as template'));
+    await tester.enterText(field('Name'), 'Fast');
+    await tester.pump();
+    await tapAndSettle(tester, button('OK'));
+    Navigator.of(page).pop();
+    await tester.pumpAndSettle();
+    expect(prefs.value.indicatorTemplates.single.name, 'Fast');
+
+    c = TradingChartController(volume: false)
+      ..setBars(sampleBars(300))
+      ..addIndicator(Rsi(14))
+      ..addIndicator(Ema(20));
+    await openSettings(tester, Ema(20).id);
+    await tapAndSettle(tester, button('Templates'));
+    expect(row('Fast'), findsNothing, reason: 'of another indicator');
+    Navigator.of(page)
+      ..pop()
+      ..pop();
+    await tester.pumpAndSettle();
+    showIndicatorSettings(page, controller: c, id: Rsi(14).id);
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, button('Templates'));
+    await tapAndSettle(tester, row('Fast'));
+    expect((rsi().period, rsi().upper, rsi().color), (7, 80, 0xFF00FF00));
+    expect(tester.widget<EditableText>(field('Period')).controller.text, '7');
+    expect(prefs.value.indicatorStyles['rsi']!['color'], 0xFF00FF00);
+    await tapAndSettle(tester, button('Templates'));
+    await tapAndSettle(tester, button('Delete Fast'));
+    await tapAndSettle(tester, button('Delete'));
+    expect(prefs.value.indicatorTemplates, isEmpty);
+  });
+
+  testWidgets('reset style: every indicator, and its values stay',
+      (tester) async {
+    await pump(tester);
+    for (final e in indicatorCatalog) {
+      final plain = e.create().toJson();
+      final style = {
+        for (final MapEntry(:key, :value) in plain.entries)
+          if (RegExp(r'(^c|C)olor$').hasMatch(key))
+            key: 0xFF010203
+          else if (RegExp(r'(^d|D)ash$').hasMatch(key))
+            key: 'dotted'
+          else if (value is double && RegExp(r'(^w|W)idth$').hasMatch(key))
+            key: 4.0,
+        if (e.id == 'volume') ...{'up': 0xFF010203, 'down': 0xFF010203},
+      };
+      expect(style, isNotEmpty, reason: e.id);
+      c.addIndicator(
+          IndicatorRegistry(catalogFactories).fromJson({...plain, ...style}));
+      showIndicatorSettings(page, controller: c, id: c.indicatorAt(0).id);
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, button('Reset style'));
+      expect(c.indicatorAt(0).toJson(), plain, reason: e.id);
+      Navigator.of(page).pop();
+      await tester.pumpAndSettle();
+      c.removeIndicator(c.indicatorAt(0).id);
+    }
+    c.addIndicator(Rsi(7, upper: 80, color: 0xFF00FF00));
+    prefs.value = const ChartUiPrefs(indicatorStyles: {
+      'rsi': {'color': 0xFF00FF00}
+    });
+    showIndicatorSettings(page, controller: c, id: c.indicatorAt(0).id);
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, button('Reset style'));
+    expect((rsi().period, rsi().upper), (7, 80));
+    expect(rsi().color, Rsi(14).color);
+    expect(prefs.value.indicatorStyles, isEmpty);
   });
 
   testWidgets('settings: volume colours', (tester) async {

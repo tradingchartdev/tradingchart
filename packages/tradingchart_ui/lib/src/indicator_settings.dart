@@ -5,7 +5,11 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 import 'basics.dart';
 import 'color_picker.dart';
 import 'fields.dart';
+import 'icons.dart';
+import 'indicator_style.dart';
 import 'panel.dart';
+import 'prefs.dart';
+import 'terminal/ask.dart';
 import 'ui_theme.dart';
 
 /// Opens the settings of indicator [id]: one field per value of its JSON.
@@ -46,19 +50,103 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
 
   bool _gone() => _c.indexOfIndicator(_id) < 0;
 
-  bool _set(String key, Object value) {
-    final refused = _change(key, value);
+  ValueNotifier<ChartUiPrefs> get _prefs => UiTheme.prefsOf(context);
+
+  bool _set(String key, Object value) => _use(
+      {..._indicator.toJson(), key: value},
+      look:
+          styleOf(_indicator).containsKey(key) || isColorKey(_indicator, key));
+
+  /// Takes the settings [json]. With [look] the next new one looks like this.
+  bool _use(Map<String, Object?> json, {required bool look}) {
+    final refused = _change(json);
     setState(() => _refused = refused);
+    if (refused == null && look) _remember(styleOf(_indicator));
     return refused == null;
+  }
+
+  void _remember(Map<String, Object?>? style) {
+    final type = typeOf(_indicator), styles = {..._prefs.value.indicatorStyles};
+    style == null ? styles.remove(type) : styles[type] = style;
+    _prefs.value = _prefs.value.copyWith(indicatorStyles: styles);
+  }
+
+  void _reset() {
+    final plain = withoutStyle(_indicator, widget.registry);
+    if (plain == null || !_use(plain.toJson(), look: false)) return;
+    _remember(null);
+  }
+
+  void _templates(BuildContext button) {
+    final prefs = _prefs, type = typeOf(_indicator);
+    List<IndicatorTemplate> all() => prefs.value.indicatorTemplates;
+    void keep(Iterable<IndicatorTemplate> next) =>
+        prefs.value = prefs.value.copyWith(indicatorTemplates: [...next]);
+    bool mine(IndicatorTemplate t) => t.settings['type'] == type;
+    showUiPanel<void>(context, anchor: uiRectOf(button), width: 240,
+        builder: (panel) {
+      final c = UiColors.of(panel);
+      return UiCloseWhen(
+        listenable: _c,
+        gone: _gone,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+              top: 4,
+              bottom: 4 +
+                  (uiIsPhone(panel) ? MediaQuery.paddingOf(panel).bottom : 0)),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UiRow(
+                    label: 'Save as template',
+                    leading: UiIcon(UiIcons.plus, color: c.text),
+                    onTap: () {
+                      Navigator.pop(panel);
+                      final settings = _indicator.toJson();
+                      askName(
+                          context,
+                          'Save as template',
+                          '',
+                          (name) => keep(
+                              [...all(), (name: name, settings: settings)]),
+                          taken: {for (final t in all().where(mine)) t.name});
+                    }),
+                if (all().any(mine))
+                  Container(
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: c.border),
+                for (final t in all().where(mine))
+                  UiRow(
+                      label: t.name,
+                      translated: true,
+                      onTap: () {
+                        Navigator.pop(panel);
+                        _use(t.settings, look: true);
+                      },
+                      trailing: [
+                        UiButton(
+                            label: 'Delete ${t.name}',
+                            icon: UiIcons.trash,
+                            onTap: () {
+                              Navigator.pop(panel);
+                              askDelete(context, 'Delete template', t.name,
+                                  () => keep(all().where((o) => o != t)));
+                            })
+                      ]),
+              ]),
+        ),
+      );
+    });
   }
 
   /// Null when it worked, else why not. It returns from each branch: with one
   /// variable for the message dart2js of Dart 3.14 makes code that throws.
-  String? _change(String key, Object value) {
+  String? _change(Map<String, Object?> json) {
     final before = _id;
     try {
-      final next =
-          widget.registry.fromJson({..._indicator.toJson(), key: value});
+      final next = widget.registry.fromJson(json);
       _id = next.id; // first: replacing fires the listeners
       _c.replaceIndicator(before, next);
       _indicator = next;
@@ -86,9 +174,6 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
         ..._indicator.toJson(),
       }..remove('type');
 
-  bool _isColor(String key) =>
-      key.toLowerCase().endsWith('color') || _indicator is Volume;
-
   /// What text setting [key] can be: the indicator's own choices, or the price
   /// sources when [value] is one. Null: not a choice.
   Iterable<String>? _choices(String key, String value) =>
@@ -112,12 +197,6 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
             RegExp(r'^(Macd|Adx|Rsi|Atr)\b'), (m) => m[0]!.toUpperCase());
   }
 
-  /// The setting [part] of the line that colour [key] is for: `macdWidth`
-  /// and `macdDash` for `macdColor`.
-  static String _lineKey(String key, String part) => key.replaceFirstMapped(
-      RegExp(r'([cC])olor$'),
-      (m) => m[1] == 'c' ? part : part[0].toUpperCase() + part.substring(1));
-
   /// The colour [key] as a button, for a line also with its width and type.
   Widget _look(String key, String label, Map<String, Object?> values) =>
       UiColorButton(
@@ -126,21 +205,22 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
           wrap: (panel) =>
               UiCloseWhen(listenable: _c, gone: _gone, child: panel),
           onChanged: (v) => _set(key, v),
-          width: switch (values[_lineKey(key, 'width')]) {
+          width: switch (values[lineKey(key, 'width')]) {
             final num w => w.toDouble(),
             _ => null,
           },
-          onWidth: (v) => _set(_lineKey(key, 'width'), v),
+          onWidth: (v) => _set(lineKey(key, 'width'), v),
           dash: LineDash.values
-              .where((d) => d.name == values[_lineKey(key, 'dash')])
+              .where((d) => d.name == values[lineKey(key, 'dash')])
               .firstOrNull,
-          onDash: (v) => _set(_lineKey(key, 'dash'), v.name));
+          onDash: (v) => _set(lineKey(key, 'dash'), v.name));
 
   Widget _field(String key, Object? value, Map<String, Object?> values) {
-    final line = values[_lineKey(key, 'width')] is num && _isColor(key);
+    final line =
+        values[lineKey(key, 'width')] is num && isColorKey(_indicator, key);
     final name = _name(key, line: line);
     return switch (value) {
-      int() when _isColor(key) =>
+      int() when isColorKey(_indicator, key) =>
         UiField(name, child: _look(key, name, values)),
       final num v => UiField(name,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -187,9 +267,9 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
     // They are in the popup of their colour, or next to the level.
     final elsewhere = {
       for (final key in values.keys)
-        if (_lineKey(key, 'width') != key) ...[
-          _lineKey(key, 'width'),
-          _lineKey(key, 'dash')
+        if (lineKey(key, 'width') != key) ...[
+          lineKey(key, 'width'),
+          lineKey(key, 'dash')
         ],
       for (final level in _levels)
         if (values[level] is num) '${level}Color'
@@ -199,6 +279,19 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
       gone: _gone,
       child: UiPanelBody(
         title: _indicator.title,
+        actions: [
+          Builder(
+              builder: (button) => UiButton(
+                  label: 'Templates',
+                  showLabel: true,
+                  onTap: () => _templates(button))),
+          UiButton(
+              label: 'Reset style',
+              showLabel: true,
+              onTap: withoutStyle(_indicator, widget.registry) == null
+                  ? null
+                  : _reset),
+        ],
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
