@@ -7,7 +7,7 @@ on:
     paths-ignore: ['docs/**', 'tasks/**', '**.md']
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
