@@ -1,3 +1,7 @@
+## 0.3.4
+
+- Bars of a day or more are labelled with their trading day, the same in every time zone, and without a clock time under the crosshair. Before, a day that starts at 22:00 UTC was shown as the day before west of UTC+2.
+
 ## 0.3.3
 
 - Bar replay: `setReplayTime` shows only the bars that ended by a moment, for candles, indicators, scales and compared symbols alike. `nextReplayTime` and `previousReplayTime` step by one bar, `loadedBars` has all bars, and `barEnd` tells where bars of unequal length end. Bars that arrive meanwhile wait for their time.

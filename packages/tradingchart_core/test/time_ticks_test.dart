@@ -35,6 +35,35 @@ void main() {
     expect(timeTickIndices(s, 0, 5, const TimeStep.ms(2 * 3600000), 0), [2, 4]);
   });
 
+  test('bars of whole days belong to the day they are meant for', () {
+    // A server whose day starts at 22:00 UTC, in summer at 21:00; one in New
+    // York; one in Tokyo.
+    expect(tradingDay(utc(2026, 12, 20, 22)), utc(2026, 12, 21));
+    expect(tradingDay(utc(2026, 7, 5, 21)), utc(2026, 7, 6));
+    expect(tradingDay(utc(2026, 12, 21)), utc(2026, 12, 21));
+    expect(tradingDay(utc(2026, 12, 21, 5)), utc(2026, 12, 21));
+    expect(tradingDay(utc(2026, 12, 20, 15)), utc(2026, 12, 21));
+    final s = BarSeries()
+      ..setAll([
+        // Friday the 30th of October, Monday the 2nd and Tuesday the 3rd.
+        for (final t in [
+          utc(2026, 10, 29, 21),
+          utc(2026, 11, 1, 22),
+          utc(2026, 11, 2, 22)
+        ])
+          Bar(time: t, open: 1, high: 1, low: 1, close: 1),
+      ]);
+    const month = TimeStep.months(1);
+    for (final offset in [-8, 0, 7]) {
+      expect(timeTickIndices(s, 0, 2, month, offset * 3600000, wholeDays: true),
+          [1]);
+    }
+    expect(
+        timeTickIndices(s, 0, 2, const TimeStep.ms(7 * 86400000), -28800000,
+            wholeDays: true),
+        [1]);
+  });
+
   test('seconds', () {
     expect(pickTimeStep(100, 80).ms, 10000); // 1-second bars, 10 px each
     const s15 = TimeStep.ms(15000);

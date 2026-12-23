@@ -1,4 +1,5 @@
 import '../bar_series.dart';
+import '../timeframe.dart';
 
 const _minute = 60000;
 const _hour = 60 * _minute;
@@ -60,14 +61,21 @@ int timeBucket(int localMs, TimeStep step) {
   return (shifted / step.ms).floor();
 }
 
-/// Bars in [first]..[last] that start a new bucket: where labels go.
+/// Bars in [first]..[last] that start a new bucket: where labels go. Bars of
+/// [wholeDays] count as their [tradingDay], without [offsetMs].
 List<int> timeTickIndices(
-    BarData bars, int first, int last, TimeStep step, int offsetMs) {
+    BarData bars, int first, int last, TimeStep step, int offsetMs,
+    {bool wholeDays = false}) {
+  int bucket(int i) {
+    final t = bars.time(i).toInt();
+    return timeBucket(wholeDays ? tradingDay(t) : t + offsetMs, step);
+  }
+
   final out = <int>[];
   final from = first > 0 ? first - 1 : 0;
-  var prev = timeBucket(bars.time(from).toInt() + offsetMs, step);
+  var prev = bucket(from);
   for (var i = first; i <= last; i++) {
-    final b = timeBucket(bars.time(i).toInt() + offsetMs, step);
+    final b = bucket(i);
     if (b != prev) out.add(i);
     prev = b;
   }

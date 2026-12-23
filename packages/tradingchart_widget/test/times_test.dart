@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/src/render/background_painter.dart';
+import 'package:tradingchart_widget/src/render/overlay_painter.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -76,6 +78,42 @@ void main() {
         host(TradingChart(key: UniqueKey(), controller: c), size: size));
     return c;
   }
+
+  testWidgets('labels: whole days are dates in every time zone',
+      (tester) async {
+    final monday = DateTime.utc(2026, 12, 20, 22).millisecondsSinceEpoch;
+    final c = TradingChartController()
+      ..interval = const Duration(days: 1)
+      ..setBars(bars(5, day, start: monday));
+    Future<(String, List<String>)> labels(int hours) async {
+      await tester.pumpWidget(host(TradingChart(
+          key: UniqueKey(),
+          controller: c,
+          timeZoneOffset: Duration(hours: hours))));
+      final painters = [
+        for (final p
+            in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+          p.painter
+      ];
+      return (
+        painters.whereType<OverlayPainter>().single.formatTime(monday),
+        painters.whereType<BackgroundPainter>().single.labels.texts.toList()
+      );
+    }
+
+    c.viewport.value = const ChartViewport(rightIndex: 4, barSpacing: 90);
+    for (final hours in [-8, 0, 7]) {
+      final (cross, axis) = await labels(hours);
+      expect(cross, '2026-12-21', reason: '$hours');
+      expect(axis, containsAll(['22', '23', '24', '25']), reason: '$hours');
+      expect(axis, isNot(contains('20')), reason: '$hours');
+    }
+    c
+      ..interval = const Duration(hours: 1)
+      ..setBars(bars(5, hour, start: monday));
+    expect((await labels(-8)).$1, '2026-12-20 14:00');
+    expect((await labels(7)).$1, '2026-12-21 05:00');
+  });
 
   testWidgets('two intervals meet at the right edge', (tester) async {
     final minutes = await pump(tester, bars(24 * 60, minute));

@@ -169,6 +169,10 @@ int _shift(int time) {
   return late > _day ~/ 2 ? _day - late : -late;
 }
 
+/// The day, at midnight UTC, that a bar of whole days is meant for when it
+/// starts at [time]: a server's Monday can start on Sunday at 22:00 UTC.
+int tradingDay(int time) => time + _shift(time);
+
 bool _wholeDays(Timeframe t) => t.unit.index >= BarUnit.day.index;
 
 /// Whether the bars after one at [last] go on from it in equal steps: whole

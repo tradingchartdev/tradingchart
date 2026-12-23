@@ -42,7 +42,8 @@ class TradingChart extends StatefulWidget {
 
   final TradingChartController controller;
 
-  /// Clock used for labels. Data stays in UTC.
+  /// Clock used for labels. Data stays in UTC. Bars of a day or more are
+  /// dates, the same in every time zone.
   final Duration timeZoneOffset;
 
   /// Called (one call at a time) when the user scrolls near the oldest bar.
@@ -55,7 +56,8 @@ class TradingChart extends StatefulWidget {
   /// Price text everywhere. Default: `toStringAsFixed(pricePrecision)`.
   final PriceFormatter? priceFormatter;
 
-  /// Crosshair time label. Default: `2026-12-21 14:05` in [timeZoneOffset].
+  /// Crosshair time label. Default: `2026-12-21 14:05` in [timeZoneOffset],
+  /// and the date alone for bars of a day or more.
   final TimeFormatter? timeFormatter;
 
   /// Called when the user taps an indicator's settings button. Without it the
@@ -276,8 +278,10 @@ class TradingChartState extends State<TradingChart>
     final precision = _c.pricePrecision;
     final offset = widget.timeZoneOffset.inMilliseconds;
     _formatPrice = widget.priceFormatter ?? (p) => p.toStringAsFixed(precision);
-    final formatTime =
-        widget.timeFormatter ?? (t) => formatTimeFull(t + offset);
+    final formatTime = widget.timeFormatter ??
+        (t) => _c.hasWholeDays
+            ? formatTimeFull(tradingDay(t)).split(' ').first
+            : formatTimeFull(t + offset);
     _background = BackgroundPainter(_c,
         formatPrice: _formatPrice, timeZoneOffset: widget.timeZoneOffset);
     _series = SeriesPainter(_c, formatPrice: _formatPrice);

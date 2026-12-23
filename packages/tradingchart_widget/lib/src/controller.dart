@@ -128,6 +128,11 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// smallest gap among the last 50 bars (null with fewer than 2 bars).
   /// Throws [ArgumentError] for zero or negative durations.
   Duration? get interval => _interval ?? _guessInterval();
+
+  /// Whether each bar is a day or more: its label is a date.
+  @internal
+  bool get hasWholeDays =>
+      (interval ?? Duration.zero).inHours >= 23; // guessed over a clock change
   set interval(Duration? value) {
     if (value != null && value <= Duration.zero) {
       throw ArgumentError.value(value, 'interval', 'must be > 0');

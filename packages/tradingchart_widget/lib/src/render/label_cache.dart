@@ -7,6 +7,9 @@ final class LabelCache {
   final _used = <(String, int?, double?)>{};
   TextStyle? _style;
 
+  /// What was painted last, for tests.
+  Iterable<String> get texts => _used.map((k) => k.$1);
+
   void beginFrame(TextStyle style) {
     if (style != _style) {
       dispose();

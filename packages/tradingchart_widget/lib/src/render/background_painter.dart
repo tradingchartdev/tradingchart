@@ -52,6 +52,7 @@ class BackgroundPainter extends CustomPainter {
     if (range != null) {
       final bars = controller.bars;
       final offset = timeZoneOffset.inMilliseconds;
+      final days = controller.hasWholeDays;
       final msPerBar = range.last > range.first
           ? (bars.time(range.last) - bars.time(range.first)) /
               (range.last - range.first)
@@ -59,8 +60,9 @@ class BackgroundPainter extends CustomPainter {
       final step = pickTimeStep(msPerBar / scene.viewport.barSpacing, 80);
       final width = scene.frame.plotWidth;
       var lastX = double.negativeInfinity;
-      for (final i
-          in timeTickIndices(bars, range.first, range.last, step, offset)) {
+      for (final i in timeTickIndices(
+          bars, range.first, range.last, step, offset,
+          wholeDays: days)) {
         final x = scene.xOf(i);
         if (x < 0 || x > width || x - lastX < 60) continue;
         lastX = x;
@@ -69,8 +71,9 @@ class BackgroundPainter extends CustomPainter {
             _grid.line(x, pane.plot.top, x, pane.plot.bottom);
           }
         }
-        final label =
-            labels.get(formatTimeLabel(bars.time(i).toInt() + offset, step));
+        final time = bars.time(i).toInt();
+        final label = labels.get(
+            formatTimeLabel(days ? tradingDay(time) : time + offset, step));
         label.paint(
             canvas, Offset(x - label.width / 2, scene.frame.timeAxis.top + 4));
       }

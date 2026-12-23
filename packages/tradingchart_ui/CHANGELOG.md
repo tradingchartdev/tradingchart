@@ -1,6 +1,7 @@
 ## 0.7.2
 
 - Top bar: the symbol on the left, the tools on the right. Computers and tablets show every button, without a menu. On phones those that do not fit are behind three dots, and nothing is cut off.
+- Bars of a day or more are labelled with their trading day, the same in every time zone (tradingchart_widget 0.3.4).
 
 ## 0.7.1
 
