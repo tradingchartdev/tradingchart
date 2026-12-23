@@ -132,12 +132,10 @@ class _SettingsState extends State<_Settings> {
         _color('Down wick', t.downWickColor,
             (c) => _set(_t.copyWith(downWickColor: c))),
         _color('Line', t.lineColor, (c) => _set(_withLine(_t, c))),
-        UiNumberField(
-            label: 'Line width',
-            value: t.lineWidth,
-            min: 0.5,
-            max: 10,
-            onChanged: (v) => _set(_t.copyWith(lineWidth: v))),
+        UiField('Line width',
+            child: UiWidthPicker(
+                value: t.lineWidth,
+                onChanged: (v) => _set(_t.copyWith(lineWidth: v)))),
       ];
 
   List<Widget> _canvas(ChartTheme t) => [

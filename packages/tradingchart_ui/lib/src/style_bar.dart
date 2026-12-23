@@ -6,6 +6,7 @@ import 'color_picker.dart';
 import 'context_menu.dart';
 import 'drawing_settings.dart';
 import 'drawing_toolbar.dart';
+import 'fields.dart';
 import 'icons.dart';
 import 'live_drawing.dart';
 import 'panel.dart';
@@ -108,6 +109,7 @@ class DrawingStyleBar extends StatelessWidget {
                             title: 'Line style',
                             child: StrokeFields(
                                 style: d.style,
+                                thick: isThick(controller, d),
                                 onStart: controller.beginDrag,
                                 onChanged: (s) => style((_) => s),
                                 onEnd: controller.endDrag)))),
@@ -171,11 +173,15 @@ class StrokeFields extends StatelessWidget {
   const StrokeFields(
       {super.key,
       required this.style,
+      this.thick = false,
       this.onStart,
       required this.onChanged,
       this.onEnd});
 
   final DrawingStyle style;
+
+  /// Also offers wide lines, for tools that start with one.
+  final bool thick;
   final VoidCallback? onStart;
   final ValueChanged<DrawingStyle> onChanged;
   final VoidCallback? onEnd;
@@ -191,21 +197,22 @@ class StrokeFields extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-                '${uiTr(context, 'Line width')}  '
-                '${style.lineWidth.toStringAsFixed(1)}',
+            Text(uiTr(context, 'Line width'),
                 style: TextStyle(color: UiColors.of(context).faint)),
-            UiSlider(
-              label: 'Line width',
-              value: style.lineWidth,
-              min: 0.5,
-              max: 20,
-              onStart: onStart,
-              // Half pixels are fine enough.
-              onChanged: (v) =>
-                  onChanged(style.copyWith(lineWidth: (v * 2).round() / 2)),
-              onEnd: onEnd,
-            ),
+            const SizedBox(height: 4),
+            for (final widths in [
+              UiWidthPicker.thin,
+              if (thick || style.lineWidth > UiWidthPicker.thin.last)
+                UiWidthPicker.thick
+            ])
+              UiWidthPicker(
+                  value: style.lineWidth,
+                  widths: widths,
+                  onChanged: (v) {
+                    onStart?.call();
+                    onChanged(style.copyWith(lineWidth: v));
+                    onEnd?.call();
+                  }),
             Wrap(children: [
               for (final MapEntry(key: dash, value: name) in _names.entries)
                 UiButton(
@@ -220,3 +227,8 @@ class StrokeFields extends StatelessWidget {
             ]),
           ]);
 }
+
+/// Whether [d]'s tool starts with a wide line, such as the highlighter.
+bool isThick(TradingChartController c, Drawing d) =>
+    (c.drawingTools[d.tool]?.defaultStyle.lineWidth ?? 0) >
+    UiWidthPicker.thin.last;

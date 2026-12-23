@@ -54,24 +54,31 @@ void main() {
     expect(parts('highlighter'), isNot(contains(StylePart.fill)));
   });
 
-  testWidgets('a width drag is one undo step', (tester) async {
+  testWidgets('a width is one undo step', (tester) async {
     await pump(tester);
     await select(tester, 'trendLine');
     await tester.tap(button('Line style'));
     await tester.pumpAndSettle();
-    final g =
-        await tester.startGesture(tester.getCenter(find.byType(UiSlider)));
-    for (var i = 0; i < 10; i++) {
-      await g.moveBy(const Offset(8, 0));
-    }
-    await g.up();
-    expect(c.drawings.value.byId('a')!.style.lineWidth, greaterThan(2));
+    expect(button('Line width 20'), findsNothing);
+    await tester.tap(button('Line width 4'));
+    expect(c.drawings.value.byId('a')!.style.lineWidth, 4);
     await tester.tap(button('Dashed'));
     expect(c.drawings.value.byId('a')!.style.dash, LineDash.dashed);
     c
       ..undo()
       ..undo();
     expect(c.drawings.value.byId('a')!.style.lineWidth, 2);
+  });
+
+  testWidgets('wide lines for the highlighter', (tester) async {
+    await pump(tester);
+    await select(tester, 'highlighter');
+    await tester.tap(button('Line style'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Line width 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Line width 10'));
+    expect(c.drawings.value.byId('a')!.style.lineWidth, 10);
   });
 
   testWidgets('colour, lock, front, back, hide', (tester) async {

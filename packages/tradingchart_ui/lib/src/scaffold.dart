@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
@@ -180,6 +182,15 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
 
   TradingChartController get _c => widget.controller;
 
+  /// The screens that keep the browser's own right click menu away.
+  static int _screens = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb && _screens++ == 0) BrowserContextMenu.disableContextMenu();
+  }
+
   @override
   void didUpdateWidget(TradingChartScaffold old) {
     super.didUpdateWidget(old);
@@ -196,6 +207,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
 
   @override
   void dispose() {
+    if (kIsWeb && --_screens == 0) BrowserContextMenu.enableContextMenu();
     _panels.closeAll();
     _prefs.dispose();
     super.dispose();

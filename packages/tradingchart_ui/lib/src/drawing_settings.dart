@@ -185,7 +185,8 @@ class _SettingsState extends State<_Settings> {
             onChanged: (v) => _style(_d.style.copyWith(textSize: v))),
       if (_parts.contains(StylePart.stroke)) ...[
         const SizedBox(height: 8),
-        StrokeFields(style: s, onChanged: _style),
+        StrokeFields(
+            style: s, thick: isThick(widget.controller, _d), onChanged: _style),
       ],
       if (_parts.contains(StylePart.extend)) ...[
         UiToggle(

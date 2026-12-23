@@ -139,3 +139,48 @@ class UiNumberField extends StatelessWidget {
             )),
       );
 }
+
+/// The width of a line, one of [widths], as pictures. Another [value] shows
+/// none of them as chosen.
+class UiWidthPicker extends StatelessWidget {
+  const UiWidthPicker(
+      {super.key,
+      required this.value,
+      this.widths = thin,
+      required this.onChanged});
+
+  static const thin = [1.0, 2.0, 3.0, 4.0];
+
+  /// For markers and brushes.
+  static const thick = [6.0, 10.0, 15.0, 20.0];
+
+  final double value;
+  final List<double> widths;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final w in widths)
+        UiButton(
+          label: 'Line width ${w.toInt()}',
+          selected: w == value,
+          onTap: () => onChanged(w),
+          child: Container(
+            width: 40,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: w == value ? c.accent.withValues(alpha: 0.18) : null,
+                border: Border.all(color: w == value ? c.accent : c.border),
+                borderRadius: BorderRadius.circular(4)),
+            child: SizedBox(
+                width: 24,
+                height: w,
+                child: ColoredBox(color: w == value ? c.accent : c.text)),
+          ),
+        ),
+    ]);
+  }
+}

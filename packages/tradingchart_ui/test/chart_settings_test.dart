@@ -97,10 +97,8 @@ void main() {
           {'lineColor', 'areaTopColor', 'areaBottomColor'});
       expect(c.theme.areaTopColor, 0x6600FF00);
       expect(c.theme.areaBottomColor, 0x0000FF00);
-      await check(
-          () => tester.enterText(field('Line width'), '3'), {'lineWidth'});
-      await check(() => tester.enterText(field('Line width'), 'x'), {});
-      await check(() => tester.enterText(field('Line width'), '99'), {});
+      await check(() => tap(tester, button('Line width 3')), {'lineWidth'});
+      expect(c.theme.lineWidth, 3);
 
       await tap(tester, button('Canvas'));
       await check(
@@ -114,6 +112,7 @@ void main() {
       await check(
           () => tester.enterText(field('Text size'), '14'), {'textSize'});
       await check(() => tester.enterText(field('Text size'), '3'), {});
+      await check(() => tester.enterText(field('Text size'), 'x'), {});
 
       await tap(tester, button('Scales'));
       await check(() => tap(tester, toggle('Price line')), {'showPriceLine'});
@@ -175,9 +174,10 @@ void main() {
 
     testWidgets('OK with a focused field keeps it', (tester) async {
       await show(tester);
-      await tester.enterText(field('Line width'), '4');
+      await tap(tester, button('Canvas'));
+      await tester.enterText(field('Text size'), '14');
       await tap(tester, button('OK'));
-      expect(c.theme.lineWidth, 4);
+      expect(c.theme.textSize, 14);
     });
 
     testWidgets('reset is about all tabs, and can be cancelled',
@@ -185,7 +185,7 @@ void main() {
       final own = ChartTheme.dark.copyWith(upColor: 0xFF123456);
       await show(tester, defaults: own);
       final before = c.theme;
-      await tester.enterText(field('Line width'), '4');
+      await tap(tester, button('Line width 4'));
       await tap(tester, button('Canvas'));
       await tap(tester, toggle('Grid lines'));
       await tap(tester, button('Scales'));
@@ -194,8 +194,7 @@ void main() {
       await tap(tester, button('Reset to default'));
       expect((c.theme, zone), (own, 'Default'));
       await tap(tester, button('Symbol'));
-      expect(tester.widget<EditableText>(field('Line width')).controller.text,
-          '2');
+      expect(tester.widget<UiButton>(button('Line width 2')).selected, isTrue);
       await tap(tester, button('Cancel'));
       expect((c.theme, zone), (before, 'Default'));
     });
@@ -272,10 +271,19 @@ void main() {
     Future<void> save(WidgetTester tester) =>
         tester.pump(const Duration(milliseconds: 600));
 
+    testDesktop('a double click on the bars opens it', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      tester
+          .widget<TradingChart>(find.byType(TradingChart))
+          .onSeriesSettings!();
+      await tester.pumpAndSettle();
+      expect(button('Up body'), findsOneWidget);
+    });
+
     testDesktop('all charts change together, also later ones', (tester) async {
       await t.open(tester, 'c1,1', symbol: 'AAA');
       await menu(tester, 'Settings');
-      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Line width 3'));
       await tap(tester, button('Canvas'));
       await tap(tester, toggle('Grid lines'));
       expect(look(tester, 1), look(tester));
@@ -284,11 +292,11 @@ void main() {
       await t.layout(tester, 'r1,1,1,1');
       for (var i = 0; i < 4; i++) {
         expect(
-            (look(tester, i).lineWidth, look(tester, i).showGrid), (5, false));
+            (look(tester, i).lineWidth, look(tester, i).showGrid), (3, false));
       }
       await save(tester);
       await t.restart(tester);
-      expect((look(tester, 3).lineWidth, look(tester).showGrid), (5, false));
+      expect((look(tester, 3).lineWidth, look(tester).showGrid), (3, false));
     });
 
     testDesktop('cancelled: the storage has the old look', (tester) async {
@@ -296,7 +304,7 @@ void main() {
       await save(tester);
       final before = look(tester);
       await menu(tester, 'Settings');
-      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Line width 3'));
       await save(tester);
       await tap(tester, button('Cancel'));
       await save(tester);
@@ -309,22 +317,22 @@ void main() {
       await t.open(tester, 'c1,1', symbol: 'AAA');
       Future<void> width(String text) async {
         await menu(tester, 'Settings');
-        await tester.enterText(field('Line width'), text);
+        await tap(tester, button('Line width $text'));
         await tap(tester, button('OK'));
       }
 
-      await width('5');
+      await width('3');
       await menu(tester, 'Light');
       expect(look(tester), ChartTheme.light);
       expect(look(tester, 1), ChartTheme.light);
-      await width('6');
+      await width('4');
       await menu(tester, 'Dark');
-      expect(look(tester), ChartTheme.dark.copyWith(lineWidth: 5));
+      expect(look(tester), ChartTheme.dark.copyWith(lineWidth: 3));
       await save(tester);
       await t.restart(tester);
-      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 5));
+      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 3));
       await menu(tester, 'Light');
-      expect(look(tester), ChartTheme.light.copyWith(lineWidth: 6));
+      expect(look(tester), ChartTheme.light.copyWith(lineWidth: 4));
       // Reset is about the one that is on.
       await menu(tester, 'Settings');
       await tap(tester, button('Reset to default'));
@@ -334,7 +342,7 @@ void main() {
       await t.restart(tester);
       expect(look(tester), ChartTheme.light);
       await menu(tester, 'Dark');
-      expect(look(tester).lineWidth, 5);
+      expect(look(tester).lineWidth, 3);
     });
 
     testDesktop('a light background in the dark look', (tester) async {
@@ -360,13 +368,13 @@ void main() {
       addTearDown(controller.dispose);
       await t.open(tester, 'c1,1', symbol: 'AAA', controller: controller);
       await menu(tester, 'Settings');
-      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Line width 3'));
       await tap(tester, button('OK'));
       controller.theme = ChartTheme.light;
       await tester.pumpAndSettle();
       expect(look(tester, 1), ChartTheme.light);
       await menu(tester, 'Dark');
-      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 5));
+      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 3));
       await menu(tester, 'Light');
       expect(look(tester), ChartTheme.light);
       controller.theme = ChartTheme.dark;
@@ -406,7 +414,7 @@ void main() {
       addTearDown(controller.dispose);
       await t.open(tester, null, symbol: 'AAA', controller: controller);
       await menu(tester, 'Settings');
-      await tester.enterText(field('Line width'), '5');
+      await tap(tester, button('Line width 3'));
       await tap(tester, button('Reset to default'));
       await tap(tester, button('OK'));
       expect(look(tester), own);
@@ -478,7 +486,7 @@ void main() {
 
   test('state: new values, and broken ones that cost only themselves', () {
     final state = TerminalState(
-        otherLook: ChartTheme.light.copyWith(lineWidth: 5),
+        otherLook: ChartTheme.light.copyWith(lineWidth: 3),
         dark: true,
         timeZone: 'UTC+07:00',
         replaySpeed: 200);

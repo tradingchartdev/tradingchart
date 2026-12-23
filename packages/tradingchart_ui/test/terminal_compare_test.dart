@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tradingchart_ui/src/fields.dart';
 import 'package:tradingchart_ui/src/terminal/compare.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 
@@ -151,13 +150,10 @@ void main() {
     await tester.tap(legend('⚙'));
     await tester.pumpAndSettle();
     expect(find.text('BBB'), findsWidgets);
-    final field = find.descendant(
-        of: find.byType(UiNumberField), matching: find.byType(EditableText));
-    await tester.enterText(field, '3.5');
-    await tester.enterText(field, '9');
+    await tester.tap(button('Line width 3'));
     await tester.pump();
     ComparedSeries line() => t.chart(tester, 0).comparison.series.single;
-    expect(line().width, 3.5);
+    expect(line().width, 3);
     await tester.tap(find.byType(UiColorButton));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText).last, '112233');
@@ -165,7 +161,7 @@ void main() {
     expect(line().color, 0xFF112233);
     await wait(tester, 600);
     final kept = t.state().charts.single.compare.series.single;
-    expect((kept.color, kept.width), (0xFF112233, 3.5));
+    expect((kept.color, kept.width), (0xFF112233, 3));
     // What the panels are about goes: they close.
     t.chart(tester, 0).removeCompared('BBB');
     await tester.pumpAndSettle();

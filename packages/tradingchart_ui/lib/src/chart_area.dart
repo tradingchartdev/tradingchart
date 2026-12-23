@@ -114,6 +114,9 @@ class _ChartAreaState extends State<ChartArea> {
                 controller: _c, id: id, registry: widget.registry),
             onComparedSettings: (id) =>
                 showCompareSettings(context, controller: _c, id: id),
+            onSeriesSettings: widget.onSettings,
+            onDrawingSettings: (id) => showDrawingSettings(context,
+                controller: _c, id: id, timeZoneOffset: widget.timeZoneOffset),
             onComparedRetry: widget.onComparedRetry,
             onPickBar: widget.onPickBar,
             onContextMenu: (at, id) => showChartMenu(context,

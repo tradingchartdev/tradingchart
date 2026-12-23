@@ -12,6 +12,7 @@ import 'drawing_input.dart';
 import 'legend.dart';
 import 'render/background_painter.dart';
 import 'render/frame.dart';
+import 'render/hit.dart';
 import 'render/overlay_painter.dart';
 import 'render/scene.dart';
 import 'render/series_painter.dart';
@@ -36,6 +37,8 @@ class TradingChart extends StatefulWidget {
     this.onDrawingsChanged,
     this.onSelectionChanged,
     this.onContextMenu,
+    this.onSeriesSettings,
+    this.onDrawingSettings,
     this.onPickBar,
     this.autofocus = false,
     this.fontFamily,
@@ -88,6 +91,15 @@ class TradingChart extends StatefulWidget {
   /// Called on a right click, with its place on the screen and the drawing
   /// under it (null: none).
   final void Function(Offset globalPosition, String? drawingId)? onContextMenu;
+
+  /// Called on a double click or tap on the bars. On an indicator, a compared
+  /// symbol or a drawing it calls [onIndicatorSettings],
+  /// [onComparedSettings] or [onDrawingSettings]. Elsewhere, and without the
+  /// callback, it goes to the last bar.
+  final VoidCallback? onSeriesSettings;
+
+  /// Called on a double click or tap on a drawing.
+  final void Function(String id)? onDrawingSettings;
 
   /// While set, a click or tap calls it with the time (UTC ms) of the bar
   /// there, and draws and selects nothing. Everything else works as always.
@@ -671,14 +683,42 @@ class TradingChartState extends State<TradingChart>
       _lastTapMs = now;
       _lastTapPos = e.localPosition;
     }
-    if (_input.tap(e, _scene, isDouble: isDouble) || !isDouble) return;
+    final drawing = _c.activeTool != null;
+    final used = _input.tap(e, _scene, isDouble: isDouble);
+    if (drawing) {
+      // The second click of a double one that ends a drawing opens nothing.
+      if (_c.activeTool == null) _lastTapMs = -1000;
+    } else if (used && isDouble) {
+      final id = _c.selectedDrawing;
+      if (id != null) widget.onDrawingSettings?.call(id);
+    }
+    if (used || !isDouble) return;
     final a = _frame.axisAt(e.localPosition);
     if (a != null) {
       final p = _c.panes.panes[a];
       _c.setScale(p.id, p.scale.automatic);
-    } else {
+    } else if (!_openSettings(e)) {
       _c.scrollToLast();
     }
+  }
+
+  /// Of what is drawn there; false when there is nothing to open.
+  bool _openSettings(PointerUpEvent e) {
+    final hit = hitAt(_c, _scene, e.localPosition, hitTolerance(e.kind));
+    final open = switch (hit?.kind) {
+      HitKind.series => widget.onSeriesSettings,
+      HitKind.indicator => switch (widget.onIndicatorSettings) {
+          final f? => () => f(hit!.id),
+          null => null,
+        },
+      HitKind.compared => switch (widget.onComparedSettings) {
+          final f? => () => f(hit!.id),
+          null => null,
+        },
+      null => null,
+    };
+    open?.call();
+    return open != null;
   }
 
   void _signal(PointerSignalEvent e) {

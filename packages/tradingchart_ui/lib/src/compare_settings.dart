@@ -32,12 +32,9 @@ Future<void> showCompareSettings(BuildContext context,
                         color: s.color,
                         wrap: whileThere,
                         onChanged: (v) => change(color: v))),
-                UiNumberField(
-                    label: 'Line width',
-                    value: s.width,
-                    min: 1,
-                    max: 4,
-                    onChanged: (v) => change(width: v)),
+                UiField('Line width',
+                    child: UiWidthPicker(
+                        value: s.width, onChanged: (v) => change(width: v))),
                 // Not the panel's actions: with little room these take the place
                 // of its close button.
                 Align(
