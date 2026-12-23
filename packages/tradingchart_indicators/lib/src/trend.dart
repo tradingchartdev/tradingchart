@@ -795,15 +795,14 @@ final class Adx extends CatalogIndicator {
   }
 }
 
-/// How an [Envelopes] averages prices: simple, exponential, smoothed (Wilder)
-/// or weighted.
-enum AverageKind { sma, ema, rma, wma }
+/// How [Envelopes] average prices. Smoothed is the average of Wilder.
+enum AverageKind { simple, exponential, smoothed, weighted }
 
 /// Envelopes: an average with lines [percent] of it above and below.
 final class Envelopes extends _Channel {
   Envelopes(this.period,
       {this.percent = 0.1,
-      this.average = AverageKind.sma,
+      this.average = AverageKind.simple,
       this.source = PriceSource.close,
       int bandColor = _band,
       int middleColor = _middle,
@@ -820,7 +819,8 @@ final class Envelopes extends _Channel {
   Envelopes.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 14),
             percent: numOf(j, 'percent', 0.1),
-            average: enumOf(j, 'average', AverageKind.values, AverageKind.sma),
+            average:
+                enumOf(j, 'average', AverageKind.values, AverageKind.simple),
             source: sourceOf(j),
             bandColor: intOf(j, 'bandColor', _band),
             upperLine: _channelLine(j, 'upper'),
@@ -859,10 +859,10 @@ final class Envelopes extends _Channel {
   void compute(BarData bars, int fromIndex, List<Float64List> out) {
     final [up, mid, down] = out;
     (switch (average) {
-      AverageKind.sma => m.average,
-      AverageKind.ema => m.ema,
-      AverageKind.rma => m.rma,
-      AverageKind.wma => m.weighted,
+      AverageKind.simple => m.average,
+      AverageKind.exponential => m.ema,
+      AverageKind.smoothed => m.rma,
+      AverageKind.weighted => m.weighted,
     })((i) => source.of(bars, i), mid, fromIndex, bars.length, period);
     for (var i = fromIndex; i < bars.length; i++) {
       up[i] = mid[i] * (1 + percent / 100);

@@ -92,10 +92,10 @@ void main() {
 
   test('Envelopes', () {
     for (final (kind, average) in [
-      (AverageKind.sma, sma(c, 14)),
-      (AverageKind.ema, ema(c, 14)),
-      (AverageKind.rma, rma(c, 14)),
-      (AverageKind.wma, wma(c, 14)),
+      (AverageKind.simple, sma(c, 14)),
+      (AverageKind.exponential, ema(c, 14)),
+      (AverageKind.smoothed, rma(c, 14)),
+      (AverageKind.weighted, wma(c, 14)),
     ]) {
       expectPlots(
           run(Envelopes(14, percent: 0.2, average: kind), s),
