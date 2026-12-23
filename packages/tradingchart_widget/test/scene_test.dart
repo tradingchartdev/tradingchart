@@ -165,4 +165,56 @@ void main() {
     expect(pane().format, ValueFormat.compact);
     expect(ChartScene.compute(c, size).main.format, ValueFormat.price);
   });
+
+  test('one scene for all who ask, until something changes', () {
+    final bars = sampleBars(50);
+    final c = TradingChartController()..setBars(bars.sublist(0, 49));
+    ChartScene now() => ChartScene.compute(c, size);
+    var last = now();
+    expect(identical(now(), last), isTrue);
+    c.crosshair.value = const Offset(10, 10);
+    expect(identical(now(), last), isTrue);
+    expect(
+        identical(ChartScene.compute(c, const Size(400, 200)), last), isFalse);
+
+    void changes(String what, void Function() f) {
+      last = now();
+      f();
+      expect(identical(now(), last), isFalse, reason: what);
+    }
+
+    final b = bars[48];
+    changes('a price, the view stays', () {
+      c.updateLast(Bar(
+          time: b.time, open: b.open, high: 900, low: b.low, close: b.close));
+    });
+    expect(now().main.price.max, greaterThan(900));
+    changes('view', () => c.viewport.value = c.viewport.value.pan(5));
+    changes(
+        'scale',
+        () => c.setScale(PaneLayout.mainId,
+            const PriceScaleSettings(auto: false, min: 1, max: 2)));
+    changes('type', () => c.chartType = ChartType.line);
+    changes('compare',
+        () => c.addCompared(const ComparedSeries(id: 'B', color: 1)));
+    changes('its bars', () => c.setComparedBars('B', bars));
+    changes('its price', () => c.updateCompared('B', bars[49]));
+    changes('replay', () => c.setReplayTime(bars[20].time, keepView: true));
+    changes('indicator', () => c.removeIndicator('volume'));
+  });
+
+  test('who hears of a moved view while bars change gets the new scene', () {
+    final bars = sampleBars(50);
+    final c = TradingChartController()..setBars(bars.sublist(0, 49));
+    final before = c.viewport.value;
+    ChartScene.compute(c, size);
+    var heard = 0.0;
+    c.viewport.addListener(() {
+      if (c.viewport.value != before) c.viewport.value = before;
+      heard = ChartScene.compute(c, size).main.price.max;
+    });
+    c.updateLast(
+        Bar(time: bars[49].time, open: 100, high: 900, low: 100, close: 100));
+    expect(heard, greaterThan(900));
+  });
 }

@@ -208,6 +208,23 @@ void main() {
     }
   });
 
+  test('a step back counts nothing again', () {
+    final asked = <int>[];
+    final c = minutes()
+      ..addIndicator(
+          FakeIndicator(const [LinePlot(name: 'a', color: 1)], values: (_, i) {
+        asked.add(i);
+        return i * 1.0;
+      }));
+    asked.clear();
+    c.setReplayTime(50 * _minute);
+    c.setReplayTime(c.previousReplayTime);
+    expect(asked, isEmpty);
+    expect(c.plotValues(0).single.length, 49);
+    c.setReplayTime(c.nextReplayTime);
+    expect(asked, [49]);
+  });
+
   group('compared', () {
     test('never shows a bar that ended after the moment', () {
       final c = minutes()

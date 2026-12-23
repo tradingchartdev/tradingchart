@@ -100,30 +100,26 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// The chart that shows this controller gets the keyboard.
   void focus() => takeFocus?.call();
 
-  /// Low/high of every bar, and close of every bar.
-  final _priceRange = RangeMinMax();
-  final _closeRange = RangeMinMax();
-
-  /// Heikin Ashi bars and their low/high, only while that type is on.
-  ({HeikinAshi bars, RangeMinMax range})? _ha;
+  /// Heikin Ashi bars, only while that type is on.
+  HeikinAshi? _ha;
 
   ChartType _chartType = ChartType.candles;
   Duration? _interval;
 
   /// Low/high for autoscaling the main pane: the drawn bars' lows and highs,
   /// or their closes for the line family ([ChartType.fitsCloses]).
-  RangeQuery get priceRange =>
-      _ha?.range ?? (_chartType.fitsCloses ? _closeRange : _priceRange);
+  RangeQuery get priceRange => _priceRange;
+  final _priceRange = RangeMinMax();
 
   /// The bars the main pane draws: [bars], or Heikin Ashi bars for
   /// [ChartType.heikinAshi]. Indicators always read [bars].
-  BarData get seriesBars => _ha?.bars ?? bars;
+  BarData get seriesBars => _ha ?? bars;
 
   ChartType get chartType => _chartType;
   set chartType(ChartType value) {
     if (value == _chartType) return;
     _chartType = value;
-    _syncHeikinAshi();
+    _syncSeries();
     notifyListeners();
   }
 
@@ -148,6 +144,18 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   final List<_Active> _active = [];
   int _epoch = 0;
   ChartTheme _theme;
+
+  /// Another number after every change of what the chart shows, except the
+  /// [viewport]: before anyone hears of it.
+  @internal
+  int get revision => _revision;
+  int _revision = 0;
+
+  @override
+  void notifyListeners() {
+    _revision++;
+    super.notifyListeners();
+  }
 
   /// Increments on every [setBars]: a new data set.
   int get epoch => _epoch;
@@ -249,9 +257,15 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void _reshape(int from, {bool keepView = false}) {
     final before = _shown, now = _cutOf(_all);
     _cut.length = _shown = now;
-    now >= before && from >= before - 1
-        ? _advance(math.min(from, before))
-        : _rebuildAll();
+    _revision++;
+    if (now < before && from >= now) {
+      // Fewer of the same bars: what was counted for them still holds.
+      _ha?.update();
+    } else if (now >= before && from >= before - 1) {
+      _advance(math.min(from, before));
+    } else {
+      _rebuildAll();
+    }
     if (keepView || now == before) return;
     final v = viewport.value;
     if (before > 0 && v.rightIndex >= before - 1) {
@@ -266,16 +280,15 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// first new one.
   void _advance(int from) {
     if (from >= _shown) return;
-    final ha = _ha;
+    final b = seriesBars, closes = _chartType.fitsCloses;
     for (var i = from; i < _shown; i++) {
-      _priceRange.set(i, _all.low(i), _all.high(i));
-      _closeRange.set(i, _all.close(i), _all.close(i));
-      if (ha != null) {
+      if (_ha case final ha?) {
         // It takes one new bar at a time.
         _cut.length = i + 1;
-        ha.bars.update();
-        ha.range.set(i, ha.bars.low(i), ha.bars.high(i));
+        ha.update();
       }
+      _priceRange.set(
+          i, closes ? b.close(i) : b.low(i), closes ? b.close(i) : b.high(i));
     }
     for (final a in _active) {
       _update(a, from);
@@ -514,14 +527,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       closesAt(bars, comparedBars(id), _step.toDouble(), first);
 
   /// Index of the last bar that starts at or before [time]; -1: none.
-  int barBefore(num time) {
-    var lo = 0, hi = bars.length;
-    while (lo < hi) {
-      final mid = (lo + hi) >> 1;
-      bars.time(mid) <= time ? lo = mid + 1 : hi = mid;
-    }
-    return lo - 1;
-  }
+  int barBefore(num time) => bars.countUntil(time) - 1;
 
   /// Index of the bar under the [crosshair]; null when it is hidden or not
   /// over the bars.
@@ -551,21 +557,13 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// Throws [StateError] without bars.
   double timeAt(double index) {
     if (bars.isEmpty) throw StateError('no bars');
-    final last = bars.length - 1;
-    if (index <= 0) return bars.time(0) + index * _step;
-    if (index >= last) return bars.time(last) + (index - last) * _step;
-    final i = index.floor(), from = bars.time(i);
-    return from + (index - i) * (bars.time(i + 1) - from);
+    return bars.timeAt(index, _step.toDouble());
   }
 
   /// The inverse of [timeAt].
   double indexAt(double time) {
     if (bars.isEmpty) throw StateError('no bars');
-    final i = barBefore(time), last = bars.length - 1;
-    if (i < 0) return (time - bars.time(0)) / _step;
-    final from = bars.time(i);
-    if (i == last) return i + (time - from) / _step;
-    return i + (time - from) / (bars.time(i + 1) - from);
+    return bars.indexAt(time, _step.toDouble());
   }
 
   /// The times (UTC ms) at the edges of the plot. Null without bars and while
@@ -632,7 +630,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     _keepChoice();
     _theme = t.theme;
     _chartType = t.chartType;
-    _syncHeikinAshi();
+    _syncSeries();
     notifyListeners();
   }
 
@@ -655,19 +653,17 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   void _rebuildAll() {
-    _priceRange.build(bars.length, bars.low, bars.high);
-    _closeRange.build(bars.length, bars.close, bars.close);
-    _syncHeikinAshi();
+    _revision++;
+    _syncSeries();
     _active.forEach(_recompute);
   }
 
-  void _syncHeikinAshi() {
-    if (_chartType != ChartType.heikinAshi) {
-      _ha = null;
-      return;
-    }
-    final ha = HeikinAshi(_cut);
-    _ha = (bars: ha, range: RangeMinMax()..build(ha.length, ha.low, ha.high));
+  /// The drawn bars and their range, after a change of the bars or the type.
+  void _syncSeries() {
+    _ha = _chartType == ChartType.heikinAshi ? HeikinAshi(_cut) : null;
+    final b = seriesBars, closes = _chartType.fitsCloses;
+    _priceRange.build(
+        b.length, closes ? b.close : b.low, closes ? b.close : b.high);
   }
 
   Duration? _guessInterval() {

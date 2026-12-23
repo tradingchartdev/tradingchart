@@ -142,13 +142,8 @@ String changeText(double percent) {
 /// bars from [first] on, never for an earlier one than before.
 double Function(int i) closesAt(
     BarData main, BarData own, double step, int first) {
-  final half = step / 2, from = main.time(first) + half;
-  var lo = 0, hi = own.length;
-  while (lo < hi) {
-    final mid = (lo + hi) >> 1;
-    own.time(mid) <= from ? lo = mid + 1 : hi = mid;
-  }
-  var j = lo - 1;
+  final half = step / 2;
+  var j = own.countUntil(main.time(first) + half) - 1;
   return (i) {
     final t = main.time(i) + half;
     while (j + 1 < own.length && own.time(j + 1) <= t) {

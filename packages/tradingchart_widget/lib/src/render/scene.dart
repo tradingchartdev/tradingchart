@@ -66,7 +66,23 @@ final class ChartScene {
   const ChartScene._(this.frame, this.viewport, this.range, this._length,
       this.panes, this.baseIndex, this.lines);
 
+  /// The last scene of each chart: its painters, legends and gestures ask for
+  /// the same one several times per frame.
+  static final _last = Expando<(int, ChartViewport, Size, ChartScene)>();
+
   static ChartScene compute(TradingChartController c, Size size) {
+    if (_last[c] case (final revision, final viewport, final of, final scene)
+        when revision == c.revision &&
+            identical(viewport, c.viewport.value) &&
+            of == size) {
+      return scene;
+    }
+    final scene = _compute(c, size);
+    _last[c] = (c.revision, c.viewport.value, size, scene);
+    return scene;
+  }
+
+  static ChartScene _compute(TradingChartController c, Size size) {
     final layout = c.panes.panes;
     final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);
     final v = c.viewport.value;
