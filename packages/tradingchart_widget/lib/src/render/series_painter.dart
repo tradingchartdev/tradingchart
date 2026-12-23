@@ -43,6 +43,14 @@ class SeriesPainter extends CustomPainter {
       if (pane.plot.isEmpty) continue;
       canvas.save();
       canvas.clipRect(pane.plot);
+      final shapes = {
+        for (final k in pane.indicators)
+          k: scene.shapesOf(controller, pane, k, formatPrice)
+      };
+      // Areas go behind everything, or they would tint the bars.
+      for (final k in pane.indicators) {
+        _shapesOf(canvas, pane, k, shapes[k]!.whereType<FillShape>());
+      }
       for (final k in pane.indicators) {
         if (pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
@@ -54,6 +62,9 @@ class SeriesPainter extends CustomPainter {
       }
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
+      }
+      for (final k in pane.indicators) {
+        _shapesOf(canvas, pane, k, shapes[k]!.where((s) => s is! FillShape));
       }
       final space = scene.space(controller, pane, formatPrice);
       for (final (d, tool) in drawingsIn(controller, scene, pane)) {
@@ -224,10 +235,12 @@ class SeriesPainter extends CustomPainter {
       }
       _dashes(canvas, _buffer, l.color, l.width, l.dash);
     }
-    final shapes = scene.shapesOf(controller, pane, k, formatPrice);
-    if (shapes.isNotEmpty) {
-      _shapes.paint(canvas, shapes, ind.shapeStyle, pane.plot);
-    }
+  }
+
+  void _shapesOf(Canvas canvas, PaneScene pane, int k, Iterable<Shape> shapes) {
+    if (shapes.isEmpty) return;
+    _shapes.paint(canvas, shapes.toList(), controller.indicatorAt(k).shapeStyle,
+        pane.plot);
   }
 
   void _vertices(Canvas canvas, FloatBuffer b, int color) {

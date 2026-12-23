@@ -186,8 +186,9 @@ abstract class Indicator {
   void compute(BarData bars, int fromIndex, List<Float64List> out);
 
   /// What to draw besides the plots, such as zones, marks and texts, in
-  /// pixels: [space] turns a time and a price into a place. Drawn over the
-  /// plots and clipped to the pane; the automatic scale ignores them.
+  /// pixels: [space] turns a time and a price into a place. Areas are drawn
+  /// behind the bars, the rest over them, clipped to the pane; the automatic
+  /// scale ignores them.
   ///
   /// Called for every frame with the bars [from] to [to] that are on the
   /// screen, so look up here what [compute] kept in [values] (the plots, then
