@@ -409,6 +409,10 @@ void main() {
     expect(field('Scale max'), findsNothing);
     await tapAndSettle(tester, find.byType(UiToggle));
     expect(scale().locked, isTrue);
+    expect(
+        tester.widget<EditableText>(field('Scale max')).controller.text.length,
+        lessThan(9),
+        reason: 'no tail of decimals');
     await tester.enterText(field('Scale max'), '90');
     await tester.enterText(field('Scale min'), '95');
     await tester.pump();

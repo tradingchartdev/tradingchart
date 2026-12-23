@@ -223,7 +223,8 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
                 width: 110,
                 child: UiValueField(
                     label: name,
-                    text: numberText(value),
+                    text:
+                        numberText(double.parse(value.toStringAsPrecision(7))),
                     keyboardType: numberKeyboard,
                     apply: (text) {
                       final v = parseNumber(text);
