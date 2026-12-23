@@ -35,3 +35,4 @@ export 'src/top_bar.dart';
 export 'src/ui_float.dart';
 export 'src/ui_select.dart';
 export 'src/ui_theme.dart' hide isDarkLook;
+export 'src/wheel.dart' hide AtBottom;

@@ -140,7 +140,7 @@ class SplitTester {
   }
 
   Future<void> layout(WidgetTester tester, String text) async {
-    await tester.tap(button('Layout'));
+    await fromBar(tester, 'Layout');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(ValueKey('layout $text')));
     await tester.tap(find.byKey(ValueKey('layout $text')));
@@ -148,7 +148,7 @@ class SplitTester {
   }
 
   Future<void> sync(WidgetTester tester, String label) async {
-    await tester.tap(button('Layout'));
+    await fromBar(tester, 'Layout');
     await tester.pumpAndSettle();
     final toggle =
         find.byWidgetPredicate((w) => w is UiToggle && w.label == label);

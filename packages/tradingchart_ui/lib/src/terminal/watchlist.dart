@@ -11,6 +11,7 @@ import '../basics.dart';
 import '../icons.dart';
 import '../panel.dart';
 import '../ui_theme.dart';
+import '../wheel.dart';
 import 'retry.dart';
 import 'state.dart';
 import 'symbol_search.dart';
@@ -45,6 +46,7 @@ class WatchlistPanel extends StatefulWidget {
       required this.onChange,
       required this.onOpen,
       required this.onAdd,
+      this.onSearch,
       this.logoBuilder,
       required this.onError});
 
@@ -58,6 +60,10 @@ class WatchlistPanel extends StatefulWidget {
 
   /// The user wants to add symbols to the open list.
   final VoidCallback onAdd;
+
+  /// A button to find a symbol for the chart, while the bar is at the bottom.
+  /// Null: none.
+  final VoidCallback? onSearch;
   final LogoBuilder? logoBuilder;
   final void Function(Object error, StackTrace stack) onError;
 
@@ -548,6 +554,9 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               ),
             ),
           ),
+          // Elsewhere the symbol in the bar searches.
+          if (widget.onSearch case final f? when AtBottom.of(context))
+            UiButton(label: 'Symbol search', icon: UiIcons.search, onTap: f),
           UiButton(
               label: 'Add symbol', icon: UiIcons.plus, onTap: widget.onAdd),
         ]),

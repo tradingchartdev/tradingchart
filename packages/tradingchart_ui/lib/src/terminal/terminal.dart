@@ -28,6 +28,7 @@ import 'split_view.dart';
 import 'state.dart';
 import 'storage.dart';
 import 'symbol_search.dart';
+import 'symbol_wheel.dart';
 import 'sync.dart';
 import 'timeframes.dart';
 import 'watchlist.dart';
@@ -983,6 +984,14 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onPicked: _pickTimeframe,
             onFavorites: (l) => _set(_state!.copyWith(favoriteTimeframes: l)),
             onCustom: (l) => _set(_state!.copyWith(customTimeframes: l))),
+        symbolBuilder: (_, open) => SymbolWheel(
+            source: widget.source,
+            ids: [...state.list.ids],
+            current: state.symbol,
+            name: loader.symbol?.name ?? '',
+            onPicked: _pick,
+            onTap: open,
+            onError: _report),
         leftWidth: 300,
         leftBuilder: (_, close) => WatchlistPanel(
             source: widget.source,
@@ -993,6 +1002,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
               _pick(s);
             },
             onAdd: _add,
+            onSearch: () {
+              close();
+              _find();
+            },
             logoBuilder: widget.logoBuilder,
             onError: _report),
         bodyBuilder: _body,

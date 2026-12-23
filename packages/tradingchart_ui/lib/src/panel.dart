@@ -305,9 +305,12 @@ Future<void> showUiMenu(BuildContext context,
         builder: (_) => UiMenu(items: items));
 
 class UiMenu extends StatelessWidget {
-  const UiMenu({super.key, required this.items});
+  const UiMenu({super.key, required this.items, this.more = const []});
 
   final List<UiMenuItem> items;
+
+  /// The app's own, under [items].
+  final List<Widget> more;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -334,6 +337,8 @@ class UiMenu extends StatelessWidget {
                       i.onTap!();
                     },
             ),
+          if (more.isNotEmpty)
+            SizedBox(width: double.infinity, child: Wrap(children: more)),
         ]),
       );
 }

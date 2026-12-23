@@ -3,6 +3,7 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
 import 'icons.dart';
+import 'object_tree.dart';
 import 'panel.dart';
 import 'prefs.dart';
 import 'tools.dart';
@@ -51,40 +52,39 @@ class DrawingToolbar extends StatelessWidget {
     return f.tools.where(_known).firstOrNull;
   }
 
-  void _list(BuildContext context, ToolFamily f) {
-    final color = UiColors.of(context).text;
-    showUiPanel<void>(
-      context,
-      anchor: uiRectOf(context),
-      beside: true,
-      width: 290,
-      builder: (_) => UiPanelBody(
-        title: f.name,
-        child: ListenableBuilder(
-          listenable: prefs,
-          builder: (context, _) => Column(children: [
-            for (final t in f.tools.where(_known))
-              UiRow(
-                label: toolName(t),
-                leading: ToolIcon(controller.drawingTools[t]!, color: color),
-                checked: controller.activeTool == t,
-                trailing: [
-                  StarButton(
-                      on: prefs.value.favoriteTools.contains(t),
-                      onTap: () => prefs.value = prefs.value.copyWith(
-                          favoriteTools:
-                              toggled(prefs.value.favoriteTools, t))),
-                ],
-                onTap: () {
-                  Navigator.pop(context);
-                  if (controller.activeTool != t) _start(t);
-                },
-              ),
-          ]),
+  /// A row of a list in a panel.
+  Widget _row(BuildContext context, String t) => UiRow(
+        label: toolName(t),
+        leading: ToolIcon(controller.drawingTools[t]!,
+            color: UiColors.of(context).text),
+        checked: controller.activeTool == t,
+        trailing: [
+          StarButton(
+              on: prefs.value.favoriteTools.contains(t),
+              onTap: () => prefs.value = prefs.value.copyWith(
+                  favoriteTools: toggled(prefs.value.favoriteTools, t))),
+        ],
+        onTap: () {
+          Navigator.pop(context);
+          if (controller.activeTool != t) _start(t);
+        },
+      );
+
+  void _list(BuildContext context, ToolFamily f) => showUiPanel<void>(
+        context,
+        anchor: uiRectOf(context),
+        beside: true,
+        width: 290,
+        builder: (_) => UiPanelBody(
+          title: f.name,
+          child: ListenableBuilder(
+            listenable: prefs,
+            builder: (context, _) => Column(children: [
+              for (final t in f.tools.where(_known)) _row(context, t),
+            ]),
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   Widget _family(BuildContext context, ToolFamily f, String type) {
     final c = UiColors.of(context);
@@ -125,20 +125,59 @@ class DrawingToolbar extends StatelessWidget {
     });
   }
 
+  /// What the buttons show.
+  Object _state() => (
+        controller.activeTool,
+        controller.magnet,
+        controller.stayInDrawingMode,
+        controller.lockAll,
+        controller.hideAll,
+        controller.drawings.value.drawings.isEmpty,
+        prefs.value,
+      );
+
+  List<Widget> _switches(BuildContext context) {
+    final magnet = controller.magnet, stay = controller.stayInDrawingMode;
+    final lock = controller.lockAll, hide = controller.hideAll;
+    final empty = controller.drawings.value.drawings.isEmpty;
+    return [
+      UiButton(
+        label: 'Magnet: ${magnet.name}',
+        icon: UiIcons.magnet,
+        selected: magnet != MagnetMode.off,
+        onTap: () => controller.magnet =
+            MagnetMode.values[(magnet.index + 1) % MagnetMode.values.length],
+      ),
+      UiButton(
+          label: 'Keep drawing',
+          icon: UiIcons.pencil,
+          selected: stay,
+          onTap: () => controller.stayInDrawingMode = !stay),
+      UiButton(
+          label: 'Lock all drawings',
+          icon: lock ? UiIcons.lock : UiIcons.unlock,
+          selected: lock,
+          onTap: () => controller.lockAll = !lock),
+      UiButton(
+          label: 'Hide all drawings',
+          icon: hide ? UiIcons.eyeOff : UiIcons.eye,
+          selected: hide,
+          onTap: () => controller.hideAll = !hide),
+      if (onObjectTree != null)
+        UiButton(label: 'Object tree', icon: UiIcons.tree, onTap: onObjectTree),
+      UiButton(
+          label: 'Delete all drawings',
+          icon: UiIcons.trash,
+          onTap: empty ? null : () => askDeleteAll(context, controller)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => UiSelect(
         listenable: Listenable.merge([controller, prefs]),
-        select: () => (
-          controller.activeTool,
-          controller.magnet,
-          controller.stayInDrawingMode,
-          controller.lockAll,
-          controller.hideAll,
-          controller.drawings.value.drawings.isEmpty,
-          prefs.value,
-        ),
-        builder: (context, state) {
-          final (active, magnet, stay, lock, hide, empty, p) = state;
+        select: _state,
+        builder: (context, _) {
+          final (active, p) = (controller.activeTool, prefs.value);
           final c = UiColors.of(context);
           final vertical = axis == Axis.vertical;
           final line = Padding(
@@ -167,37 +206,7 @@ class DrawingToolbar extends StatelessWidget {
             for (final f in families)
               if (_toolOf(f) case final type?) _family(context, f, type),
             line,
-            UiButton(
-              label: 'Magnet: ${magnet.name}',
-              icon: UiIcons.magnet,
-              selected: magnet != MagnetMode.off,
-              onTap: () => controller.magnet = MagnetMode
-                  .values[(magnet.index + 1) % MagnetMode.values.length],
-            ),
-            UiButton(
-                label: 'Keep drawing',
-                icon: UiIcons.pencil,
-                selected: stay,
-                onTap: () => controller.stayInDrawingMode = !stay),
-            UiButton(
-                label: 'Lock all drawings',
-                icon: lock ? UiIcons.lock : UiIcons.unlock,
-                selected: lock,
-                onTap: () => controller.lockAll = !lock),
-            UiButton(
-                label: 'Hide all drawings',
-                icon: hide ? UiIcons.eyeOff : UiIcons.eye,
-                selected: hide,
-                onTap: () => controller.hideAll = !hide),
-            if (onObjectTree != null)
-              UiButton(
-                  label: 'Object tree',
-                  icon: UiIcons.tree,
-                  onTap: onObjectTree),
-            UiButton(
-                label: 'Delete all drawings',
-                icon: UiIcons.trash,
-                onTap: empty ? null : () => askDeleteAll(context, controller)),
+            ..._switches(context),
           ];
           final side = BorderSide(color: c.border);
           return DecoratedBox(
@@ -223,6 +232,61 @@ class DrawingToolbar extends StatelessWidget {
           );
         },
       );
+}
+
+/// Opens all of a [DrawingToolbar] as one list.
+Future<void> showDrawingTools(BuildContext context,
+    {required TradingChartController controller,
+    required ValueNotifier<ChartUiPrefs> prefs,
+    List<ToolFamily> families = toolFamilies}) {
+  final bar = DrawingToolbar(
+      controller: controller,
+      prefs: prefs,
+      families: families,
+      onObjectTree: () => showObjectTree(context, controller: controller));
+  return showUiPanel<void>(
+    context,
+    anchor: uiRectOf(context),
+    width: 320,
+    builder: (_) => UiSelect(
+      listenable: Listenable.merge([controller, prefs]),
+      select: bar._state,
+      builder: (context, _) {
+        final favourites = prefs.value.favoriteTools.where(bar._known).toList();
+        return UiPanelBody(
+          title: 'Drawing tools',
+          header: Wrap(children: [
+            UiButton(
+                label: 'Pointer',
+                icon: UiIcons.pointer,
+                selected: controller.activeTool == null,
+                onTap: () {
+                  Navigator.pop(context);
+                  controller.cancelDrawing();
+                }),
+            ...bar._switches(context),
+          ]),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (name, tools) in [
+              ('Favourites', favourites),
+              for (final f in families)
+                (f.name, f.tools.where(bar._known).toList()),
+            ])
+              if (tools.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 2),
+                  child: Text(uiTr(context, name),
+                      style: TextStyle(
+                          fontSize: 12, color: UiColors.of(context).faint)),
+                ),
+                for (final t in tools) bar._row(context, t),
+              ],
+          ]),
+        );
+      },
+    ),
+  );
 }
 
 /// A star to mark a favourite.

@@ -146,6 +146,64 @@ void main() {
     expect(source.quoteStreams.last.$2.hasListener, isFalse);
   });
 
+  Future<void> turn(WidgetTester tester, String label, double by) async {
+    await tester.drag(
+        find.descendant(of: button(label), matching: find.byType(UiWheel)),
+        Offset(0, -by));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('phones: turning the symbol goes through the list',
+      (tester) async {
+    await open(tester, size: phone);
+    expect(scaffold(tester).title, 'AAA');
+    await turn(tester, 'Instruments', 44);
+    expect(scaffold(tester).title, 'BBB');
+    expect(chart(tester).bars.close(0), closeTo(200, 2));
+    await turn(tester, 'Instruments', -44);
+    expect(scaffold(tester).title, 'AAA');
+    expect(source.quoteStreams, isEmpty, reason: 'the list is hidden');
+    // One that is not in the list is first until another one is picked.
+    await tester.tap(button('Instruments'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Symbol search'));
+    await tester.pumpAndSettle();
+    await tester.tap(result('CCC'));
+    await tester.pumpAndSettle();
+    expect(scaffold(tester).title, 'CCC');
+    expect(row('AAA').hitTestable(), findsNothing);
+    await turn(tester, 'Instruments', 44);
+    expect(scaffold(tester).title, 'AAA');
+    expect(errors, isEmpty);
+  });
+
+  testWidgets('phones: turning the interval goes through the favourites',
+      (tester) async {
+    await open(tester, size: phone, timeframe: Timeframe.minutes(5));
+    await turn(tester, 'Chart interval', 44);
+    expect(chart(tester).interval, const Duration(minutes: 15));
+    await turn(tester, 'Chart interval', -44);
+    expect(chart(tester).interval, const Duration(minutes: 1),
+        reason: '5m is not a favourite');
+    await tester.tap(button('Chart interval'));
+    await tester.pumpAndSettle();
+    expect(find.text('Minutes'), findsOneWidget);
+  });
+
+  testWidgets('phones: the layout is in the menu', (tester) async {
+    await open(tester, size: phone);
+    await tester.tap(button('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('layout r1,1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradingChart), findsNWidgets(2));
+    expect(find.byType(UiMenu), findsNothing);
+  });
+
   testWidgets('the plus button adds and removes', (tester) async {
     await open(tester);
     await tester.tap(button('Add symbol'));

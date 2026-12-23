@@ -477,6 +477,8 @@ void main() {
       await settle(tester);
       expect(t.scaffold(tester).title, 'AAA');
       await t.layout(tester, 'c1,1');
+      await tester.tap(button('Instruments'));
+      await tester.pumpAndSettle();
       await tester.tap(button('Symbol search'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('symbol EEE')));

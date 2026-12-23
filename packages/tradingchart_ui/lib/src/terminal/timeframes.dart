@@ -5,6 +5,7 @@ import '../basics.dart';
 import '../icons.dart';
 import '../panel.dart';
 import '../ui_theme.dart';
+import '../wheel.dart';
 import 'loader.dart';
 
 final List<Timeframe> _standard = [
@@ -17,7 +18,8 @@ final List<Timeframe> _standard = [
 ];
 
 /// The timeframe buttons of the top bar: the favourites on wide screens, and
-/// one that opens the [TimeframePanel].
+/// one that opens the [TimeframePanel]. In the bottom bar that one turns
+/// through the favourites.
 class TimeframeBar extends StatelessWidget {
   const TimeframeBar({
     super.key,
@@ -42,9 +44,16 @@ class TimeframeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = uiIsPhone(context)
+    final bottom = AtBottom.of(context);
+    final shown = bottom || uiIsPhone(context)
         ? const <Timeframe>[]
         : (ChartLoader.offered(source, favorites)..sort());
+    final now = current;
+    final wheel = !bottom || now == null
+        ? const <Timeframe>[]
+        : ([
+            ...{...ChartLoader.offered(source, favorites), now}
+          ]..sort());
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (final t in shown)
         UiButton(
@@ -64,13 +73,18 @@ class TimeframeBar extends StatelessWidget {
               anchor: uiRectOf(context),
               width: 320,
               builder: (_) => TimeframePanel(this)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: current == null || shown.contains(current)
-                ? UiIcon(UiIcons.down,
-                    size: 14, color: UiColors.of(context).text)
-                : Text(current!.label),
-          ),
+          child: wheel.isNotEmpty
+              ? UiWheel.labels(
+                  labels: [for (final t in wheel) t.label],
+                  index: wheel.indexOf(now!),
+                  onPicked: (i) => onPicked(wheel[i]))
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: now == null || shown.contains(now)
+                      ? UiIcon(UiIcons.down,
+                          size: 14, color: UiColors.of(context).text)
+                      : Text(now.label),
+                ),
         ),
       ),
     ]);

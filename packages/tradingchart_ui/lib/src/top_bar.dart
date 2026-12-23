@@ -4,13 +4,16 @@ import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
+import 'drawing_toolbar.dart';
 import 'icons.dart';
 import 'indicator_picker.dart';
 import 'object_tree.dart';
 import 'panel.dart';
 import 'prefs.dart';
+import 'tools.dart';
 import 'ui_select.dart';
 import 'ui_theme.dart';
+import 'wheel.dart';
 
 /// A timeframe to pick; [label] is shown as it is.
 typedef ChartTimeframe = ({String label, Duration interval});
@@ -36,6 +39,7 @@ class ChartTopBar extends StatefulWidget {
     this.dark,
     this.indicators,
     this.actions = const [],
+    this.onFits,
   });
 
   final TradingChartController controller;
@@ -83,6 +87,9 @@ class ChartTopBar extends StatefulWidget {
   /// The app's own buttons. They are always in the bar.
   final List<Widget> actions;
 
+  /// Whether all of it fits, whenever that changes.
+  final ValueChanged<bool>? onFits;
+
   @override
   State<ChartTopBar> createState() => _ChartTopBarState();
 }
@@ -95,7 +102,7 @@ typedef _Tool = ({
   void Function(BuildContext context)? onTap
 });
 
-class _ChartTopBarState extends State<ChartTopBar> {
+class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
   static const _types = <ChartType, (String, UiIconData)>{
     ChartType.bars: ('Bars', UiIcons.bars),
     ChartType.candles: ('Candles', UiIcons.candles),
@@ -228,11 +235,21 @@ class _ChartTopBarState extends State<ChartTopBar> {
     return w + 46 - side;
   }
 
+  bool? _fits;
+  void _tellFits(bool fits) {
+    if (fits == _fits) return;
+    _fits = fits;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFits?.call(fits);
+    });
+  }
+
   Widget _bar(BuildContext context, double width) {
     final side = uiIsPhone(context) ? 44.0 : 34.0;
     final tools = _byImportance;
     final room = width - _widths.values.fold(0.0, (a, b) => a + b);
     final all = room >= tools.length * side;
+    if (_widths.isNotEmpty) _tellFits(all);
     final shown = {
       for (final t in all
           ? tools
@@ -338,6 +355,15 @@ class _ChartTopBarState extends State<ChartTopBar> {
     ];
   }
 
+  void _timeframes(BuildContext context) =>
+      showUiMenu(context, width: 140, items: [
+        for (final t in widget.timeframes)
+          UiMenuItem(t.label,
+              translated: true,
+              checked: t.interval == widget.timeframe,
+              onTap: () => widget.onTimeframe?.call(t.interval)),
+      ]);
+
   List<Widget> _timeframe(BuildContext context) {
     final current =
         widget.timeframes.where((t) => t.interval == widget.timeframe);
@@ -348,17 +374,208 @@ class _ChartTopBarState extends State<ChartTopBar> {
         Builder(
             builder: (context) => UiButton(
                 label: 'Timeframe',
-                onTap: () => showUiMenu(context, width: 140, items: [
-                      for (final t in widget.timeframes)
-                        UiMenuItem(t.label,
-                            translated: true,
-                            checked: t.interval == widget.timeframe,
-                            onTap: () => widget.onTimeframe?.call(t.interval)),
-                    ]),
+                onTap: () => _timeframes(context),
                 child: _pad(current.isEmpty
                     ? Text(uiTr(context, 'Timeframe'))
                     : Text(current.first.label)))),
     ];
+  }
+}
+
+/// The bar under the chart where the [ChartTopBar] does not fit: a menu in the
+/// left corner, then undo and redo, and on the right the drawing tools, chart
+/// type, timeframe and symbol. Turning one of the last three picks the next; a
+/// tap shows all.
+class ChartBottomBar extends ChartTopBar {
+  const ChartBottomBar({
+    super.key,
+    required super.controller,
+    required super.prefs,
+    super.title,
+    super.timeframes,
+    super.timeframe,
+    super.onTimeframe,
+    super.timeframeBuilder,
+    super.onTitle,
+    super.onInstruments,
+    super.onCompare,
+    super.onReplay,
+    super.onSettings,
+    super.onThemeSwitch,
+    super.dark,
+    super.indicators,
+    super.actions,
+    this.families = toolFamilies,
+    this.symbolBuilder,
+  });
+
+  final List<ToolFamily> families;
+
+  /// The app's own symbol button, in place of [title].
+  final WidgetBuilder? symbolBuilder;
+
+  @override
+  State<ChartTopBar> createState() => _ChartBottomBarState();
+}
+
+class _ChartBottomBarState extends _ChartTopBarState<ChartBottomBar> {
+  /// Those that leave the bar first come last.
+  static const _optional = [
+    'Undo', 'Redo', 'Indicators', 'Compare', 'Replay', //
+    'Settings', 'Light', 'Dark', 'Price scale',
+  ];
+
+  void _more(BuildContext context, Iterable<_Tool> tools) =>
+      showUiPanel<void>(context,
+          anchor: uiRectOf(context),
+          width: 220,
+          builder: (_) => AtBottom(
+                child: UiMenu(items: [
+                  for (final t in tools)
+                    UiMenuItem(t.label,
+                        icon: t.icon,
+                        onTap: switch (t.onTap) {
+                          null => null,
+                          final open => () => open(context),
+                        }),
+                  if (widget.onTitle case final f?
+                      when widget.onInstruments != null)
+                    UiMenuItem('Symbol search', icon: UiIcons.search, onTap: f),
+                  UiMenuItem('Object tree',
+                      icon: UiIcons.tree,
+                      onTap: () => showObjectTree(context, controller: _c)),
+                ], more: widget.actions),
+              ));
+
+  Widget _drawing(BuildContext context) {
+    final tool = _c.drawingTools[_c.activeTool ?? ''];
+    return Builder(
+        builder: (context) => UiButton(
+            label: 'Drawing tools',
+            icon: UiIcons.pencil,
+            selected: tool != null,
+            onTap: () => showDrawingTools(context,
+                controller: _c, prefs: widget.prefs, families: widget.families),
+            child: tool == null
+                ? null
+                : ToolIcon(tool, color: UiColors.of(context).accent)));
+  }
+
+  Widget _type(BuildContext context) {
+    final types = [..._ChartTopBarState._types.entries];
+    return Builder(
+        builder: (context) => UiButton(
+            label: 'Chart type',
+            onTap: () => _chartType(context),
+            child: UiWheel(
+                count: types.length,
+                index: types.indexWhere((t) => t.key == _c.chartType),
+                width: 44,
+                onPicked: (i) => _c.chartType = types[i].key,
+                itemBuilder: (context, i) => UiIcon(types[i].value.$2,
+                    size: 20, color: UiColors.of(context).text))));
+  }
+
+  @override
+  List<Widget> _timeframe(BuildContext context) {
+    final at =
+        widget.timeframes.indexWhere((t) => t.interval == widget.timeframe);
+    if (widget.timeframeBuilder != null || at < 0) {
+      return super._timeframe(context);
+    }
+    return [
+      Builder(
+          builder: (context) => UiButton(
+              label: 'Timeframe',
+              onTap: () => _timeframes(context),
+              child: UiWheel.labels(
+                  labels: [for (final t in widget.timeframes) t.label],
+                  index: at,
+                  onPicked: (i) => widget.onTimeframe
+                      ?.call(widget.timeframes[i].interval)))),
+    ];
+  }
+
+  @override
+  List<Widget> _symbol(BuildContext context) {
+    if (widget.symbolBuilder case final build?) {
+      return [Builder(builder: build)];
+    }
+    final title = widget.title;
+    final open = widget.onInstruments ?? widget.onTitle;
+    final text = ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 100),
+        child: _ChartTopBarState._pad(FittedBox(
+            child: Text(title,
+                maxLines: 1, style: _ChartTopBarState._symbolStyle))));
+    return [
+      if (open != null)
+        UiButton(
+            label:
+                widget.onInstruments != null ? 'Instruments' : 'Symbol search',
+            icon: widget.onInstruments != null ? UiIcons.list : UiIcons.search,
+            onTap: open,
+            child: title.isEmpty ? null : text)
+      else if (title.isNotEmpty)
+        text,
+    ];
+  }
+
+  @override
+  Widget _bar(BuildContext context, double width) {
+    final side = uiIsPhone(context) ? 44.0 : 34.0;
+    final byLabel = {for (final t in _byImportance) t.label: t};
+    final optional = [
+      for (final name in _optional)
+        if (byLabel[name] case final t?) t
+    ];
+    final fixed = _widths.values.fold(3 * side + 10.0, (a, b) => a + b);
+    final n = ((width - fixed) / side).floor().clamp(0, optional.length);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      reverse: true, // with huge letters the symbol stays on the screen
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            minWidth: width, minHeight: UiWheel.heightOf(context)),
+        child:
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Builder(
+              builder: (context) => UiButton(
+                  label: 'More',
+                  icon: UiIcons.more,
+                  onTap: () => _more(context, optional.skip(n)))),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final t in optional.take(n)) _button(t),
+            _drawing(context),
+            _type(context),
+            _measured(0, _timeframe(context)),
+            _measured(1, _symbol(context)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return AtBottom(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+            color: c.background,
+            border: Border(top: BorderSide(color: c.border))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: UiSelect(
+            listenable: _c,
+            select: () =>
+                (_c.chartType, _c.canUndo, _c.canRedo, _dark, _c.activeTool),
+            builder: (_, __) => LayoutBuilder(
+                builder: (context, box) => _bar(context, box.maxWidth)),
+          ),
+        ),
+      ),
+    );
   }
 }
 

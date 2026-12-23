@@ -189,11 +189,14 @@ See tradingchart_widget for live prices and history.
 ## Layout
 
 On wide screens the instrument list is on the left, the drawing tools on the right. The symbol
-button hides the list. The buttons of the top bar are on the right; those that do not fit are in a menu
-behind three dots. Under 600 px the list slides over the chart and the drawing tools move to the
-bottom. Without `leftBuilder` there is no list.
+button hides the list. The buttons of the top bar are on the right.
 
-To build another layout, use the parts: `ChartTopBar`, `DrawingToolbar`, `PlacingBar`,
+Where the top bar does not fit, such as on phones, one bar at the bottom has it all: a menu in the left
+corner, undo, redo, the drawing tools, chart type, timeframe and symbol. Turn one of the last three to go
+to the next, tap it for the full list. The instrument list then slides over the chart. Without
+`leftBuilder` there is no list.
+
+To build another layout, use the parts: `ChartTopBar`, `ChartBottomBar`, `DrawingToolbar`, `PlacingBar`,
 `DrawingStyleBar` in a `UiFloat`, `ObjectTree`, `IndicatorPicker`, `showDrawingSettings`,
 `showIndicatorSettings`, `showChartSettings`, `showObjectTree`, `showIndicatorPicker` and `showChartMenu`. Put them
 under a `UiTheme`, which takes their colours from a `ChartTheme`. Give it a `UiPanels` and call

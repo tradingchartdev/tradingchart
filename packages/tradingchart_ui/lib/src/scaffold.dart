@@ -15,10 +15,11 @@ import 'top_bar.dart';
 import 'ui_float.dart';
 import 'ui_select.dart';
 import 'ui_theme.dart';
+import 'wheel.dart';
 
 /// A whole trading screen: a top bar, the chart, the drawing tools on the
-/// right (at the bottom on phones) and room for the app's instrument list on
-/// the left. Colours follow the controller's theme.
+/// right and room for the app's instrument list on the left. On phones, and
+/// where the top bar does not fit, one bar at the bottom has it all. Colours follow the controller's theme.
 class TradingChartScaffold extends StatefulWidget {
   const TradingChartScaffold({
     super.key,
@@ -28,6 +29,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.timeframe,
     this.onTimeframe,
     this.timeframeBuilder,
+    this.symbolBuilder,
     this.onTitle,
     this.onCompare,
     this.onReplay,
@@ -71,6 +73,10 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// Your own timeframe buttons, in place of [timeframes].
   final WidgetBuilder? timeframeBuilder;
+
+  /// Your own symbol button in the bottom bar, in place of [title]. `open`
+  /// shows the list of [leftBuilder].
+  final Widget Function(BuildContext context, VoidCallback open)? symbolBuilder;
 
   /// Makes [title] a button to find a symbol. The left panel then gets a
   /// button of its own.
@@ -128,7 +134,7 @@ class TradingChartScaffold extends StatefulWidget {
   /// [UiTheme.translate].
   final String Function(String english)? translate;
 
-  /// The app's own buttons in the top bar.
+  /// The app's own buttons in the top bar; in the menu of the bottom bar.
   final List<Widget> actions;
 
   // As in TradingChart.
@@ -155,8 +161,17 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   final _left = GlobalKey();
   final _panels = UiPanels();
 
-  /// The left panel on phones.
+  /// The left panel while the bar is at the bottom.
   bool _over = false;
+
+  /// Whether the top bar fits; it finds out while it is laid out.
+  bool _fits = true;
+
+  /// Phones, also on their side.
+  bool _small(BuildContext context) =>
+      uiIsPhone(context) ||
+      uiIsTouch && MediaQuery.sizeOf(context).height < 500;
+  bool _bottom(BuildContext context) => _small(context) || !_fits;
 
   TradingChartController get _c => widget.controller;
 
@@ -171,7 +186,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!uiIsPhone(context)) _over = false;
+    if (!_bottom(context)) _over = false;
   }
 
   @override
@@ -186,7 +201,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   }
 
   void _toggleLeft(BuildContext context) {
-    if (uiIsPhone(context)) {
+    if (_bottom(context)) {
       setState(() => _over = !_over);
     } else {
       _prefs.value = _prefs.value.copyWith(leftOpen: !_prefs.value.leftOpen);
@@ -211,50 +226,83 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
       );
 
   Widget _screen(BuildContext context) {
-    final phone = uiIsPhone(context);
-    final tools = DrawingToolbar(
-        controller: _c,
-        prefs: _prefs,
-        families: widget.families,
-        axis: phone ? Axis.horizontal : Axis.vertical,
-        onObjectTree: () => showObjectTree(context, controller: _c));
+    final bottom = _bottom(context);
+    final onInstruments =
+        widget.leftBuilder == null ? null : () => _toggleLeft(context);
     return ColoredBox(
       color: UiColors.of(context).background,
       child: SafeArea(
         maintainBottomViewPadding: true, // a keyboard must not move the chart
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ChartTopBar(
-            controller: _c,
-            prefs: _prefs,
-            title: widget.title,
-            timeframes: widget.timeframes,
-            timeframe: widget.timeframe,
-            onTimeframe: widget.onTimeframe,
-            timeframeBuilder: widget.timeframeBuilder,
-            onTitle: widget.onTitle,
-            onCompare: widget.onCompare,
-            onReplay: widget.onReplay,
-            onSettings: widget.onSettings,
-            onThemeSwitch: widget.onThemeSwitch,
-            dark: widget.dark,
-            onInstruments:
-                widget.leftBuilder == null ? null : () => _toggleLeft(context),
-            indicators: widget.indicators,
-            actions: widget.actions,
-          ),
+          if (!_small(context))
+            // Out of sight it still finds out whether it fits.
+            Offstage(
+              offstage: bottom,
+              child: ChartTopBar(
+                controller: _c,
+                prefs: _prefs,
+                title: widget.title,
+                timeframes: widget.timeframes,
+                timeframe: widget.timeframe,
+                onTimeframe: widget.onTimeframe,
+                timeframeBuilder: widget.timeframeBuilder,
+                onTitle: widget.onTitle,
+                onCompare: widget.onCompare,
+                onReplay: widget.onReplay,
+                onSettings: widget.onSettings,
+                onThemeSwitch: widget.onThemeSwitch,
+                dark: widget.dark,
+                onInstruments: onInstruments,
+                indicators: widget.indicators,
+                actions: widget.actions,
+                onFits: (fits) => setState(() {
+                  _fits = fits;
+                  if (fits) _over = false;
+                }),
+              ),
+            ),
           Expanded(
-            child: phone
-                ? _phoneBody(context)
+            child: bottom
+                ? _narrowBody(context)
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                         if (widget.leftBuilder != null) _wideLeft(context),
                         Expanded(child: _body(context)),
-                        tools,
+                        DrawingToolbar(
+                            controller: _c,
+                            prefs: _prefs,
+                            families: widget.families,
+                            onObjectTree: () =>
+                                showObjectTree(context, controller: _c)),
                       ]),
           ),
-          if (phone) tools,
+          if (bottom)
+            ChartBottomBar(
+              controller: _c,
+              prefs: _prefs,
+              title: widget.title,
+              timeframes: widget.timeframes,
+              timeframe: widget.timeframe,
+              onTimeframe: widget.onTimeframe,
+              timeframeBuilder: widget.timeframeBuilder,
+              symbolBuilder: switch (widget.symbolBuilder) {
+                null => null,
+                final build => (context) =>
+                    build(context, onInstruments ?? () {}),
+              },
+              onTitle: widget.onTitle,
+              onCompare: widget.onCompare,
+              onReplay: widget.onReplay,
+              onSettings: widget.onSettings,
+              onThemeSwitch: widget.onThemeSwitch,
+              dark: widget.dark,
+              onInstruments: onInstruments,
+              indicators: widget.indicators,
+              actions: widget.actions,
+              families: widget.families,
+            ),
         ]),
       ),
     );
@@ -313,8 +361,8 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
         ),
       );
 
-  /// The chart's menus use [context], which outlives the phone layout.
-  Widget _phoneBody(BuildContext context) => LayoutBuilder(
+  /// The chart's menus use [context], which outlives this layout.
+  Widget _narrowBody(BuildContext context) => LayoutBuilder(
         builder: (_, box) {
           final width = math.min(300.0, box.maxWidth * 0.85);
           final c = UiColors.of(context);
@@ -346,7 +394,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                       excluding: !_over,
                       child: TickerMode(
                           enabled: _over,
-                          child: ColoredBox(color: c.panel, child: _list())),
+                          child: AtBottom(
+                              child:
+                                  ColoredBox(color: c.panel, child: _list()))),
                     ),
                   ),
                 ),

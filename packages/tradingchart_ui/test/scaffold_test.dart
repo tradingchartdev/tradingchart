@@ -39,6 +39,7 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {Size size = wide,
       bool list = true,
+      String title = 'EURUSD',
       List<ChartTimeframe> frames = timeframes,
       ChartUiPrefs prefs = const ChartUiPrefs(),
       EdgeInsets padding = EdgeInsets.zero,
@@ -63,7 +64,7 @@ void main() {
           PageRouteBuilder<T>(settings: s, pageBuilder: (c, _, __) => b(c)),
       home: TradingChartScaffold(
         controller: c,
-        title: 'EURUSD',
+        title: title,
         timeframes: frames,
         timeframe: frames.isEmpty ? null : frames.first.interval,
         onTimeframe: picked.add,
@@ -108,8 +109,11 @@ void main() {
     await pump(tester, size: phone);
     expect(list, findsNothing);
     final before = chart(tester);
-    expect(tester.getRect(find.byType(DrawingToolbar)).top,
-        greaterThanOrEqualTo(before.bottom));
+    expect(before.top, 0);
+    expect(find.byType(ChartTopBar), findsNothing);
+    expect(find.byType(DrawingToolbar), findsNothing);
+    expect(tester.getRect(find.byType(ChartBottomBar)).top, before.bottom);
+    expect(tester.getRect(find.byType(ChartBottomBar)).bottom, phone.height);
     Future<void> open() async {
       await tester.tap(button('Instruments'));
       await tester.pumpAndSettle();
@@ -174,7 +178,10 @@ void main() {
       expect(picked, [const Duration(hours: 1)]);
       await choose(tester, 'Chart type', 'Area');
       expect(c.chartType, ChartType.area);
-      await choose(tester, 'Indicators', 'Exponential moving average');
+      await fromBar(tester, 'Indicators');
+      await tester.ensureVisible(row('Exponential moving average'));
+      await tester.tap(row('Exponential moving average'));
+      await tester.pumpAndSettle();
       expect(c.indexOfIndicator('ema_20_close'), isNonNegative);
       await tester.tap(button('Close'));
       await tester.pumpAndSettle();
@@ -311,6 +318,135 @@ void main() {
     expect(c.drawings.value.drawings, isEmpty);
     await choose(tester, 'More', 'Indicators');
     expect(find.byType(IndicatorPicker), findsOneWidget);
+  });
+
+  Finder wheel(String label) =>
+      find.descendant(of: button(label), matching: find.byType(UiWheel));
+  Future<void> turn(WidgetTester tester, String label, double by) async {
+    await tester.drag(wheel(label), Offset(0, -by));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('bottom bar: its order, and all of it on the screen',
+      (tester) async {
+    for (final (width, inBar) in [
+      (320.0, ['Undo']),
+      (360.0, ['Undo', 'Redo']),
+      (430.0, ['Undo', 'Redo', 'Indicators']),
+    ]) {
+      // Its letters are as wide as those of a real EURUSD.
+      await pump(tester, size: Size(width, 700), title: 'EUR');
+      var x = 0.0;
+      for (final b in [
+        'More', ...inBar, 'Drawing tools', 'Chart type', 'Timeframe', //
+        'Instruments',
+      ]) {
+        final r = tester.getRect(button(b));
+        expect(r.left, greaterThanOrEqualTo(x), reason: '$b $width');
+        x = r.right;
+      }
+      expect(tester.getRect(button('More')).left, 4);
+      expect(x, closeTo(width - 4, 1));
+      await tester.tap(button('More'));
+      await tester.pumpAndSettle();
+      for (final t in ['Undo', 'Redo', 'Indicators', 'Price scale', 'Light']) {
+        expect(row(t), inBar.contains(t) ? findsNothing : findsOneWidget,
+            reason: '$t $width');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('bottom bar: turning picks the next', (tester) async {
+    c.chartType = ChartType.bars;
+    await pump(tester, size: phone);
+    await turn(tester, 'Timeframe', 44);
+    expect(picked, [const Duration(hours: 1)]);
+    await turn(tester, 'Chart type', 44);
+    expect(c.chartType, ChartType.candles);
+    c.chartType = ChartType.columns;
+    await tester.pumpAndSettle();
+    await turn(tester, 'Chart type', -44);
+    expect(c.chartType, ChartType.baseline);
+  });
+
+  testWidgets('bottom bar: all drawing tools in one list', (tester) async {
+    await pump(tester, size: phone);
+    await tester.tap(button('Drawing tools'));
+    await tester.pumpAndSettle();
+    for (final b in [
+      'Pointer', 'Magnet: off', 'Keep drawing', 'Lock all drawings', //
+      'Hide all drawings', 'Object tree', 'Delete all drawings',
+    ]) {
+      expect(button(b), findsOneWidget, reason: b);
+    }
+    await tester.tap(button('Lock all drawings'));
+    await tester.pumpAndSettle();
+    expect(c.lockAll, isTrue);
+    expect(tester.widget<UiButton>(button('Lock all drawings')).selected, true);
+    expect(tester.widgetList(find.byType(UiRow)).length,
+        toolFamilies.expand((f) => f.tools).length);
+    await tester.ensureVisible(row('Ray'));
+    await tester.tap(row('Ray'));
+    await tester.pumpAndSettle();
+    expect(c.activeTool, 'ray');
+    expect(find.byType(UiPanelBody), findsNothing);
+    expect(tester.widget<UiButton>(button('Drawing tools')).selected, isTrue);
+    await tester.tap(button('Drawing tools'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Pointer'));
+    await tester.pumpAndSettle();
+    expect(c.activeTool, isNull);
+  });
+
+  testWidgets('the bar is at the bottom only where the top one does not fit',
+      (tester) async {
+    await pump(tester, title: 'A symbol with a long name');
+    final state = tester.state(find.byType(TradingChart));
+    for (final (size, bottom) in [
+      (wide, false),
+      (const Size(610, 900), true),
+      (const Size(768, 1024), false),
+      (const Size(610, 900), true),
+      (const Size(850, 390), true), // a phone on its side
+      (const Size(1000, 700), false),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(
+          find.byType(ChartBottomBar), bottom ? findsOneWidget : findsNothing,
+          reason: '$size');
+      expect(find.byType(ChartTopBar), bottom ? findsNothing : findsOneWidget,
+          reason: '$size');
+      expect(button('More'), bottom ? findsOneWidget : findsNothing,
+          reason: '$size');
+      expect(tester.state(find.byType(TradingChart)), same(state));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('bottom bar: huge letters, no title, a button of the app',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, size: const Size(320, 560));
+    expect(tester.takeException(), isNull);
+    expect(button('Instruments').hitTestable(), findsOneWidget);
+    await pumpUi(
+        tester,
+        ChartBottomBar(
+            controller: c,
+            prefs: ValueNotifier(const ChartUiPrefs()),
+            actions: [
+              UiButton(label: 'Mine', showLabel: true, onTap: () {}),
+            ]),
+        size: phone);
+    await tester.tap(button('More'));
+    await tester.pumpAndSettle();
+    expect(button('Mine'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('no list, no timeframes', (tester) async {

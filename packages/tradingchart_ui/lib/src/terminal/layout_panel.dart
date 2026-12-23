@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../basics.dart';
 import '../panel.dart';
 import '../ui_theme.dart';
+import '../wheel.dart';
 import 'layout.dart';
 import 'state.dart';
 
@@ -10,7 +11,8 @@ import 'state.dart';
 /// in their browsers too.
 int get maxChartsHere => uiIsTouch ? 3 : ChartLayout.maxCharts;
 
-/// Shows the current layout and opens the [LayoutPanel].
+/// Shows the current layout and opens the [LayoutPanel]. A row in the menu of
+/// the bottom bar.
 class LayoutButton extends StatelessWidget {
   const LayoutButton(
       {super.key,
@@ -25,14 +27,23 @@ class LayoutButton extends StatelessWidget {
   final ValueChanged<SyncSwitches> onSync;
 
   @override
-  Widget build(BuildContext context) => Builder(
-      builder: (context) => UiButton(
-          label: 'Layout',
-          onTap: () => showUiPanel<void>(context,
-              anchor: uiRectOf(context),
-              width: 430,
-              builder: (_) => LayoutPanel(this)),
-          child: _Picture(layout, UiColors.of(context).text)));
+  Widget build(BuildContext context) => Builder(builder: (context) {
+        final picture = _Picture(layout, UiColors.of(context).text);
+        void open() => showUiPanel<void>(context,
+            anchor: uiRectOf(context),
+            width: 430,
+            builder: (_) => LayoutPanel(this));
+        if (!AtBottom.of(context)) {
+          return UiButton(label: 'Layout', onTap: open, child: picture);
+        }
+        return UiRow(
+            label: 'Layout',
+            leading: picture,
+            onTap: () {
+              Navigator.pop(context);
+              open();
+            });
+      });
 }
 
 /// All layouts by number of charts, and what the charts have in common.
