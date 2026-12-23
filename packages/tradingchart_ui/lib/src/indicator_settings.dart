@@ -142,7 +142,8 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
     return words.isEmpty
         ? key
         : (words[0].toUpperCase() + words.substring(1)).replaceFirstMapped(
-            RegExp(r'^(Macd|Adx|Rsi|Rvi|Atr|Cmo)\b'), (m) => m[0]!.toUpperCase());
+            RegExp(r'^(Macd|Adx|Rsi|Rvi|Atr|Cmo)\b'),
+            (m) => m[0]!.toUpperCase());
   }
 
   /// The colour [key] as a button, for a line also with its width and type.
