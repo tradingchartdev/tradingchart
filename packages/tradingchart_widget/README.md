@@ -199,5 +199,16 @@ Extend `Indicator` (fill `out[plot][i]` from `fromIndex` onwards) and register i
 - `shift` draws a plot that many bars to the right, also past the last bar, or to the left.
 - `LinePlot(dots: true)` draws dots; `PlotFill.plots(..., colorBelow: ...)` changes colour where the lines cross.
 - `format` picks how values are written: like prices, compact (1.23K) or with 5 decimals.
+- `shapes` draws anything else, such as zones, marks and texts, with the shapes of the drawing tools:
+
+```dart
+/// A text above every bar on the screen that made a new high (kept in a hidden array).
+@override
+List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values, int from, int to) => [
+      for (var i = from; i <= to; i++)
+        if (values[0][i] == 1)
+          TextShape(space.toPixel((time: bars.time(i).toDouble(), price: bars.high(i))), 'High', size: 11),
+    ];
+```
 
 Live demo, guides and benchmarks: https://flutter.tradingchart.dev

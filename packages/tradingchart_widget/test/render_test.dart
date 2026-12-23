@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/src/render/overlay_painter.dart';
+import 'package:tradingchart_widget/src/render/scene.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'helpers.dart';
@@ -388,5 +389,45 @@ void main() {
     await tester.pump();
     await expectLater(find.byType(TradingChart),
         matchesGoldenFile('goldens/histogram_change.png'));
+  });
+
+  testWidgets('shapes of an indicator, clipped to its pane', (tester) async {
+    final c = await pump(tester, size: const Size(600, 400));
+    c
+      ..addIndicator(Zone(80, 105, 99, 101))
+      ..addIndicator(Osc())
+      ..moveIndicator('volume', newPane: true);
+    await tester.pump();
+    await expectLater(find.byType(TradingChart),
+        matchesGoldenFile('goldens/indicator_shapes.png'));
+  });
+
+  testWidgets('shapes: the bars on the screen, all values, no autoscale',
+      (tester) async {
+    final c = await pump(tester);
+    final box = tester.renderObject<RenderBox>(find.byType(TradingChart));
+    ChartScene scene() => ChartScene.compute(c, box.size);
+    final before = scene().main.price;
+    final zone = Zone(80, 105, 10, 900);
+    c.addIndicator(zone);
+    await tester.pump();
+    expect(scene().main.price.min, before.min);
+    expect(scene().main.price.max, before.max);
+    final range = scene().range!;
+    expect(
+        zone.asked, (from: range.first, to: range.last, bars: 120, values: 2));
+
+    zone.asked = null;
+    c.setIndicatorHidden('zone', true);
+    await tester.pump();
+    expect(zone.asked, isNull);
+
+    c
+      ..setIndicatorHidden('zone', false)
+      ..setReplayTime(c.bars.time(90).toInt());
+    await tester.pump();
+    expect(zone.asked!.bars, c.bars.length);
+    expect(zone.asked!.bars, lessThan(120));
+    expect(zone.asked!.to, lessThan(c.bars.length));
   });
 }

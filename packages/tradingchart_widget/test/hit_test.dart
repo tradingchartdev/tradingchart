@@ -141,6 +141,24 @@ void main() {
     expect(menus, [sma.id, 'chart', sma.id, 'line']);
   });
 
+  testWidgets('shapes of an indicator: inside a box, under its lines',
+      (tester) async {
+    await pump(tester);
+    final sma = Sma(5);
+    c
+      ..addIndicator(sma)
+      ..addIndicator(Zone(170, 190, 98, 107));
+    c.setScale('main', c.panes.panes.first.scale.manual(90, 110));
+    await tester.pump();
+    expect(await twice(tester, at(tester, 173, 106)), ['zone']);
+    expect(await twice(tester, at(tester, 160, 106)), isEmpty);
+    expect(await twice(tester, at(tester, 180, 100.1)), [sma.id],
+        reason: 'a line in a zone is easier to miss than the zone');
+    c.setIndicatorHidden('zone', true);
+    await tester.pump();
+    expect(await twice(tester, at(tester, 173, 106)), isEmpty);
+  });
+
   testWidgets('drawings; a double click that ends one opens nothing',
       (tester) async {
     await pump(tester);

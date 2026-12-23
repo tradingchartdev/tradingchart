@@ -224,6 +224,10 @@ class SeriesPainter extends CustomPainter {
       }
       _dashes(canvas, _buffer, l.color, l.width, l.dash);
     }
+    final shapes = scene.shapesOf(controller, pane, k, formatPrice);
+    if (shapes.isNotEmpty) {
+      _shapes.paint(canvas, shapes, ind.shapeStyle, pane.plot);
+    }
   }
 
   void _vertices(Canvas canvas, FloatBuffer b, int color) {

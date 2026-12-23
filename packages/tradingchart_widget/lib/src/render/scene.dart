@@ -269,7 +269,7 @@ final class ChartScene {
   /// Time/price to pixels in [pane]. [format]: the main pane's prices as
   /// text; other panes write values in their own format.
   PaneSpace space(TradingChartController c, PaneScene pane,
-      [PriceFormatter? format]) {
+      [PriceFormatter? format, PriceScale? scale]) {
     final interval = c.interval?.inMilliseconds.toDouble();
     final text = pane.isMain
         ? format
@@ -279,15 +279,25 @@ final class ChartScene {
             bars: c.bars,
             viewport: viewport,
             width: frame.plotWidth,
-            scale: pane.price,
+            scale: scale ?? pane.price,
             interval: interval)
         : PaneSpace(
             bars: c.bars,
             viewport: viewport,
             width: frame.plotWidth,
-            scale: pane.price,
+            scale: scale ?? pane.price,
             interval: interval,
             formatPrice: text);
+  }
+
+  /// The shapes of indicator [k] of [pane], for the bars on the screen.
+  List<Shape> shapesOf(TradingChartController c, PaneScene pane, int k,
+      [PriceFormatter? format]) {
+    final r = range;
+    return r == null
+        ? const []
+        : c.indicatorShapes(
+            k, space(c, pane, format, pane.scaleOf(k)), r.first, r.last);
   }
 
   /// Centre x (box coordinates) of bar [i].

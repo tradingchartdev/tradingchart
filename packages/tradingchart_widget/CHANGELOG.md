@@ -1,3 +1,7 @@
+## 0.3.8
+
+- Indicators can draw zones, marks and texts besides their lines: override `Indicator.shapes`. They are clipped to the pane, leave the automatic scale alone, and a click on one finds its indicator.
+
 ## 0.3.7
 
 - A scale can be locked, on the prices and in every indicator pane: `TradingChartController.lockScale`. Dragging, stretching and a double tap then leave it alone, and a padlock beside the title unlocks it.

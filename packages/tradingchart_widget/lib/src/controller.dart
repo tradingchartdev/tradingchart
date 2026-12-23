@@ -201,6 +201,13 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
             in _active[k].out.take(_active[k].indicator.plots.length))
           Float64List.sublistView(values, 0, bars.length)
       ];
+
+  /// What indicator [k] draws besides its plots, for bars [from] to [to].
+  List<Shape> indicatorShapes(int k, PaneSpace space, int from, int to) {
+    final a = _active[k];
+    return a.indicator.shapes(space, bars, a.out, from, to);
+  }
+
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
 
   /// Replaces all bars and scrolls to the last one.

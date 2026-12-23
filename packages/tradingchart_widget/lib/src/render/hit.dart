@@ -75,7 +75,15 @@ enum HitKind { series, indicator, compared }
       }
     }
   }
-  return indicator(true);
+  final under = indicator(true);
+  if (under != null) return under;
+  // Last: a zone must not hide the thinner things in it.
+  for (final k in pane.indicators.reversed) {
+    if (hitTest(scene.shapesOf(c, pane, k), (x: at.dx, y: at.dy), tolerance)) {
+      return (kind: HitKind.indicator, id: c.indicatorAt(k).id);
+    }
+  }
+  return null;
 }
 
 /// Whether something with a y for every bar is near [at]. NaN: a gap.

@@ -301,3 +301,57 @@ Anchor anchorAt(TradingChartController c, Offset p,
   final scene = ChartScene.compute(c, size);
   return scene.space(c, scene.panes[pane]).toAnchor((x: p.dx, y: p.dy));
 }
+
+/// A filled box from bar [first] to [last] between two prices, with a line
+/// along its top and a text; its corners come from hidden arrays.
+final class Zone extends Indicator {
+  Zone(this.first, this.last, this.low, this.high,
+      {this.placement = IndicatorPlacement.overlay});
+
+  final int first, last;
+  final double low, high;
+  @override
+  final IndicatorPlacement placement;
+
+  /// What the last call of [shapes] got.
+  ({int from, int to, int bars, int values})? asked;
+
+  @override
+  String get id => 'zone';
+  @override
+  String get title => 'Zone';
+  @override
+  List<PlotSpec> get plots => const [];
+  @override
+  int get hiddenCount => 2;
+  @override
+  DrawingStyle get shapeStyle =>
+      const DrawingStyle(lineWidth: 2, dash: LineDash.dashed);
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = low;
+      out[1][i] = high;
+    }
+  }
+
+  @override
+  List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
+      int from, int to) {
+    asked = (from: from, to: to, bars: bars.length, values: values.length);
+    if (first >= bars.length) return const [];
+    Pt at(int i, double price) => space
+        .toPixel((time: bars.timeAt(i + 0.0, space.interval), price: price));
+    final a = at(first, values[1][first]), b = at(last, values[0][first]);
+    return [
+      FillShape([a, (x: b.x, y: a.y), b, (x: a.x, y: b.y)], color: 0x554C8DF6),
+      Segment(a, (x: b.x, y: a.y), color: 0xFFE5484D),
+      TextShape((x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), 'Zone',
+          size: 12, color: 0xFFFFFFFF),
+    ];
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'zone'};
+}
