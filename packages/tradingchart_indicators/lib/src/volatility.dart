@@ -223,7 +223,7 @@ final class StandardDeviation extends CatalogIndicator {
   IndicatorPlacement get placement => IndicatorPlacement.pane;
 
   @override
-  ValueFormat get format => ValueFormat.fine;
+  ValueFormat get format => ValueFormat.price;
 
   @override
   late final List<PlotSpec> plots = [

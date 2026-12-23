@@ -169,7 +169,7 @@ final class Gator extends _Mouth {
   IndicatorPlacement get placement => IndicatorPlacement.pane;
 
   @override
-  ValueFormat get format => ValueFormat.fine;
+  ValueFormat get format => ValueFormat.price;
 
   // Each side ends where the line that is drawn less far to the right does.
   late final int _upper = math.min(jawShift, teethShift);
@@ -318,7 +318,7 @@ final class AcceleratorOscillator extends CatalogIndicator {
   IndicatorPlacement get placement => IndicatorPlacement.pane;
 
   @override
-  ValueFormat get format => ValueFormat.fine;
+  ValueFormat get format => ValueFormat.price;
 
   @override
   late final List<PlotSpec> plots = [

@@ -888,7 +888,7 @@ sealed class _Power extends _Oscillator {
       {'period': period, 'upColor': upColor, 'downColor': downColor};
 
   @override
-  ValueFormat get format => ValueFormat.fine;
+  ValueFormat get format => ValueFormat.price;
 
   @override
   late final List<PlotSpec> plots = [
@@ -1133,7 +1133,7 @@ final class Osma extends _Oscillator {
   String get title => 'OsMA $fast $slow $signal';
 
   @override
-  ValueFormat get format => ValueFormat.fine;
+  ValueFormat get format => ValueFormat.price;
 
   @override
   Map<String, Object> get inputs => {
