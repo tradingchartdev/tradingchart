@@ -26,6 +26,7 @@ final class Segment extends Shape {
       {this.extendStart = false,
       this.extendEnd = false,
       this.dash,
+      this.width,
       super.color});
 
   final Pt a;
@@ -35,6 +36,9 @@ final class Segment extends Shape {
 
   /// Replaces the style's dash.
   final LineDash? dash;
+
+  /// Replaces the style's line width.
+  final double? width;
 }
 
 /// Points joined by lines.

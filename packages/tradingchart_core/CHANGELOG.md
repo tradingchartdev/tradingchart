@@ -1,6 +1,7 @@
 ## 0.3.7
 
 - `Indicator.shapes` and `shapeStyle`: an indicator can draw zones, marks and texts with the shapes of the drawing tools.
+- `Segment.width`: a line of a shape with its own thickness.
 
 ## 0.3.6
 

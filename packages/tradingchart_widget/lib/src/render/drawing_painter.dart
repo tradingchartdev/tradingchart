@@ -134,11 +134,11 @@ final class ShapePainter {
         box.bottom < area.top) {
       return;
     }
-    _stroke.strokeWidth = style.lineWidth;
     _lines.clear();
     for (final s in drawableShapes(shapes)) {
       if (s is! FillShape && s is! TextShape) {
-        _color(canvas, s.color ?? style.lineColor);
+        final width = s is Segment ? s.width : null;
+        _pen(canvas, s.color ?? style.lineColor, width ?? style.lineWidth);
       }
       switch (s) {
         case FillShape(:final points):
@@ -205,12 +205,14 @@ final class ShapePainter {
   static Path _path(List<Pt> points, bool close) =>
       Path()..addPolygon([for (final p in points) Offset(p.x, p.y)], close);
 
-  /// Lines collect until the colour changes, then go out in one call.
-  void _color(Canvas canvas, int argb) {
+  /// Lines collect until the colour or width changes, then go out in one call.
+  void _pen(Canvas canvas, int argb, double width) {
     final color = Color(argb);
-    if (_stroke.color == color) return;
+    if (_stroke.color == color && _stroke.strokeWidth == width) return;
     _flush(canvas);
-    _stroke.color = color;
+    _stroke
+      ..color = color
+      ..strokeWidth = width;
   }
 
   void _flush(Canvas canvas) {

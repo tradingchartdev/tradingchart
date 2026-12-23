@@ -347,6 +347,8 @@ final class Zone extends Indicator {
     return [
       FillShape([a, (x: b.x, y: a.y), b, (x: a.x, y: b.y)], color: 0x554C8DF6),
       Segment(a, (x: b.x, y: a.y), color: 0xFFE5484D),
+      Segment((x: a.x, y: b.y), b,
+          color: 0xFFE5484D, width: 6, dash: LineDash.solid),
       TextShape((x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), 'Zone',
           size: 12, color: 0xFFFFFFFF),
     ];
