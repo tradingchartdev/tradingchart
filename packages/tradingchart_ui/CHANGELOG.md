@@ -1,11 +1,8 @@
-## 0.7.5
+## 0.7.4
 
 - Layouts with names: new, copy, rename, delete, and a list with search. Each has its own charts, indicators and drawings. What users had before becomes their first layout.
 - `TradingTerminal.watchlistDrawer`: your own part under the watchlist, such as news or a calendar, with a height the user drags.
 - `TradingTerminal.watchlistFooter`: your own logo, link or anything else under the watchlist.
-
-## 0.7.4
-
 - Indicator settings: colour, thickness and line type for every line, every level and each band, and the colour of shaded areas.
 - Chart settings, Canvas: a period separator with its own colour, thickness and line type.
 - Colours: a table of 80, and own colours from a colour wheel that are kept. The field for a colour code is gone.
