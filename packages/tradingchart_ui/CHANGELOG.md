@@ -5,6 +5,7 @@
 - New: `ChartBottomBar`, `UiWheel`, `showDrawingTools`, `TradingChartScaffold.symbolBuilder`, `ChartTopBar.onFits`, `WatchlistPanel.onSearch` and `UiMenu.more`. `actions` are in the menu of the bottom bar.
 - Touch: the crosshair shows after a long press, until the next tap (tradingchart_widget 0.3.4).
 - A shared crosshair also has its horizontal line, at the same price, in charts of the same symbol.
+- `TradingTerminal.chartOverlay`: your own buttons, logo or anything else over each chart. It gets the chart and its symbol.
 - Bars of a day or more are labelled with their trading day, the same in every time zone (tradingchart_widget 0.3.4).
 
 ## 0.7.1

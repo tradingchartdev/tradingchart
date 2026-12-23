@@ -96,6 +96,10 @@ class TradingChart extends StatefulWidget {
   /// first press on the chart does.
   final bool autofocus;
 
+  /// The room its price and time axes take.
+  static const axisInsets = EdgeInsets.only(
+      right: ChartFrame.priceAxisWidth, bottom: ChartFrame.timeAxisHeight);
+
   @override
   State<TradingChart> createState() => TradingChartState();
 }

@@ -33,6 +33,11 @@ import 'sync.dart';
 import 'timeframes.dart';
 import 'watchlist.dart';
 
+/// What an app shows over a chart: [symbol] is what it is about, null until
+/// that is known.
+typedef ChartOverlayBuilder = Widget Function(
+    BuildContext context, TradingChartController chart, SymbolInfo? symbol);
+
 /// A complete trading screen for a [SymbolSource]: up to
 /// [ChartLayout.maxCharts] charts, symbol search, watchlists and timeframes.
 /// It loads the bars, follows live prices and keeps what the user sets up in
@@ -55,6 +60,7 @@ class TradingTerminal extends StatefulWidget {
     this.timeZoneOffset = Duration.zero,
     this.clock = DateTime.now,
     this.logoBuilder,
+    this.chartOverlay,
     this.onError,
   });
 
@@ -94,6 +100,11 @@ class TradingTerminal extends StatefulWidget {
 
   /// Pictures for symbols. Default: their first letter.
   final LogoBuilder? logoBuilder;
+
+  /// The app's own things over every chart, such as buttons or a logo, clear
+  /// of its axes. Where it is empty the chart gets the touches: place them
+  /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
+  final ChartOverlayBuilder? chartOverlay;
 
   /// Hears of failed requests, broken streams and saved data that could not
   /// be read or written. The user sees what matters to them. Default: they
@@ -897,21 +908,29 @@ class _TradingTerminalState extends State<TradingTerminal> {
                 _replay.picking ? (time) => _replay.picked(c, time) : null,
             onDrawingsChanged: (set) => _drawingsChanged(c, set),
             clock: widget.clock,
-            overlay: UiSelect(
-              listenable: _replay,
-              select: () => (_replay.isReaching(c), _replay.isOut(c)),
-              builder: (_, at) => _Status(
-                  status: at.$1
-                      ? LoadStatus.loading
-                      : c.noSymbol ?? c.loader.status,
-                  isOut: at.$2,
-                  name: c.noSymbol == null
-                      ? c.loader.symbol?.name ?? ''
-                      : state.charts[c.index].symbol ?? '',
-                  onRetry: () => c.noSymbol == null
-                      ? c.loader.open(c.loader.symbol!, c.loader.timeframe!)
-                      : _first([c])),
-            ),
+            overlay: Stack(fit: StackFit.expand, children: [
+              if (widget.chartOverlay case final build?)
+                Padding(
+                    padding: TradingChart.axisInsets,
+                    child: Builder(
+                        builder: (context) =>
+                            build(context, c.controller, c.loader.symbol))),
+              UiSelect(
+                listenable: _replay,
+                select: () => (_replay.isReaching(c), _replay.isOut(c)),
+                builder: (_, at) => _Status(
+                    status: at.$1
+                        ? LoadStatus.loading
+                        : c.noSymbol ?? c.loader.status,
+                    isOut: at.$2,
+                    name: c.noSymbol == null
+                        ? c.loader.symbol?.name ?? ''
+                        : state.charts[c.index].symbol ?? '',
+                    onRetry: () => c.noSymbol == null
+                        ? c.loader.open(c.loader.symbol!, c.loader.timeframe!)
+                        : _first([c])),
+              ),
+            ]),
           ),
         ),
         // On top: it hears a press before the chart, which then finds the

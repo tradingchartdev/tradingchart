@@ -516,6 +516,39 @@ void main() {
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));
 
+  testDesktop('the app puts its own things over each chart', (tester) async {
+    t.save('c1,1', five);
+    final pressed = <(String?, TradingChartController)>[];
+    await t.open(tester, null,
+        chartOverlay: (context, c, symbol) => Stack(children: [
+              Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: UiButton(
+                      label: 'Buy ${symbol?.id}',
+                      showLabel: true,
+                      onTap: () => pressed.add((symbol?.id, c)))),
+              const Align(
+                  alignment: Alignment.bottomRight,
+                  child: SizedBox(key: ValueKey('corner'), width: 9, height: 9))
+            ]));
+    // Clear of the axes.
+    final chart = tester.getRect(find.byType(TradingChart).first);
+    expect(
+        tester.getRect(find.byKey(const ValueKey('corner')).first).bottomRight,
+        TradingChart.axisInsets.deflateRect(chart).bottomRight);
+    final view = t.chart(tester, 1).viewport.value;
+    await tester.tap(button('Buy BBB'));
+    await settle(tester);
+    expect(pressed, [('BBB', t.chart(tester, 1))]);
+    expect(t.scaffold(tester).title, 'BBB', reason: 'its chart is active now');
+    expect(t.chart(tester, 1).viewport.value, view);
+    // Where it is empty the chart gets the touches.
+    await tester.dragFrom(t.middle(tester, 1), const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(t.chart(tester, 1).viewport.value, isNot(view));
+  });
+
   testWidgets('phone: another chart takes the crosshair away', (tester) async {
     t.save('r1,1', five);
     await t.open(tester, null, size: phone);

@@ -104,6 +104,22 @@ TradingTerminal(
 first shown, so your source gets up to 5 requests at once. A `controller` of your own is the first
 chart's.
 
+### Your own buttons and logo
+
+`actions` are your buttons in the top bar, or in the menu of the bottom bar. `chartOverlay` puts
+anything over each chart and gets the chart and its symbol. Where it is empty the chart gets the touches.
+
+```dart
+TradingTerminal(
+  source: source,
+  actions: [UiButton(label: 'Account', icon: UiIcons.gear, onTap: openAccount)],
+  chartOverlay: (context, chart, symbol) => Align(
+    alignment: Alignment.bottomLeft,
+    child: IgnorePointer(child: Image.asset('assets/logo.png', height: 24)),
+  ),
+);
+```
+
 ### Bar replay
 
 The replay button in the top bar asks for a bar to start from; "Go to date" takes a date and time instead.
