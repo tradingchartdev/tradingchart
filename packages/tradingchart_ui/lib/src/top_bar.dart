@@ -214,6 +214,14 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
             final open => () => open(context),
           }));
 
+  static UiMenuItem _menuItem(BuildContext context, _Tool t) =>
+      UiMenuItem(t.label,
+          icon: t.icon,
+          onTap: switch (t.onTap) {
+            null => null,
+            final open => () => open(context),
+          });
+
   /// A part whose width only the layout knows.
   Widget _measured(int place, List<Widget> children) => _Measured(
       onWidth: (w) {
@@ -292,13 +300,7 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
           icon: UiIcons.more,
           onTap: (context) => showUiMenu(context, items: [
                 for (final t in tools)
-                  if (!shown.containsKey(t.label))
-                    UiMenuItem(t.label,
-                        icon: t.icon,
-                        onTap: switch (t.onTap) {
-                          null => null,
-                          final open => () => open(context),
-                        }),
+                  if (!shown.containsKey(t.label)) _menuItem(context, t),
                 // Not in the bar: the drawing toolbar has it too.
                 UiMenuItem('Object tree',
                     icon: UiIcons.tree,
@@ -432,12 +434,7 @@ class _ChartBottomBarState extends _ChartTopBarState<ChartBottomBar> {
           builder: (_) => AtBottom(
                 child: UiMenu(items: [
                   for (final t in tools)
-                    UiMenuItem(t.label,
-                        icon: t.icon,
-                        onTap: switch (t.onTap) {
-                          null => null,
-                          final open => () => open(context),
-                        }),
+                    _ChartTopBarState._menuItem(context, t),
                   if (widget.onTitle case final f?
                       when widget.onInstruments != null)
                     UiMenuItem('Symbol search', icon: UiIcons.search, onTap: f),

@@ -1,22 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
-import '../basics.dart';
 import '../chart_area.dart';
 import '../chart_settings.dart';
-import '../icons.dart';
 import '../scaffold.dart';
 import '../time_zones.dart';
 import '../tools.dart';
 import '../ui_select.dart';
 import '../ui_theme.dart';
 import 'cell.dart';
+import 'chart_parts.dart';
 import 'compare.dart';
 import 'drawings.dart';
 import 'layout.dart';
@@ -139,13 +137,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
   /// Symbols by id, for the recent ones.
   final _infos = <String, SymbolInfo>{};
 
-  /// Drawings on the price by symbol id, and those in indicator panes by
-  /// chart and symbol id. Also those that are not written yet.
-  final _price = <String, DrawingSet>{};
-  final _panes = <(int, String), DrawingSet>{};
-
-  /// Drawings that are being read, by their key.
-  final _reading = <String, Future<void>>{};
+  late final _drawings = DrawingStore(
+      _saver,
+      (key) => _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
+          .then((all) => mounted ? all : null),
+      () => _cells);
 
   /// Below the scaffold's theme, where panels can be opened.
   final _inside = GlobalKey();
@@ -552,91 +548,6 @@ class _TradingTerminalState extends State<TradingTerminal> {
         .whenComplete(() => _choosing = false);
   }
 
-  // Drawings.
-
-  /// Reads [key], once at a time, and shows what comes in the charts of [id],
-  /// or in chart [only] of them.
-  Future<void> _readDrawings(
-          String key, String id, void Function(DrawingSet) add, {int? only}) =>
-      _reading[key] ??=
-          _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
-              .then((all) {
-        if (all == null || !mounted) return;
-        add(all);
-        for (final c in _cells) {
-          if (c.drawn == id && (only ?? c.index) == c.index) {
-            c.controller.setDrawings(_drawingsOf(c.index, id));
-          }
-        }
-      }).whenComplete(() {
-        _reading.remove(key); // not returned: it would wait for itself
-      });
-
-  /// What is saved, and what was drawn before it could be read.
-  static DrawingSet _joined(DrawingSet saved, DrawingSet? drawn) =>
-      drawn == null ? saved : joinDrawings(saved, drawn);
-
-  /// Reads what chart [c] shows of symbol [id], unless it is there.
-  Future<void> _needDrawings(ChartCell c, String id) {
-    final key = 'drawings/$id', own = 'paneDrawings/${c.index}/$id';
-    return Future.wait([
-      if (!_price.containsKey(id) || _saver.isUnread(key))
-        _readDrawings(key, id, (all) {
-          final parts = splitDrawings(all);
-          if (_price.containsKey(id)) {
-            _saver.save(key, () => _drawingsOf(0, id).toJson());
-          }
-          _price[id] = _joined(parts.price, _price[id]);
-          _panes[(0, id)] = _joined(parts.panes, _panes[(0, id)]);
-        }),
-      if (c.index > 0 &&
-          (!_panes.containsKey((c.index, id)) || _saver.isUnread(own)))
-        _readDrawings(own, id, (all) {
-          final at = (c.index, id);
-          if (_panes.containsKey(at)) {
-            _saver.save(own, () => _panes[at]!.toJson());
-          }
-          _panes[at] = _joined(splitDrawings(all).panes, _panes[at]);
-        }, only: c.index),
-    ]);
-  }
-
-  DrawingSet _drawingsOf(int chart, String id) => joinDrawings(
-      _price[id] ?? const DrawingSet(),
-      _panes[(chart, id)] ?? const DrawingSet());
-
-  static bool _same(DrawingSet a, DrawingSet b) {
-    final x = a.drawings, y = b.drawings;
-    var same = x.length == y.length;
-    for (var i = 0; same && i < x.length; i++) {
-      same = identical(x[i], y[i]);
-    }
-    return same;
-  }
-
-  void _drawingsChanged(ChartCell c, DrawingSet set) {
-    final id = c.drawn;
-    if (id == null) return;
-    final before = splitDrawings(_drawingsOf(c.index, id));
-    final now = splitDrawings(set);
-    _price[id] = now.price;
-    _panes[(c.index, id)] = now.panes;
-    final shared = !_same(before.price, now.price);
-    if (shared || c.index == 0) {
-      _saver.save('drawings/$id', () => _drawingsOf(0, id).toJson());
-    }
-    if (c.index > 0 && !_same(before.panes, now.panes)) {
-      _saver.save(
-          'paneDrawings/${c.index}/$id', () => _panes[(c.index, id)]!.toJson());
-    }
-    if (!shared) return;
-    for (final other in _cells) {
-      if (other != c && other.drawn == id) {
-        other.controller.setDrawings(_drawingsOf(other.index, id));
-      }
-    }
-  }
-
   // Symbols.
 
   /// Opens the symbols of [cells]. For one the source does not know: the
@@ -714,12 +625,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
   Future<void> _open(ChartCell c, SymbolInfo s) async {
     final run = ++c.run; // another one may be on its way
     if (s == c.loader.symbol && c.loader.status != LoadStatus.failed) return;
-    await _needDrawings(c, s.id);
+    await _drawings.need(c, s.id);
     if (run != c.run) return;
     c
       ..drawn = s.id
       ..noSymbol = null
-      ..controller.setDrawings(_drawingsOf(c.index, s.id));
+      ..controller.setDrawings(_drawings.of(c.index, s.id));
     final setup = _state!.charts[c.index], t = _timeframe(setup);
     if (t != setup.timeframe) {
       _set(_state!.withChart(c.index, setup.copyWith(timeframe: t)));
@@ -862,7 +773,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     });
     return Column(key: _inside, children: [
       if (_turns)
-        _ChartTabs(names: [
+        ChartTabs(names: [
           for (final c in _cells)
             c.loader.symbol?.name ?? state.charts[c.index].symbol ?? ''
         ], active: state.active, onTap: (i) => _activate(i, focus: true)),
@@ -880,7 +791,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   Widget _chart(BuildContext context, ChartCell c, {required bool header}) {
     final state = _state!, active = c.index == state.active;
-    final height = header ? _ChartHeader.heightOf(context) : 0.0;
+    final height = header ? ChartHeader.heightOf(context) : 0.0;
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -906,7 +817,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onSettings: _settings,
             onPickBar:
                 _replay.picking ? (time) => _replay.picked(c, time) : null,
-            onDrawingsChanged: (set) => _drawingsChanged(c, set),
+            onDrawingsChanged: (set) => _drawings.changed(c, set),
             clock: widget.clock,
             overlay: Stack(fit: StackFit.expand, children: [
               if (widget.chartOverlay case final build?)
@@ -918,7 +829,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
               UiSelect(
                 listenable: _replay,
                 select: () => (_replay.isReaching(c), _replay.isOut(c)),
-                builder: (_, at) => _Status(
+                builder: (_, at) => StatusSign(
                     status: at.$1
                         ? LoadStatus.loading
                         : c.noSymbol ?? c.loader.status,
@@ -956,7 +867,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             right: 0,
             top: 0,
             height: height,
-            child: _ChartHeader(
+            child: ChartHeader(
                 name:
                     c.loader.symbol?.name ?? state.charts[c.index].symbol ?? '',
                 timeframe:
@@ -1043,260 +954,6 @@ class _TradingTerminalState extends State<TradingTerminal> {
               onSync: _setSync),
           ...widget.actions,
         ],
-      ),
-    );
-  }
-}
-
-/// The line over one of several charts: what it shows, and a button to make it
-/// fill the screen.
-class _ChartHeader extends StatelessWidget {
-  const _ChartHeader(
-      {required this.name,
-      required this.timeframe,
-      required this.active,
-      required this.maximized,
-      required this.onTap,
-      required this.onMaximize});
-
-  final String name;
-  final String timeframe;
-  final bool active;
-  final bool maximized;
-  final VoidCallback onTap;
-  final VoidCallback onMaximize;
-
-  static const _font = 12.0;
-
-  static double heightOf(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(_font).ceilToDouble() +
-      (uiIsTouch ? 18 : 10);
-  static double get _button => uiIsTouch ? 44 : 28;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = UiColors.of(context);
-    final label = uiTr(context, maximized ? 'Show all charts' : 'Maximize');
-    return Stack(fit: StackFit.expand, children: [
-      Semantics(
-        button: true,
-        selected: active,
-        label: '$name $timeframe',
-        onTap: onTap,
-        excludeSemantics: true,
-        child: UiPressable(
-          onTap: onTap,
-          builder: (_, hot) => Container(
-            color: hot ? c.panel : c.background,
-            alignment: Alignment.centerLeft,
-            padding: EdgeInsets.only(left: 8, right: _button),
-            child: Text('$name  $timeframe',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: _font, color: active ? c.accent : c.faint)),
-          ),
-        ),
-      ),
-      if (active)
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          child: UiTooltip(
-            label,
-            child: Semantics(
-              button: true,
-              label: label,
-              onTap: onMaximize,
-              excludeSemantics: true,
-              child: UiPressable(
-                key: const ValueKey('maximize'),
-                onTap: onMaximize,
-                builder: (_, hot) => Container(
-                  width: _button,
-                  color: hot ? c.hover : null,
-                  alignment: Alignment.center,
-                  child: UiIcon(maximized ? UiIcons.restore : UiIcons.maximize,
-                      size: 14, color: c.text),
-                ),
-              ),
-            ),
-          ),
-        ),
-    ]);
-  }
-}
-
-/// While the charts take turns: a button for each.
-class _ChartTabs extends StatefulWidget {
-  const _ChartTabs(
-      {required this.names, required this.active, required this.onTap});
-
-  final List<String> names;
-  final int active;
-  final ValueChanged<int> onTap;
-
-  @override
-  State<_ChartTabs> createState() => _ChartTabsState();
-}
-
-class _ChartTabsState extends State<_ChartTabs> {
-  final _current = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    _reveal();
-  }
-
-  @override
-  void didUpdateWidget(_ChartTabs old) {
-    super.didUpdateWidget(old);
-    if (old.active != widget.active) _reveal();
-  }
-
-  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        final context = _current.currentContext;
-        if (context != null) Scrollable.ensureVisible(context, alignment: 0.5);
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = UiColors.of(context);
-    return DecoratedBox(
-      decoration:
-          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
-      child: SizedBox(
-        width: double.infinity,
-        height: math.max(44, MediaQuery.textScalerOf(context).scale(26)),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final (i, name) in widget.names.indexed)
-              KeyedSubtree(
-                key: i == widget.active ? _current : null,
-                child: Semantics(
-                  key: ValueKey('chart ${i + 1}'),
-                  button: true,
-                  selected: i == widget.active,
-                  label: '${i + 1} $name',
-                  onTap: () => widget.onTap(i),
-                  excludeSemantics: true,
-                  child: UiPressable(
-                    onTap: () => widget.onTap(i),
-                    builder: (_, hot) => Container(
-                      color: hot ? c.hover : null,
-                      constraints: const BoxConstraints(minWidth: 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      child: Text('${i + 1} $name',
-                          style: TextStyle(
-                              color: i == widget.active ? c.accent : c.text)),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// Says over the chart why there are no bars.
-class _Status extends StatefulWidget {
-  const _Status(
-      {required this.status,
-      required this.isOut,
-      required this.name,
-      required this.onRetry});
-
-  final LoadStatus status;
-
-  /// A replay is at a moment before its first bar.
-  final bool isOut;
-  final String name;
-  final VoidCallback onRetry;
-
-  @override
-  State<_Status> createState() => _StatusState();
-}
-
-class _StatusState extends State<_Status> {
-  Timer? _timer;
-
-  /// Quick loads show no sign, so switching does not flicker.
-  bool _slow = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _wait();
-  }
-
-  @override
-  void didUpdateWidget(_Status old) {
-    super.didUpdateWidget(old);
-    if (old.status != widget.status || old.name != widget.name) _wait();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _wait() {
-    _timer?.cancel();
-    _slow = false;
-    if (widget.status != LoadStatus.loading) return;
-    _timer = Timer(
-        const Duration(milliseconds: 300), () => setState(() => _slow = true));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = switch (widget.status) {
-      LoadStatus.loading when _slow => uiTr(context, 'Loading'),
-      LoadStatus.failed =>
-        '${uiTr(context, 'Could not load')} ${widget.name}'.trim(),
-      LoadStatus.empty => uiTr(context, 'No data'),
-      LoadStatus.ready when widget.isOut =>
-        uiTr(context, 'No bars at this moment'),
-      _ => null,
-    };
-    if (text == null) return const SizedBox();
-    final c = UiColors.of(context);
-    final failed = widget.status == LoadStatus.failed;
-    return IgnorePointer(
-      ignoring: !failed,
-      child: Center(
-        // Small charts show it smaller.
-        child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 280),
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                  color: c.panel,
-                  border: Border.all(color: c.border),
-                  borderRadius: BorderRadius.circular(8)),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Semantics(
-                    liveRegion: true,
-                    child: Text(text, textAlign: TextAlign.center)),
-                if (failed) ...[
-                  const SizedBox(height: 10),
-                  UiButton(
-                      label: 'Retry',
-                      showLabel: true,
-                      primary: true,
-                      onTap: widget.onRetry),
-                ],
-              ]),
-            )),
       ),
     );
   }

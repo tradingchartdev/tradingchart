@@ -24,8 +24,9 @@ extension BarTimes on BarData {
   int countUntil(num time) {
     final b = this;
     // Drawings ask thousands of times per frame: read the list itself.
-    if (b is BarSeries)
+    if (b is BarSeries) {
       return _countUntil(b._cols[0], b._start, b._length, time);
+    }
     var lo = 0, hi = length;
     while (lo < hi) {
       final mid = (lo + hi) >> 1;
