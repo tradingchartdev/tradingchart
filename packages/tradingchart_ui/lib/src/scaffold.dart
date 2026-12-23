@@ -7,6 +7,7 @@ import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'chart_area.dart';
+import 'context_menu.dart';
 import 'drawing_toolbar.dart';
 import 'indicator_picker.dart';
 import 'object_tree.dart';
@@ -41,6 +42,8 @@ class TradingChartScaffold extends StatefulWidget {
     this.leftBuilder,
     this.leftWidth = 260,
     this.overlay,
+    this.drawingMenu,
+    this.indicatorMenu,
     this.bodyBuilder,
     this.families = toolFamilies,
     this.indicators,
@@ -110,6 +113,14 @@ class TradingChartScaffold extends StatefulWidget {
   /// Lies over the chart, such as a message while there are no bars. Where it
   /// is empty the chart gets the touches.
   final Widget? overlay;
+
+  /// The app's own items at the top of a drawing's menu. The chart's right
+  /// click and long press use it; give it to your [ChartArea]s with
+  /// [bodyBuilder].
+  final DrawingMenuBuilder? drawingMenu;
+
+  /// The same for the menu of an indicator.
+  final IndicatorMenuBuilder? indicatorMenu;
 
   /// In place of the chart, such as several [ChartArea]s. What is meant for
   /// the chart alone ([overlay], [onNeedHistory], [clock] and so on) goes to
@@ -343,6 +354,8 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 controller: _c,
                 registry: widget.registry,
                 overlay: widget.overlay,
+                drawingMenu: widget.drawingMenu,
+                indicatorMenu: widget.indicatorMenu,
                 timeZoneOffset: widget.timeZoneOffset,
                 onNeedHistory: widget.onNeedHistory,
                 priceFormatter: widget.priceFormatter,
@@ -359,7 +372,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               PlacingBar(controller: _c),
               DrawingStyleBar(
-                  controller: _c, timeZoneOffset: widget.timeZoneOffset),
+                  controller: _c,
+                  timeZoneOffset: widget.timeZoneOffset,
+                  drawingMenu: widget.drawingMenu),
             ]),
           ),
         ),

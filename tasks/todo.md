@@ -38,3 +38,8 @@
 - [x] 2 Template, visual order, visibility on intervals, object tree, clone, copy and paste
 - [x] 3 Tests, README, changelog
 - [x] 4 Site
+
+# tradingchart - open slots in the menus (widget 0.3.7, ui 0.7.5)
+- [x] 1 `drawingMenu`: the app's own items at the top of a drawing's menu, nothing when not used
+- [x] 2 Indicators get a menu (right click, long press on the title) and `indicatorMenu`
+- [x] 3 Tests, README, changelog, site

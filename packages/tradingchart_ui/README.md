@@ -120,7 +120,8 @@ themselves, in the same `TerminalStorage`. What users had before is their first 
 `actions` are your buttons in the top bar, or in the menu of the bottom bar. `chartOverlay` puts
 anything over each chart and gets the chart and its symbol. Where it is empty the chart gets the touches.
 `watchlistFooter` goes under the watchlist. `watchlistDrawer`, such as a list of news, goes between the two;
-the user drags its height.
+the user drags its height. `drawingMenu` and
+`indicatorMenu` put your own items at the top of the menu of a drawing or an indicator.
 
 ```dart
 TradingTerminal(
@@ -130,6 +131,9 @@ TradingTerminal(
     alignment: Alignment.bottomLeft,
     child: IgnorePointer(child: Image.asset('assets/logo.png', height: 24)),
   ),
+  drawingMenu: (context, chart, symbol, drawing) => [
+    UiMenuItem('Share this drawing', onTap: () => share(symbol, drawing)),
+  ],
 );
 ```
 

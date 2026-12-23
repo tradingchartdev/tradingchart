@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/src/render/scene.dart';
@@ -115,6 +116,29 @@ void main() {
             Offset(at(tester, 180, 100).dx,
                 box.localToGlobal(plot.bottomLeft).dy - 10)),
         isEmpty);
+  });
+
+  testWidgets('right click: an indicator, a drawing over it, or the chart',
+      (tester) async {
+    await pump(tester);
+    final sma = Sma(5), menus = <String>[];
+    c.addIndicator(sma);
+    c.setScale('main', c.panes.panes.first.scale.manual(90, 110));
+    await tester.pumpWidget(host(TradingChart(
+        controller: c,
+        onIndicatorMenu: (_, id) => menus.add(id),
+        onContextMenu: (_, id) => menus.add(id ?? 'chart'))));
+    Future<void> click(Offset p) => tester.tapAt(p,
+        buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await click(at(tester, 180, 100.1));
+    await click(at(tester, 180, 107));
+    await click(tester.getCenter(find.text(sma.title)));
+    c.addDrawing(Drawing(
+        id: 'line',
+        tool: 'horizontalLine',
+        anchors: [(time: c.bars.time(180), price: 100.1)]));
+    await click(at(tester, 180, 100.1));
+    expect(menus, [sma.id, 'chart', sma.id, 'line']);
   });
 
   testWidgets('drawings; a double click that ends one opens nothing',

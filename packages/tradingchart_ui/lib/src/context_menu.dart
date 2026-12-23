@@ -4,12 +4,21 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 import 'drawing_settings.dart';
 import 'drawing_toolbar.dart';
 import 'icons.dart';
+import 'indicator_settings.dart';
 import 'live_drawing.dart';
 import 'object_tree.dart';
 import 'panel.dart';
 import 'templates.dart';
 import 'ui_theme.dart';
 import 'visible_on.dart';
+
+/// The app's own items for the menu of drawing [d], at its top.
+typedef DrawingMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context, Drawing d);
+
+/// The app's own items for the menu of [indicator], at its top.
+typedef IndicatorMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context, Indicator indicator);
 
 /// The right click menu at [at] on the screen, for [TradingChart.onContextMenu]:
 /// of drawing [drawingId], which gets selected, or of the chart. [onSettings]
@@ -21,6 +30,7 @@ void showChartMenu(BuildContext context,
     String? drawingId,
     String? paneId,
     Duration timeZoneOffset = Duration.zero,
+    DrawingMenuBuilder? drawingMenu,
     VoidCallback? onSettings}) {
   final c = controller;
   void show(Widget Function(BuildContext) menu) => showUiPanel<void>(context,
@@ -32,7 +42,8 @@ void showChartMenu(BuildContext context,
         controller: c,
         id: drawingId,
         anchor: at & Size.zero,
-        timeZoneOffset: timeZoneOffset);
+        timeZoneOffset: timeZoneOffset,
+        own: drawingMenu);
   }
   final empty = c.drawings.value.drawings.isEmpty;
   final epoch = c.drawingsEpoch;
@@ -65,19 +76,63 @@ void showChartMenu(BuildContext context,
       ])));
 }
 
-/// Opens the menu of drawing [id] at [anchor].
+/// Opens the menu of indicator [id] at [at] on the screen, for
+/// [TradingChart.onIndicatorMenu], with the app's [own] items. [registry] is
+/// as in [showIndicatorSettings].
+void showIndicatorMenu(BuildContext context,
+    {required TradingChartController controller,
+    required String id,
+    required Offset at,
+    IndicatorRegistry? registry,
+    IndicatorMenuBuilder? own}) {
+  final c = controller, k = c.indexOfIndicator(id), pane = c.panes.paneOf(id);
+  if (k < 0 || pane == null) return;
+  final mine = own?.call(context, c.indicatorAt(k)) ?? const [];
+  final hidden = pane.hidden.contains(id), locked = pane.scale.locked;
+  showUiPanel<void>(context,
+      anchor: at & Size.zero,
+      width: 220,
+      builder: (_) => UiCloseWhen(
+          listenable: c,
+          gone: () => c.indexOfIndicator(id) < 0,
+          child: UiMenu(items: [
+            ...mine,
+            UiMenuItem('Object tree',
+                icon: UiIcons.tree,
+                section: mine.isNotEmpty,
+                onTap: () => showObjectTree(context, controller: c)),
+            // Over the prices it is the scale of the prices.
+            if (pane.id != PaneLayout.mainId)
+              UiMenuItem(locked ? 'Unlock scale' : 'Lock scale',
+                  icon: locked ? UiIcons.unlock : UiIcons.lock,
+                  onTap: () => c.lockScale(pane.id, !locked)),
+            UiMenuItem(hidden ? 'Show' : 'Hide',
+                icon: hidden ? UiIcons.eye : UiIcons.eyeOff,
+                onTap: () => c.setIndicatorHidden(id, !hidden)),
+            UiMenuItem('Delete',
+                icon: UiIcons.trash, onTap: () => c.removeIndicator(id)),
+            UiMenuItem('Settings',
+                icon: UiIcons.gear,
+                section: true,
+                onTap: () => showIndicatorSettings(context,
+                    controller: c, id: id, registry: registry)),
+          ])));
+}
+
+/// Opens the menu of drawing [id] at [anchor], with the app's [own] items.
 void showDrawingMenu(BuildContext context,
         {required TradingChartController controller,
         required String id,
         required Rect anchor,
-        Duration timeZoneOffset = Duration.zero}) =>
+        Duration timeZoneOffset = Duration.zero,
+        DrawingMenuBuilder? own}) =>
     _show(
         context,
         controller,
         id,
         anchor,
         (d) => _drawingItems(context, controller, d, anchor,
-            timeZoneOffset: timeZoneOffset));
+            timeZoneOffset: timeZoneOffset, own: own));
 
 void _show(BuildContext context, TradingChartController c, String id,
         Rect anchor, List<UiMenuItem> Function(Drawing d) items) =>
@@ -89,15 +144,18 @@ void _show(BuildContext context, TradingChartController c, String id,
 
 List<UiMenuItem> _drawingItems(
     BuildContext context, TradingChartController c, Drawing d, Rect anchor,
-    {required Duration timeZoneOffset}) {
+    {required Duration timeZoneOffset, DrawingMenuBuilder? own}) {
   final [front, back, ...rest] = drawingMenuItems(c, d);
   void settings([DrawingSettingsTab? tab]) => showDrawingSettings(context,
       controller: c, id: d.id, tab: tab, timeZoneOffset: timeZoneOffset);
   void open(List<UiMenuItem> Function(Drawing d) items) =>
       _show(context, c, d.id, anchor, items);
+  final mine = own?.call(context, d) ?? const [];
   return [
+    ...mine,
     UiMenuItem('Template',
         icon: UiIcons.star,
+        section: mine.isNotEmpty,
         opens: true,
         onTap: () => _templates(context, c, d.id, anchor)),
     UiMenuItem('Visual order',

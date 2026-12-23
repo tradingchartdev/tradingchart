@@ -21,12 +21,16 @@ class DrawingStyleBar extends StatelessWidget {
   const DrawingStyleBar(
       {super.key,
       required this.controller,
-      this.timeZoneOffset = Duration.zero});
+      this.timeZoneOffset = Duration.zero,
+      this.drawingMenu});
 
   final TradingChartController controller;
 
   /// For the times in the settings: the chart's.
   final Duration timeZoneOffset;
+
+  /// The app's own items in the menu behind the three dots.
+  final DrawingMenuBuilder? drawingMenu;
 
   Drawing? get _selected => switch (controller.selectedDrawing) {
         final id? => controller.drawings.value.byId(id),
@@ -135,7 +139,8 @@ class DrawingStyleBar extends StatelessWidget {
                     controller: controller,
                     id: id,
                     anchor: uiRectOf(context),
-                    timeZoneOffset: timeZoneOffset)),
+                    timeZoneOffset: timeZoneOffset,
+                    own: drawingMenu)),
           ),
           UiButton(
               label: 'Delete',

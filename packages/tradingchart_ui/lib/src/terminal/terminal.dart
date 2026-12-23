@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import '../context_menu.dart';
 import '../chart_area.dart';
 import '../chart_settings.dart';
 import '../panel.dart';
@@ -40,6 +41,21 @@ import 'watchlist.dart';
 typedef ChartOverlayBuilder = Widget Function(
     BuildContext context, TradingChartController chart, SymbolInfo? symbol);
 
+/// The app's own items for the menu of drawing [d] on [chart]; [symbol] is
+/// what the chart is about, null until that is known.
+typedef ChartDrawingMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context,
+    TradingChartController chart,
+    SymbolInfo? symbol,
+    Drawing d);
+
+/// As [ChartDrawingMenuBuilder], for the menu of [indicator].
+typedef ChartIndicatorMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context,
+    TradingChartController chart,
+    SymbolInfo? symbol,
+    Indicator indicator);
+
 /// A complete trading screen for a [SymbolSource]: up to
 /// [ChartLayout.maxCharts] charts, symbol search, watchlists and timeframes.
 /// It loads the bars, follows live prices and keeps what the user sets up in
@@ -64,6 +80,8 @@ class TradingTerminal extends StatefulWidget {
     this.clock = DateTime.now,
     this.logoBuilder,
     this.chartOverlay,
+    this.drawingMenu,
+    this.indicatorMenu,
     this.watchlistDrawer,
     this.watchlistFooter,
     this.onError,
@@ -111,6 +129,12 @@ class TradingTerminal extends StatefulWidget {
   /// of its axes. Where it is empty the chart gets the touches: place them
   /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
   final ChartOverlayBuilder? chartOverlay;
+
+  /// The app's own items at the top of a drawing's menu. Default: none.
+  final ChartDrawingMenuBuilder? drawingMenu;
+
+  /// The app's own items at the top of an indicator's menu. Default: none.
+  final ChartIndicatorMenuBuilder? indicatorMenu;
 
   /// The app's own part under the watchlist, such as news or a calendar. The
   /// user drags its height, so it should scroll by itself, as a [ListView].
@@ -1014,6 +1038,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
             priceFormatter: c.format,
             onComparedRetry: c.feed.retry,
             onSettings: _settings,
+            drawingMenu: _drawingMenu(c),
+            indicatorMenu: switch (widget.indicatorMenu) {
+              final own? => (context, indicator) =>
+                  own(context, c.controller, c.loader.symbol, indicator),
+              null => null,
+            },
             onPickBar:
                 _replay.picking ? (time) => _replay.picked(c, time) : null,
             onDrawingsChanged: (set) {
@@ -1090,6 +1120,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
     );
   }
 
+  DrawingMenuBuilder? _drawingMenu(ChartCell c) => switch (widget.drawingMenu) {
+        final own? => (context, d) =>
+            own(context, c.controller, c.loader.symbol, d),
+        null => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -1160,6 +1196,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
               ]);
         },
         bodyBuilder: _body,
+        drawingMenu: _drawingMenu(_active),
         families: widget.families,
         indicators: widget.indicators,
         registry: widget.registry,

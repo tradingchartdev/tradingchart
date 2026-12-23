@@ -32,6 +32,7 @@ class TradingChart extends StatefulWidget {
     this.priceFormatter,
     this.timeFormatter,
     this.onIndicatorSettings,
+    this.onIndicatorMenu,
     this.onComparedSettings,
     this.onComparedRetry,
     this.clock = DateTime.now,
@@ -68,6 +69,11 @@ class TradingChart extends StatefulWidget {
   /// Called when the user taps an indicator's settings button. Without it the
   /// button is hidden.
   final void Function(String id)? onIndicatorSettings;
+
+  /// Called on a right click on an indicator or its title, and on a long press
+  /// on the title, with the place on the screen. Without it a right click on
+  /// one calls [onContextMenu].
+  final void Function(Offset globalPosition, String id)? onIndicatorMenu;
 
   /// Called when the user taps a compared symbol's settings button. Without
   /// it the button is hidden. On screens narrower than 600 its whole row is
@@ -491,8 +497,15 @@ class TradingChartState extends State<TradingChart>
     if (_legendPointers.contains(e.pointer)) return;
     if (!_focus.hasFocus) _focus.requestFocus();
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
-      widget.onContextMenu
-          ?.call(e.position, _input.drawingAt(e.localPosition, _scene, e.kind));
+      final drawing = _input.drawingAt(e.localPosition, _scene, e.kind);
+      final menu = widget.onIndicatorMenu;
+      if (drawing == null && menu != null) {
+        final hit = hitAt(_c, _scene, e.localPosition, hitTolerance(e.kind));
+        if (hit case (kind: HitKind.indicator, :final id)) {
+          return menu(e.position, id);
+        }
+      }
+      widget.onContextMenu?.call(e.position, drawing);
       return;
     }
     _fling?.stop();
@@ -963,8 +976,9 @@ class TradingChartState extends State<TradingChart>
     final k = _c.indexOfIndicator(id);
     final ind = _c.indicatorAt(k);
     final settings = widget.onIndicatorSettings;
+    final menu = widget.onIndicatorMenu;
     final hidden = pane.hidden.contains(id);
-    return IndicatorLegend(
+    final row = IndicatorLegend(
       indicator: ind,
       values: _c.plotValues(k),
       index: i,
@@ -976,5 +990,14 @@ class TradingChartState extends State<TradingChart>
       onSettings: settings == null ? null : () => settings(id),
       showValues: _c.theme.showIndicatorValues,
     );
+    if (menu == null) return row;
+    return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onSecondaryTapUp: (d) => menu(d.globalPosition, id),
+        onLongPressStart: (d) {
+          unawaited(Feedback.forLongPress(context));
+          menu(d.globalPosition, id);
+        },
+        child: row);
   }
 }

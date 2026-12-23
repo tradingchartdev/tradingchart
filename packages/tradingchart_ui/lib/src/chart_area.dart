@@ -24,6 +24,8 @@ class ChartArea extends StatefulWidget {
     this.onComparedRetry,
     this.onPickBar,
     this.onSettings,
+    this.drawingMenu,
+    this.indicatorMenu,
     this.clock = DateTime.now,
   });
 
@@ -52,6 +54,8 @@ class ChartArea extends StatefulWidget {
 
   /// As in TradingChartScaffold.
   final VoidCallback? onSettings;
+  final DrawingMenuBuilder? drawingMenu;
+  final IndicatorMenuBuilder? indicatorMenu;
   final DateTime Function() clock;
 
   @override
@@ -112,6 +116,12 @@ class _ChartAreaState extends State<ChartArea> {
             clock: widget.clock,
             onIndicatorSettings: (id) => showIndicatorSettings(context,
                 controller: _c, id: id, registry: widget.registry),
+            onIndicatorMenu: (at, id) => showIndicatorMenu(context,
+                controller: _c,
+                id: id,
+                at: at,
+                registry: widget.registry,
+                own: widget.indicatorMenu),
             onComparedSettings: (id) =>
                 showCompareSettings(context, controller: _c, id: id),
             onSeriesSettings: widget.onSettings,
@@ -127,6 +137,7 @@ class _ChartAreaState extends State<ChartArea> {
                     (this.context.findRenderObject()! as RenderBox)
                         .globalToLocal(at)),
                 timeZoneOffset: widget.timeZoneOffset,
+                drawingMenu: widget.drawingMenu,
                 onSettings: widget.onSettings),
           ),
         ),

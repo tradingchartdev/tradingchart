@@ -4,6 +4,7 @@
 - `fitScales` takes `sameSymbol`: a locked price scale stays for the same symbol and is released for another one, and when a symbol is added to compare.
 - `TradingChartController.paneAt`: the pane at a place on the chart.
 - A long press on a drawing calls `TradingChart.onContextMenu`. On the chart it shows the crosshair, as before.
+- `TradingChart.onIndicatorMenu`: a right click on an indicator or its title, or a long press on the title.
 - `cloneDrawing`, `copyDrawing` and `pasteDrawing` on the controller, and the keys Cmd or Ctrl with C and V.
 
 ## 0.3.6

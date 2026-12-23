@@ -4,6 +4,8 @@
 - Indicator settings: templates with names (save, load, delete), and a button to reset the style. Both are kept in `ChartUiPrefs`.
 - Lock a scale: in the right click menu of the prices or an indicator, in the menu of the price scale, or in the indicator's settings with a lowest and highest value, such as 10 and 90 for the RSI.
 - Drawings have a full menu, by a right click, a long press on touch screens, or the three dots of their style bar: templates, visual order, the intervals they show on, object tree, clone, copy, lock, hide, delete and settings. A copied drawing is pasted from the chart's menu, also in another chart or layout.
+- Indicators have a menu too, by a right click on them or their title, or a long press on the title: object tree, lock scale, hide, delete and settings.
+- `drawingMenu` and `indicatorMenu` on `TradingTerminal`, `TradingChartScaffold` and `ChartArea`: your own items at the top of these menus.
 - `showDrawingMenu` opens that menu. `UiMenuItem` has `section` and `opens`.
 - `IndicatorPicker`, `showIndicatorPicker` and `ChartTopBar` take a `registry` for your own indicators.
 

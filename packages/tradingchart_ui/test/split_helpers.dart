@@ -80,6 +80,8 @@ class SplitTester {
       TerminalStorage? store,
       TradingChartController? controller,
       ChartOverlayBuilder? chartOverlay,
+      ChartDrawingMenuBuilder? drawingMenu,
+      ChartIndicatorMenuBuilder? indicatorMenu,
       Widget? watchlistDrawer,
       Widget? watchlistFooter,
       Size size = wide}) async {
@@ -101,6 +103,8 @@ class SplitTester {
           storage: store ?? storage,
           controller: controller,
           chartOverlay: chartOverlay,
+          drawingMenu: drawingMenu,
+          indicatorMenu: indicatorMenu,
           watchlistDrawer: watchlistDrawer,
           watchlistFooter: watchlistFooter,
           initialSymbol: symbol,

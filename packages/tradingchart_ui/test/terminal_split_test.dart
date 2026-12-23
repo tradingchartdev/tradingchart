@@ -549,6 +549,87 @@ void main() {
     expect(t.chart(tester, 1).viewport.value, isNot(view));
   });
 
+  testDesktop('the app puts its own items in the menu of a drawing',
+      (tester) async {
+    t.save('c1,1', five);
+    final chosen = <(String?, TradingChartController, String)>[];
+    await t.open(tester, null,
+        drawingMenu: (context, c, symbol, d) => [
+              UiMenuItem('My tool',
+                  onTap: () => chosen.add((symbol?.id, c, d.id)))
+            ]);
+    final c = t.chart(tester, 1), at = t.middle(tester, 1);
+    c.startDrawing('horizontalLine');
+    await tester.tapAt(at);
+    await settle(tester);
+    final id = c.selectedDrawing!;
+    // By a right click, and from the three dots of the style bar.
+    await tester.tapAt(at,
+        buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tester.widget<UiRow>(find.byType(UiRow).first).label, 'My tool');
+    await tester.tap(find.text('My tool'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(DrawingStyleBar), matching: button('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My tool'));
+    await tester.pumpAndSettle();
+    expect(chosen, [('BBB', c, id), ('BBB', c, id)]);
+  });
+
+  testDesktop('the menu of an indicator, with the items of the app',
+      (tester) async {
+    t.save('c1,1', five);
+    final chosen = <(String?, String)>[];
+    await t.open(tester, null,
+        indicatorMenu: (context, c, symbol, i) => [
+              UiMenuItem('My tool', onTap: () => chosen.add((symbol?.id, i.id)))
+            ]);
+    final c = t.chart(tester, 1), rsi = Rsi(3);
+    c.addIndicator(rsi);
+    await settle(tester);
+    final title = find.text(rsi.title);
+    List<String> menu() => [
+          for (final r in tester.widgetList<UiRow>(find.descendant(
+              of: find.byType(UiMenu), matching: find.byType(UiRow))))
+            r.label
+        ];
+    Future<void> choose(String what) async {
+      await tester.tap(find.text(what));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tapAt(tester.getCenter(title),
+        buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(menu(), [
+      'My tool',
+      'Object tree',
+      'Lock scale',
+      'Hide',
+      'Delete',
+      'Settings',
+    ]);
+    await choose('My tool');
+    expect(chosen, [('BBB', rsi.id)]);
+
+    // A finger holds the title.
+    for (final (what, done) in [
+      ('Lock scale', () => c.panes.paneOf(rsi.id)!.scale.locked),
+      ('Unlock scale', () => !c.panes.paneOf(rsi.id)!.scale.locked),
+      ('Hide', () => c.panes.paneOf(rsi.id)!.hidden.contains(rsi.id)),
+      ('Show', () => c.panes.paneOf(rsi.id)!.hidden.isEmpty),
+      ('Delete', () => c.indexOfIndicator(rsi.id) < 0),
+    ]) {
+      await tester.longPress(title);
+      await tester.pumpAndSettle();
+      await choose(what);
+      expect(done(), isTrue, reason: what);
+    }
+    expect(c.crosshair.value, isNull);
+  });
+
   testWidgets('a drawer under the watchlist: drag, scroll, saved',
       (tester) async {
     final drawer = ListView(children: [
