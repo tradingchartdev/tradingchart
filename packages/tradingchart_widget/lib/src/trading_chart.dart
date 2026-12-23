@@ -38,6 +38,7 @@ class TradingChart extends StatefulWidget {
     this.onContextMenu,
     this.onPickBar,
     this.autofocus = false,
+    this.fontFamily,
   });
 
   final TradingChartController controller;
@@ -95,6 +96,11 @@ class TradingChart extends StatefulWidget {
   /// Take the keyboard at the start, if nothing else has it. Otherwise the
   /// first press on the chart does.
   final bool autofocus;
+
+  /// The font of all its texts, one that the app has in its pubspec. It should
+  /// have digits of equal width, or prices move while they change. Default:
+  /// the platform's.
+  final String? fontFamily;
 
   /// The room its price and time axes take.
   static const axisInsets = EdgeInsets.only(
@@ -276,7 +282,8 @@ class TradingChartState extends State<TradingChart>
         old.priceFormatter != widget.priceFormatter ||
         old.timeFormatter != widget.timeFormatter ||
         old.timeZoneOffset != widget.timeZoneOffset ||
-        old.clock != widget.clock) {
+        old.clock != widget.clock ||
+        old.fontFamily != widget.fontFamily) {
       _disposePainters();
       _makePainters();
     }
@@ -302,13 +309,17 @@ class TradingChartState extends State<TradingChart>
             ? formatTimeFull(tradingDay(t)).split(' ').first
             : formatTimeFull(t + offset);
     _background = BackgroundPainter(_c,
-        formatPrice: _formatPrice, timeZoneOffset: widget.timeZoneOffset);
-    _series = SeriesPainter(_c, formatPrice: _formatPrice);
+        formatPrice: _formatPrice,
+        timeZoneOffset: widget.timeZoneOffset,
+        fontFamily: widget.fontFamily);
+    _series = SeriesPainter(_c,
+        formatPrice: _formatPrice, fontFamily: widget.fontFamily);
     _overlay = OverlayPainter(_c,
         formatPrice: _formatPrice,
         formatTime: formatTime,
         clock: widget.clock,
-        tick: _clockTick);
+        tick: _clockTick,
+        fontFamily: widget.fontFamily);
   }
 
   /// A font finished loading: lay the texts out again.
@@ -796,7 +807,9 @@ class TradingChartState extends State<TradingChart>
                     ));
                   }
                 }
-                return Stack(children: children);
+                return DefaultTextStyle.merge(
+                    style: TextStyle(fontFamily: widget.fontFamily),
+                    child: Stack(children: children));
               },
             );
 

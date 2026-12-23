@@ -46,6 +46,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.prefs = const ChartUiPrefs(),
     this.onPrefsChanged,
     this.translate,
+    this.fontFamily,
     this.actions = const [],
     this.timeZoneOffset = Duration.zero,
     this.onNeedHistory,
@@ -134,6 +135,10 @@ class TradingChartScaffold extends StatefulWidget {
   /// [UiTheme.translate].
   final String Function(String english)? translate;
 
+  /// The font of the screen and its charts; see [UiTheme.fontFamily] and
+  /// [TradingChart.fontFamily].
+  final String? fontFamily;
+
   /// The app's own buttons in the top bar; in the menu of the bottom bar.
   final List<Widget> actions;
 
@@ -220,6 +225,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           builder: (_, theme) => UiTheme(
               chart: theme,
               translate: widget.translate,
+              fontFamily: widget.fontFamily,
               panels: _panels,
               child: Builder(builder: _screen)),
         ),

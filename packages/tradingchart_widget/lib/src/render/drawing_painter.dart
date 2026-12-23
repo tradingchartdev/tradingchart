@@ -113,7 +113,8 @@ final class ShapePainter {
 
   /// Around all [paint] calls of a frame: texts not painted in it are
   /// forgotten.
-  void beginFrame() => _labels.beginFrame(const TextStyle());
+  void beginFrame([String? fontFamily]) =>
+      _labels.beginFrame(TextStyle(fontFamily: fontFamily));
   void endFrame() => _labels.endFrame();
   void dispose() => _labels.dispose();
 

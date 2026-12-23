@@ -103,6 +103,7 @@ class _ChartAreaState extends State<ChartArea> {
           child: TradingChart(
             controller: _c,
             autofocus: widget.autofocus,
+            fontFamily: DefaultTextStyle.of(context).style.fontFamily,
             timeZoneOffset: widget.timeZoneOffset,
             onNeedHistory: widget.onNeedHistory,
             priceFormatter: widget.priceFormatter,

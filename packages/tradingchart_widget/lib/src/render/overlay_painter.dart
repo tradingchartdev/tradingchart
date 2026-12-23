@@ -23,7 +23,8 @@ class OverlayPainter extends CustomPainter {
       {required this.formatPrice,
       required this.formatTime,
       required this.clock,
-      required Listenable tick})
+      required Listenable tick,
+      this.fontFamily})
       : super(
             repaint: Listenable.merge([
           controller,
@@ -43,6 +44,7 @@ class OverlayPainter extends CustomPainter {
 
   /// Now, for the countdown.
   final DateTime Function() clock;
+  final String? fontFamily;
   final labels = LabelCache();
   final _dashes = FloatBuffer();
   final _line = Paint()..strokeWidth = 1;
@@ -59,8 +61,10 @@ class OverlayPainter extends CustomPainter {
     final scene = ChartScene.compute(c, size);
     if (scene.frame.plotWidth <= 0) return;
     final t = c.theme;
-    labels
-        .beginFrame(TextStyle(color: Color(t.labelText), fontSize: t.textSize));
+    labels.beginFrame(TextStyle(
+        color: Color(t.labelText),
+        fontSize: t.textSize,
+        fontFamily: fontFamily));
 
     final main = scene.main;
     final n = c.bars.length;
@@ -85,7 +89,7 @@ class OverlayPainter extends CustomPainter {
       if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
     }
 
-    _shapes.beginFrame();
+    _shapes.beginFrame(fontFamily);
     _drawingOverlay(canvas, scene);
     _shapes.endFrame();
 

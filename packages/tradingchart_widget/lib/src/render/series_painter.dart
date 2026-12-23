@@ -13,13 +13,14 @@ import 'scene.dart';
 /// Per pane: own-scale indicators (volume), compared symbols and candles (main
 /// pane), then the other indicators' fills, plots and levels. A few batched draw calls each.
 class SeriesPainter extends CustomPainter {
-  SeriesPainter(this.controller, {required this.formatPrice})
+  SeriesPainter(this.controller, {required this.formatPrice, this.fontFamily})
       : super(
             repaint: Listenable.merge(
                 [controller, controller.viewport, controller.drawings]));
 
   final TradingChartController controller;
   final PriceFormatter formatPrice;
+  final String? fontFamily;
   final _geometry = SeriesGeometry();
   final _shapes = ShapePainter();
   final _buffer = FloatBuffer();
@@ -37,7 +38,7 @@ class SeriesPainter extends CustomPainter {
     final scene = ChartScene.compute(controller, size);
     if (controller.bars.isEmpty) return;
     final t = controller.theme;
-    _shapes.beginFrame();
+    _shapes.beginFrame(fontFamily);
     for (final pane in scene.panes) {
       if (pane.plot.isEmpty) continue;
       canvas.save();

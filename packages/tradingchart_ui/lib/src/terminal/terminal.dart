@@ -54,6 +54,7 @@ class TradingTerminal extends StatefulWidget {
     this.indicators,
     this.registry,
     this.translate,
+    this.fontFamily,
     this.actions = const [],
     this.timeZoneOffset = Duration.zero,
     this.clock = DateTime.now,
@@ -92,6 +93,7 @@ class TradingTerminal extends StatefulWidget {
   final List<IndicatorEntry>? indicators;
   final IndicatorRegistry? registry;
   final String Function(String english)? translate;
+  final String? fontFamily;
   final List<Widget> actions;
   final Duration timeZoneOffset;
   final DateTime Function() clock;
@@ -946,6 +948,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         prefs: state.prefs,
         onPrefsChanged: (p) => _set(_state!.copyWith(prefs: p)),
         translate: widget.translate,
+        fontFamily: widget.fontFamily,
         actions: [
           LayoutButton(
               layout: state.layout,

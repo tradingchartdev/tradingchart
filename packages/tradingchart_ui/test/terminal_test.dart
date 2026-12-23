@@ -53,6 +53,7 @@ void main() {
           initialSymbol: symbol,
           initialTimeframe: timeframe,
           initialWatchlists: lists,
+          fontFamily: 'Mine',
           clock: () => DateTime.utc(2026, 12, 1, 3, 20),
           onError: (e, _) => errors.add(e),
         );
@@ -97,6 +98,25 @@ void main() {
     expect(chart(tester).bars.close(0), closeTo(200, 2));
     expect(row('AAA'), findsOneWidget);
     expect(errors, isEmpty);
+  });
+
+  testWidgets('one font everywhere, also in panels', (tester) async {
+    await open(tester);
+    void check() {
+      expect(tester.widget<TradingChart>(find.byType(TradingChart)).fontFamily,
+          'Mine');
+      expect({
+        for (final t in tester.widgetList<RichText>(find.byType(RichText)))
+          t.text.style?.fontFamily
+      }, {
+        'Mine'
+      });
+    }
+
+    check();
+    await fromBar(tester, 'Indicators');
+    expect(find.byType(UiTextField), findsWidgets);
+    check();
   });
 
   testWidgets('starts with nothing', (tester) async {

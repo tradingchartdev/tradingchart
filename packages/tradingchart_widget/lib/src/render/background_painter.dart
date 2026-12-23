@@ -15,12 +15,15 @@ import 'scene.dart';
 /// Background, grid lines, axis borders and axis labels.
 class BackgroundPainter extends CustomPainter {
   BackgroundPainter(this.controller,
-      {required this.formatPrice, required this.timeZoneOffset})
+      {required this.formatPrice,
+      required this.timeZoneOffset,
+      this.fontFamily})
       : super(repaint: Listenable.merge([controller, controller.viewport]));
 
   final TradingChartController controller;
   final PriceFormatter formatPrice;
   final Duration timeZoneOffset;
+  final String? fontFamily;
   final labels = LabelCache();
   final _grid = FloatBuffer();
   final _fill = Paint();
@@ -33,7 +36,8 @@ class BackgroundPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, _fill);
     final scene = ChartScene.compute(controller, size);
     if (scene.frame.plotWidth <= 0) return;
-    labels.beginFrame(TextStyle(color: Color(t.text), fontSize: t.textSize));
+    labels.beginFrame(TextStyle(
+        color: Color(t.text), fontSize: t.textSize, fontFamily: fontFamily));
     _grid.clear();
 
     for (final pane in scene.panes) {

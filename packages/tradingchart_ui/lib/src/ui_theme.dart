@@ -26,6 +26,7 @@ class UiTheme extends StatelessWidget {
       required this.chart,
       this.translate,
       this.panels,
+      this.fontFamily,
       required this.child});
 
   final ChartTheme chart;
@@ -36,6 +37,10 @@ class UiTheme extends StatelessWidget {
 
   /// Gets every panel that is opened from below this widget.
   final UiPanels? panels;
+
+  /// The font of all texts, one that the app has in its pubspec. Default: the
+  /// platform's.
+  final String? fontFamily;
   final Widget child;
 
   static _UiScope _scope(BuildContext context) =>
@@ -48,7 +53,11 @@ class UiTheme extends StatelessWidget {
   static Widget Function(Widget child) carrier(BuildContext context) {
     final s = _scope(context);
     return (child) => UiTheme(
-        chart: s.chart, translate: s.translate, panels: s.panels, child: child);
+        chart: s.chart,
+        translate: s.translate,
+        panels: s.panels,
+        fontFamily: s.fontFamily,
+        child: child);
   }
 
   @override
@@ -56,10 +65,12 @@ class UiTheme extends StatelessWidget {
         chart: chart,
         translate: translate,
         panels: panels,
+        fontFamily: fontFamily,
         child: DefaultTextStyle(
           style: TextStyle(
               inherit: false,
               color: UiColors(chart).text,
+              fontFamily: fontFamily,
               fontSize: 13,
               textBaseline: TextBaseline.alphabetic),
           child: child,
@@ -72,15 +83,20 @@ class _UiScope extends InheritedWidget {
       {required this.chart,
       required this.translate,
       required this.panels,
+      required this.fontFamily,
       required super.child});
 
   final ChartTheme chart;
   final String Function(String)? translate;
   final UiPanels? panels;
+  final String? fontFamily;
 
   @override
   bool updateShouldNotify(_UiScope old) =>
-      old.chart != chart || old.translate != translate || old.panels != panels;
+      old.chart != chart ||
+      old.translate != translate ||
+      old.panels != panels ||
+      old.fontFamily != fontFamily;
 }
 
 /// [english] in the app's language. A number in it reaches the translation
