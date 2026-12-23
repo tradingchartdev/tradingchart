@@ -26,3 +26,15 @@
 - [x] 2 Add: a new indicator starts with that look, on every chart and layout
 - [x] 3 Settings: Templates (save, load, delete) and Reset style
 - [x] 4 Tests, README, changelog, site
+
+# tradingchart - lock a scale (core 0.3.6, widget 0.3.7, ui 0.7.5)
+- [x] 1 Lock per pane and for the price; padlock beside the title; right click; settings with highest and lowest
+- [x] 2 The price lock stays on another timeframe, is released on another symbol or a compared one
+- [x] 3 Tests, README, changelog
+- [x] 4 Site
+
+# tradingchart - menu of a drawing (widget 0.3.7, ui 0.7.5)
+- [x] 1 Long press on touch opens it, also on a locked drawing
+- [x] 2 Template, visual order, visibility on intervals, object tree, clone, copy and paste
+- [x] 3 Tests, README, changelog
+- [x] 4 Site
