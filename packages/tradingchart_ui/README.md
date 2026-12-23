@@ -261,7 +261,8 @@ controller.applyTemplate(
 ```
 
 The settings dialog is made from the indicator's `toJson()`: numbers, on/off values, `source`, texts
-listed in its `choices`, and colours (keys that end in `color`). A value its constructor refuses with an `ArgumentError` shows
+listed in its `choices`, and colours (keys that end in `color`, with the thickness of the line
+under the same key with `width`: `color` and `width`, `macdColor` and `macdWidth`). A value its constructor refuses with an `ArgumentError` shows
 that message and changes nothing.
 
 For your own drawing tools, register them with `controller.drawingTools.register(...)` and pass

@@ -98,7 +98,12 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
     return words.isEmpty ? key : words[0].toUpperCase() + words.substring(1);
   }
 
-  Widget _field(String key, Object? value) {
+  /// The width of the line that colour [key] is for: `macdWidth` for
+  /// `macdColor`.
+  static String _widthKey(String key) => key.replaceFirstMapped(
+      RegExp(r'([cC])olor$'), (m) => m[1] == 'c' ? 'width' : 'Width');
+
+  Widget _field(String key, Object? value, Object? width) {
     final name = _name(key);
     return switch (value) {
       final int v when _isColor(key) => UiField(name,
@@ -107,7 +112,9 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
               color: v,
               wrap: (panel) =>
                   UiCloseWhen(listenable: _c, gone: _gone, child: panel),
-              onChanged: (v) => _set(key, v))),
+              onChanged: (v) => _set(key, v),
+              width: width is num ? width.toDouble() : null,
+              onWidth: (v) => _set(_widthKey(key), v))),
       final num v => UiField(name,
           child: SizedBox(
             width: 110,
@@ -142,28 +149,41 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   }
 
   @override
-  Widget build(BuildContext context) => UiCloseWhen(
-        listenable: _c,
-        gone: _gone,
-        child: UiPanelBody(
-          title: _indicator.title,
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final MapEntry(:key, :value) in _values().entries)
+  Widget build(BuildContext context) {
+    final values = _values();
+    final widths = {
+      for (final key in values.keys)
+        if (_isColor(key) && _widthKey(key) != key) _widthKey(key)
+    };
+    return UiCloseWhen(
+      listenable: _c,
+      gone: _gone,
+      child: UiPanelBody(
+        title: _indicator.title,
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final MapEntry(:key, :value) in values.entries)
+                if (!widths.contains(key))
                   Padding(
                       key: ValueKey(key),
                       padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: _field(key, value)),
-                if (_refused case final message?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(message,
-                        key: const ValueKey('refused'),
-                        style: TextStyle(color: Color(_c.theme.downColor))),
-                  ),
-              ]),
-        ),
-      );
+                      child: _field(
+                          key,
+                          value,
+                          widths.contains(_widthKey(key))
+                              ? values[_widthKey(key)]
+                              : null)),
+              if (_refused case final message?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(message,
+                      key: const ValueKey('refused'),
+                      style: TextStyle(color: Color(_c.theme.downColor))),
+                ),
+            ]),
+      ),
+    );
+  }
 }

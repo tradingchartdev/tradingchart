@@ -27,6 +27,7 @@ class UiTheme extends StatelessWidget {
       this.translate,
       this.panels,
       this.fontFamily,
+      this.ownColors,
       required this.child});
 
   final ChartTheme chart;
@@ -41,11 +42,20 @@ class UiTheme extends StatelessWidget {
   /// The font of all texts, one that the app has in its pubspec. Default: the
   /// platform's.
   final String? fontFamily;
+
+  /// The colours the user added in the colour picker. Default: kept until the
+  /// app closes.
+  final ValueNotifier<List<int>>? ownColors;
   final Widget child;
 
   static _UiScope _scope(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_UiScope>() ??
       (throw FlutterError('No UiTheme above this widget'));
+
+  static final _sessionColors = ValueNotifier<List<int>>(const []);
+
+  static ValueNotifier<List<int>> ownColorsOf(BuildContext context) =>
+      _scope(context).ownColors ?? _sessionColors;
 
   static UiPanels? panelsOf(BuildContext context) => _scope(context).panels;
 
@@ -57,6 +67,7 @@ class UiTheme extends StatelessWidget {
         translate: s.translate,
         panels: s.panels,
         fontFamily: s.fontFamily,
+        ownColors: s.ownColors,
         child: child);
   }
 
@@ -66,6 +77,7 @@ class UiTheme extends StatelessWidget {
         translate: translate,
         panels: panels,
         fontFamily: fontFamily,
+        ownColors: ownColors,
         child: DefaultTextStyle(
           style: TextStyle(
               inherit: false,
@@ -84,19 +96,22 @@ class _UiScope extends InheritedWidget {
       required this.translate,
       required this.panels,
       required this.fontFamily,
+      required this.ownColors,
       required super.child});
 
   final ChartTheme chart;
   final String Function(String)? translate;
   final UiPanels? panels;
   final String? fontFamily;
+  final ValueNotifier<List<int>>? ownColors;
 
   @override
   bool updateShouldNotify(_UiScope old) =>
       old.chart != chart ||
       old.translate != translate ||
       old.panels != panels ||
-      old.fontFamily != fontFamily;
+      old.fontFamily != fontFamily ||
+      old.ownColors != ownColors;
 }
 
 /// [english] in the app's language. A number in it reaches the translation

@@ -10,7 +10,8 @@ void main() {
         favoriteTools: ['ray'],
         favoriteIndicators: ['ema'],
         lastTools: {'Lines': 'ray'},
-        leftOpen: false);
+        leftOpen: false,
+        ownColors: [0xFFFF0000]);
     final json = jsonDecode(jsonEncode(p.toJson()));
     expect(ChartUiPrefs.fromJson(json).toJson(), p.toJson());
     expect(ChartUiPrefs.fromJson({...json as Map<String, Object?>, 'new': 1}),
@@ -34,6 +35,10 @@ void main() {
         'lastTools': {'Lines': 1}
       },
       const {'version': 1, 'leftOpen': 'yes'},
+      const {
+        'version': 1,
+        'ownColors': ['red']
+      },
     ]) {
       expect(() => ChartUiPrefs.fromJson(bad), throwsFormatException,
           reason: '$bad');

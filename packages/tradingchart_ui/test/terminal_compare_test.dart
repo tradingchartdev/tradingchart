@@ -156,8 +156,7 @@ void main() {
     expect(line().width, 3);
     await tester.tap(find.byType(UiColorButton));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText).last, '112233');
-    await tester.pumpAndSettle();
+    await pickColor(tester, 0xFF112233);
     expect(line().color, 0xFF112233);
     await wait(tester, 600);
     final kept = t.state().charts.single.compare.series.single;

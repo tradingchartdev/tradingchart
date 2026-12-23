@@ -63,9 +63,7 @@ void main() {
 
     Future<void> color(WidgetTester tester, String label, String hex) async {
       await tap(tester, button(label));
-      await tester.enterText(find.byType(EditableText).last, hex);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await pickColor(tester, int.parse(hex.padLeft(8, 'F'), radix: 16));
       await tap(tester, button('Close'));
     }
 
@@ -350,9 +348,7 @@ void main() {
       await menu(tester, 'Settings');
       await tap(tester, button('Canvas'));
       await tap(tester, button('Background'));
-      await tester.enterText(find.byType(EditableText).last, 'FFFFFF');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await pickColor(tester, 0xFFFFFFFF);
       await tap(tester, button('Close'));
       await tap(tester, button('OK'));
       await save(tester);
@@ -392,9 +388,7 @@ void main() {
       await menu(tester, 'Settings');
       await tap(tester, button('Canvas'));
       await tap(tester, button('Background'));
-      await tester.enterText(find.byType(EditableText).last, 'FFFFFF');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await pickColor(tester, 0xFFFFFFFF);
       await tap(tester, button('Close'));
       await tap(tester, button('OK'));
       final white = look(tester);
@@ -472,12 +466,16 @@ void main() {
       await t.open(tester, null);
       expect(look(tester), ChartTheme.light);
       expect(find.byType(TradingChart), findsNWidgets(2));
-      // Something is saved again: no new keys, nothing lost.
+      // Something is saved again: nothing lost, and the only new key is the
+      // width of the RSI's line, as it always was.
+      final kept = jsonDecode(text) as Map<String, Object?>;
+      ((kept['charts'] as dynamic)[1]['template']['indicators'][1]
+          as Map)['width'] = 1.5;
       t.chart(tester, 0).chartType = ChartType.line;
       await save(tester);
       t.chart(tester, 0).chartType = ChartType.candles;
       await save(tester);
-      expect(jsonDecode(t.storage.values['terminal']!), jsonDecode(text));
+      expect(jsonDecode(t.storage.values['terminal']!), kept);
       expect(t.errors, isEmpty);
       await menu(tester, 'Dark');
       expect(look(tester), ChartTheme.dark);

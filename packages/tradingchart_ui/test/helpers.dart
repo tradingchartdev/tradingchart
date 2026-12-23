@@ -74,3 +74,12 @@ Future<void> fromBar(WidgetTester tester, String label) async {
   }
   await tester.pumpAndSettle();
 }
+
+/// Gives the open colour picker [argb], also one that is not in its table.
+Future<void> pickColor(WidgetTester tester, int argb) async {
+  final picker = tester.widget<UiColorPicker>(find.byType(UiColorPicker).last);
+  picker.onStart?.call();
+  picker.onChanged(argb);
+  picker.onEnd?.call();
+  await tester.pumpAndSettle();
+}

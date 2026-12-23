@@ -9,6 +9,7 @@ final class ChartUiPrefs {
     this.lastTools = const {},
     this.leftOpen = true,
     this.leftWidth,
+    this.ownColors = const [],
   });
 
   /// Missing keys take the defaults. Throws [FormatException] for another
@@ -36,6 +37,13 @@ final class ChartUiPrefs {
       leftOpen:
           json['leftOpen'] == null ? true : readField<bool>(json, 'leftOpen'),
       leftWidth: json['leftWidth'] == null ? null : readNum(json, 'leftWidth'),
+      ownColors: [
+        if (json['ownColors'] != null)
+          for (final e in readField<List<Object?>>(json, 'ownColors'))
+            e is int
+                ? e
+                : throw const FormatException('"ownColors" holds colours')
+      ],
     );
   }
 
@@ -56,12 +64,16 @@ final class ChartUiPrefs {
   /// Its width there, once the user has dragged its edge. Null: the app's.
   final double? leftWidth;
 
+  /// Colours the user added in the colour picker (ARGB), oldest first.
+  final List<int> ownColors;
+
   ChartUiPrefs copyWith({
     List<String>? favoriteTools,
     List<String>? favoriteIndicators,
     Map<String, String>? lastTools,
     bool? leftOpen,
     double? leftWidth,
+    List<int>? ownColors,
   }) =>
       ChartUiPrefs(
         favoriteTools: favoriteTools ?? this.favoriteTools,
@@ -69,6 +81,7 @@ final class ChartUiPrefs {
         lastTools: lastTools ?? this.lastTools,
         leftOpen: leftOpen ?? this.leftOpen,
         leftWidth: leftWidth ?? this.leftWidth,
+        ownColors: ownColors ?? this.ownColors,
       );
 
   Map<String, Object?> toJson() => {
@@ -78,6 +91,7 @@ final class ChartUiPrefs {
         'lastTools': lastTools,
         'leftOpen': leftOpen,
         if (leftWidth != null) 'leftWidth': leftWidth,
+        if (ownColors.isNotEmpty) 'ownColors': ownColors,
       };
 }
 

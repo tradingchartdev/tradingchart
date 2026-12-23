@@ -7,15 +7,17 @@ abstract class CatalogIndicator extends Indicator {
   String get type;
 
   /// Settings in display order. Enums as names; colours have keys that end
-  /// in `color`.
+  /// in `color`; the width of a colour's line has the same key with `width`:
+  /// `macdColor` and `macdWidth`.
   Map<String, Object> get inputs;
 
-  /// The type and every setting except colours.
+  /// The type and every setting except colours and line widths.
   @override
   late final String id = [
     type,
     for (final MapEntry(:key, :value) in inputs.entries)
-      if (!key.toLowerCase().endsWith('color')) idText(value),
+      if (!RegExp(r'(color|width)$', caseSensitive: false).hasMatch(key))
+        idText(value),
   ].join('_');
 
   @override
@@ -44,6 +46,9 @@ int intOf(Map<String, Object?> j, String key, int or) =>
 
 double numOf(Map<String, Object?> j, String key, double or) =>
     j.containsKey(key) ? readNum(j, key) : or;
+
+double widthOf(Map<String, Object?> j, String key, double or) =>
+    positive(numOf(j, key, or), key);
 
 E enumOf<E extends Enum>(
         Map<String, Object?> j, String key, List<E> values, E or) =>

@@ -82,10 +82,10 @@ final class ChartFrame {
     return null;
   }
 
-  /// Divider whose band contains [y], or null.
-  int? dividerAt(double y) {
+  /// Divider at most [reach] from [y], or null.
+  int? dividerAt(double y, [double reach = dividerHeight / 2]) {
     for (var i = 0; i < dividers.length; i++) {
-      if ((y - dividers[i]).abs() <= dividerHeight / 2) return i;
+      if ((y - dividers[i]).abs() <= reach) return i;
     }
     return null;
   }

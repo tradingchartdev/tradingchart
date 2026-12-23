@@ -9,21 +9,24 @@ const _color = 0xFF4C8DF6;
 
 /// Average true range: how far the price moves in a bar, on average.
 final class Atr extends CatalogIndicator {
-  Atr(this.period, {this.color = _color}) {
+  Atr(this.period, {this.color = _color, this.width = 1.5}) {
     checkPeriod(period, 'period');
   }
 
   Atr.fromJson(Map<String, Object?> j)
-      : this(intOf(j, 'period', 14), color: intOf(j, 'color', _color));
+      : this(intOf(j, 'period', 14),
+            color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
 
   final int period;
   final int color;
+  final double width;
 
   @override
   String get type => 'atr';
 
   @override
-  Map<String, Object> get inputs => {'period': period, 'color': color};
+  Map<String, Object> get inputs =>
+      {'period': period, 'color': color, 'width': width};
 
   @override
   IndicatorPlacement get placement => IndicatorPlacement.pane;
@@ -33,7 +36,7 @@ final class Atr extends CatalogIndicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'ATR $period', color: color),
+    LinePlot(name: 'ATR $period', color: color, width: width),
   ];
 
   @override
@@ -43,7 +46,8 @@ final class Atr extends CatalogIndicator {
 
 /// One line worked out from the Bollinger bands.
 sealed class _FromBands extends CatalogIndicator {
-  _FromBands(this.period, this.multiplier, this.source, this.color) {
+  _FromBands(
+      this.period, this.multiplier, this.source, this.color, this.width) {
     checkPeriod(period, 'period');
     positive(multiplier, 'multiplier');
   }
@@ -52,6 +56,7 @@ sealed class _FromBands extends CatalogIndicator {
   final double multiplier;
   final PriceSource source;
   final int color;
+  final double width;
 
   @override
   Map<String, Object> get inputs => {
@@ -59,6 +64,7 @@ sealed class _FromBands extends CatalogIndicator {
         'multiplier': multiplier,
         'source': source.name,
         'color': color,
+        'width': width,
       };
 
   @override
@@ -85,21 +91,26 @@ final class BollingerPercentB extends _FromBands {
   BollingerPercentB(int period,
       {double multiplier = 2,
       PriceSource source = PriceSource.close,
-      int color = _color})
-      : super(period, multiplier, source, color);
+      int color = _color,
+      double width = 1.5})
+      : super(period, multiplier, source, color, width);
 
   BollingerPercentB.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
             multiplier: numOf(j, 'multiplier', 2),
             source: sourceOf(j),
-            color: intOf(j, 'color', _color));
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5));
 
   @override
   String get type => 'bollb';
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'BB %B $period ${idText(multiplier)}', color: color),
+    LinePlot(
+        name: 'BB %B $period ${idText(multiplier)}',
+        color: color,
+        width: width),
   ];
 
   @override
@@ -117,14 +128,16 @@ final class BollingerWidth extends _FromBands {
   BollingerWidth(int period,
       {double multiplier = 2,
       PriceSource source = PriceSource.close,
-      int color = _color})
-      : super(period, multiplier, source, color);
+      int color = _color,
+      double width = 1.5})
+      : super(period, multiplier, source, color, width);
 
   BollingerWidth.fromJson(Map<String, Object?> j)
       : this(intOf(j, 'period', 20),
             multiplier: numOf(j, 'multiplier', 2),
             source: sourceOf(j),
-            color: intOf(j, 'color', _color));
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5));
 
   @override
   String get type => 'bollw';
@@ -134,7 +147,10 @@ final class BollingerWidth extends _FromBands {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'BB width $period ${idText(multiplier)}', color: color),
+    LinePlot(
+        name: 'BB width $period ${idText(multiplier)}',
+        color: color,
+        width: width),
   ];
 
   @override

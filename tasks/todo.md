@@ -1,8 +1,7 @@
-# tradingchart - the watchlist, as in TradingView
-- [x] 1 core: `SymbolInfo.groups`, `SymbolQuote.volume` and `extendedPrice`
-- [x] 2 Saved: `WatchlistView` (columns, grouping, logo, name) and flags in `TerminalState`, the width in `ChartUiPrefs`
-- [x] 3 Drag the edge of the left panel: 120 px to half the screen, double click for the normal width
-- [x] 4 3 dot menu: group by, columns, logo, symbol or name. Only what the app's source gives
-- [x] 5 Columns hide one by one when it is narrow: change, extended, volume, %, last
-- [x] 6 Flags in 7 colours: a click at the left edge of a row, or its menu; sort by flag
-- [x] 7 Tests, analyze, README, then on the site for a try
+# tradingchart - colours and thickness, as in TradingView
+- [x] 1 Indicators: a width next to each line's colour (`width`, `macdWidth`...), saved, old charts unchanged
+- [x] 2 Colour table: 10 columns, greys, bright colours, six shades; opacity in %; no colour code box
+- [x] 3 Own colours: a plus, a round picker with brightness, a saved row
+- [x] 4 Thickness in the popup of an indicator's colour, for every line
+- [x] 5 Tests, analyze, README, then on the site for a try
+- [x] 6 A thicker, soft bar between the chart and its indicators, easy to grab

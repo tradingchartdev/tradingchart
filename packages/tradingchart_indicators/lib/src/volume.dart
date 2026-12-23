@@ -15,16 +15,20 @@ sealed class _VolumeStudy extends CatalogIndicator {
 
 /// The running total of [step].
 sealed class _Total extends _VolumeStudy {
-  _Total(this.color);
+  _Total(this.color, this.width);
 
   final int color;
+  final double width;
 
   @override
-  Map<String, Object> get inputs => {'color': color};
+  Map<String, Object> get inputs => {'color': color, 'width': width};
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: type == 'ad' ? 'A/D' : type.toUpperCase(), color: color),
+    LinePlot(
+        name: type == 'ad' ? 'A/D' : type.toUpperCase(),
+        color: color,
+        width: width),
   ];
 
   /// What bar [i] adds.
@@ -42,8 +46,9 @@ sealed class _Total extends _VolumeStudy {
 /// On balance volume: adds the volume of rising bars, takes off that of
 /// falling ones.
 final class Obv extends _Total {
-  Obv({int color = _color}) : super(color);
-  Obv.fromJson(Map<String, Object?> j) : this(color: intOf(j, 'color', _color));
+  Obv({int color = _color, double width = 1.5}) : super(color, width);
+  Obv.fromJson(Map<String, Object?> j)
+      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
 
   @override
   String get type => 'obv';
@@ -55,8 +60,9 @@ final class Obv extends _Total {
 
 /// Price volume trend: adds volume times the change of the price.
 final class Pvt extends _Total {
-  Pvt({int color = _color}) : super(color);
-  Pvt.fromJson(Map<String, Object?> j) : this(color: intOf(j, 'color', _color));
+  Pvt({int color = _color, double width = 1.5}) : super(color, width);
+  Pvt.fromJson(Map<String, Object?> j)
+      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
 
   @override
   String get type => 'pvt';
@@ -71,9 +77,10 @@ final class Pvt extends _Total {
 
 /// Accumulation/distribution: adds volume by where the close is in the bar.
 final class AccumulationDistribution extends _Total {
-  AccumulationDistribution({int color = _color}) : super(color);
+  AccumulationDistribution({int color = _color, double width = 1.5})
+      : super(color, width);
   AccumulationDistribution.fromJson(Map<String, Object?> j)
-      : this(color: intOf(j, 'color', _color));
+      : this(color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
 
   @override
   String get type => 'ad';
@@ -90,7 +97,11 @@ double _flow(BarData bars, int i) =>
 
 /// Money flow index: like the RSI, with volume.
 final class Mfi extends _VolumeStudy {
-  Mfi(this.period, {this.upper = 80, this.lower = 20, this.color = _color}) {
+  Mfi(this.period,
+      {this.upper = 80,
+      this.lower = 20,
+      this.color = _color,
+      this.width = 1.5}) {
     checkPeriod(period, 'period');
     finite(upper, 'upper');
     finite(lower, 'lower');
@@ -100,23 +111,30 @@ final class Mfi extends _VolumeStudy {
       : this(intOf(j, 'period', 14),
             upper: numOf(j, 'upper', 80),
             lower: numOf(j, 'lower', 20),
-            color: intOf(j, 'color', _color));
+            color: intOf(j, 'color', _color),
+            width: widthOf(j, 'width', 1.5));
 
   final int period;
   final double upper;
   final double lower;
   final int color;
+  final double width;
 
   @override
   String get type => 'mfi';
 
   @override
-  Map<String, Object> get inputs =>
-      {'period': period, 'upper': upper, 'lower': lower, 'color': color};
+  Map<String, Object> get inputs => {
+        'period': period,
+        'upper': upper,
+        'lower': lower,
+        'color': color,
+        'width': width
+      };
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'MFI $period', color: color),
+    LinePlot(name: 'MFI $period', color: color, width: width),
   ];
 
   @override
@@ -144,25 +162,28 @@ final class Mfi extends _VolumeStudy {
 /// Chaikin money flow: whether volume comes with closes near the high (up to
 /// 1) or near the low (down to -1).
 final class ChaikinMoneyFlow extends _VolumeStudy {
-  ChaikinMoneyFlow(this.period, {this.color = _color}) {
+  ChaikinMoneyFlow(this.period, {this.color = _color, this.width = 1.5}) {
     checkPeriod(period, 'period');
   }
 
   ChaikinMoneyFlow.fromJson(Map<String, Object?> j)
-      : this(intOf(j, 'period', 20), color: intOf(j, 'color', _color));
+      : this(intOf(j, 'period', 20),
+            color: intOf(j, 'color', _color), width: widthOf(j, 'width', 1.5));
 
   final int period;
   final int color;
+  final double width;
 
   @override
   String get type => 'cmf';
 
   @override
-  Map<String, Object> get inputs => {'period': period, 'color': color};
+  Map<String, Object> get inputs =>
+      {'period': period, 'color': color, 'width': width};
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'CMF $period', color: color),
+    LinePlot(name: 'CMF $period', color: color, width: width),
   ];
 
   @override

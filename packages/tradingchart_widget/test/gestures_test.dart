@@ -276,6 +276,30 @@ void main() {
     expect(c.viewport.value, v);
   });
 
+  testWidgets('a divider can be grabbed next to it, by a finger further away',
+      (tester) async {
+    final c = await pump(tester);
+    c.moveIndicator('volume', newPane: true);
+    await tester.pump();
+    const y = 370 / 1.35 + 3;
+    Future<bool> moves(double away, PointerDeviceKind kind) async {
+      final before = c.panes.main.weight;
+      final g = await tester.startGesture(Offset(300, y - away), kind: kind);
+      await g.moveBy(const Offset(0, -20));
+      final moved = c.panes.main.weight != before;
+      await g.up();
+      await tester.pumpAndSettle();
+      c.resizePanes({'main': 1, c.panes.panes.last.id: 0.35});
+      await tester.pump();
+      return moved;
+    }
+
+    expect(await moves(5, PointerDeviceKind.mouse), isTrue);
+    expect(await moves(11, PointerDeviceKind.mouse), isFalse);
+    expect(await moves(11, PointerDeviceKind.touch), isTrue);
+    expect(await moves(16, PointerDeviceKind.touch), isFalse);
+  });
+
   testWidgets('legend buttons hide, remove, open settings and move panes',
       (tester) async {
     final c = TradingChartController()..setBars(sampleBars(100));

@@ -198,6 +198,26 @@ void main() {
     expect(mine.mult, 1.5);
   });
 
+  testWidgets('settings: the thickness of each line is with its colour',
+      (tester) async {
+    c.addIndicator(Macd());
+    final id = c.indicatorAt(0).id;
+    await openSettings(tester, id);
+    expect(find.text('Macd width'), findsNothing);
+    await tester.tap(button('Signal colour'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Line width 4'));
+    await tester.pump();
+    final macd = c.indicatorAt(0) as Macd;
+    expect((macd.id, macd.signalWidth, macd.macdWidth), (id, 4, 1.5));
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    // The bars of the histogram have no line.
+    await tester.tap(button('Up colour'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thickness'), findsNothing);
+  });
+
   testWidgets('settings: volume colours', (tester) async {
     c.addIndicator(Volume());
     await openSettings(tester, 'volume');

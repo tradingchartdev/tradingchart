@@ -424,13 +424,23 @@ class TradingChartState extends State<TradingChart>
   ChartFrame get _frame =>
       ChartFrame.of(_size, [for (final p in _c.panes.panes) p.weight]);
 
+  /// The divider to drag from [e]. Easy to grab, unless a drawing is being
+  /// placed, which can go close to it.
+  int? _dividerAt(PointerEvent e) => _frame.dividerAt(
+      e.localPosition.dy,
+      _c.placing.value != null
+          ? ChartFrame.dividerHeight / 2
+          : e.kind == PointerDeviceKind.touch
+              ? 12
+              : 6);
+
   void _hover(PointerHoverEvent e) {
     // Browsers send one when a finger lifts; it would leave a crosshair.
     if (e.kind == PointerDeviceKind.touch) return;
     _c.crosshair.value = e.localPosition;
     if (_c.placing.value != null) _input.hover(e.localPosition, _scene);
     final f = _frame;
-    final cursor = f.dividerAt(e.localPosition.dy) != null
+    final cursor = _dividerAt(e) != null
         ? SystemMouseCursors.resizeRow
         : f.axisAt(e.localPosition) != null
             ? SystemMouseCursors.resizeUpDown
@@ -493,7 +503,7 @@ class TradingChartState extends State<TradingChart>
     }
     if (_pointers.length == 1) {
       _held = false;
-      final d = _frame.dividerAt(e.localPosition.dy);
+      final d = _dividerAt(e);
       if (d != null) {
         _resizing = d;
         _resizePointer = e.pointer;

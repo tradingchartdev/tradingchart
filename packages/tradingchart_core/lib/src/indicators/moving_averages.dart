@@ -5,9 +5,20 @@ import '../bar_series.dart';
 import '../json.dart';
 import 'indicator.dart';
 
+/// Charts saved before there was a width have none.
+double _widthOf(Map<String, Object?> j) {
+  final v = j['width'] == null ? 1.5 : readNum(j, 'width');
+  return v.isFinite && v > 0
+      ? v
+      : throw const FormatException('"width" must be above 0');
+}
+
 /// Simple moving average.
 final class Sma extends Indicator {
-  Sma(this.period, {this.source = PriceSource.close, this.color = 0xFFF2A93B}) {
+  Sma(this.period,
+      {this.source = PriceSource.close,
+      this.color = 0xFFF2A93B,
+      this.width = 1.5}) {
     if (period < 1) {
       throw ArgumentError.value(period, 'period', 'must be >= 1');
     }
@@ -15,11 +26,13 @@ final class Sma extends Indicator {
 
   factory Sma.fromJson(Map<String, Object?> j) => Sma(readInt(j, 'period'),
       source: readEnum(j, 'source', PriceSource.values),
-      color: readInt(j, 'color'));
+      color: readInt(j, 'color'),
+      width: _widthOf(j));
 
   final int period;
   final PriceSource source;
   final int color;
+  final double width;
 
   @override
   String get id => 'sma_${period}_${source.name}';
@@ -29,7 +42,7 @@ final class Sma extends Indicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'SMA $period', color: color),
+    LinePlot(name: 'SMA $period', color: color, width: width),
   ];
 
   @override
@@ -48,13 +61,21 @@ final class Sma extends Indicator {
   }
 
   @override
-  Map<String, Object?> toJson() =>
-      {'type': 'sma', 'period': period, 'source': source.name, 'color': color};
+  Map<String, Object?> toJson() => {
+        'type': 'sma',
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width
+      };
 }
 
 /// Exponential moving average, seeded with the SMA of the first [period] bars.
 final class Ema extends Indicator {
-  Ema(this.period, {this.source = PriceSource.close, this.color = 0xFF4C8DF6}) {
+  Ema(this.period,
+      {this.source = PriceSource.close,
+      this.color = 0xFF4C8DF6,
+      this.width = 1.5}) {
     if (period < 1) {
       throw ArgumentError.value(period, 'period', 'must be >= 1');
     }
@@ -62,11 +83,13 @@ final class Ema extends Indicator {
 
   factory Ema.fromJson(Map<String, Object?> j) => Ema(readInt(j, 'period'),
       source: readEnum(j, 'source', PriceSource.values),
-      color: readInt(j, 'color'));
+      color: readInt(j, 'color'),
+      width: _widthOf(j));
 
   final int period;
   final PriceSource source;
   final int color;
+  final double width;
 
   @override
   String get id => 'ema_${period}_${source.name}';
@@ -76,7 +99,7 @@ final class Ema extends Indicator {
 
   @override
   late final List<PlotSpec> plots = [
-    LinePlot(name: 'EMA $period', color: color),
+    LinePlot(name: 'EMA $period', color: color, width: width),
   ];
 
   @override
@@ -100,6 +123,11 @@ final class Ema extends Indicator {
   }
 
   @override
-  Map<String, Object?> toJson() =>
-      {'type': 'ema', 'period': period, 'source': source.name, 'color': color};
+  Map<String, Object?> toJson() => {
+        'type': 'ema',
+        'period': period,
+        'source': source.name,
+        'color': color,
+        'width': width
+      };
 }

@@ -90,6 +90,11 @@ class BackgroundPainter extends CustomPainter {
     }
     _line.color = Color(t.grid);
     canvas.drawRawPoints(PointMode.lines, _grid.view, _line);
+    // The bars to drag between the panes, also over their axes.
+    _fill.color = Color.lerp(Color(t.background), Color(t.text), 0.16)!;
+    for (final y in scene.frame.dividers) {
+      canvas.drawRect(Rect.fromLTRB(0, y - 2, size.width, y + 2), _fill);
+    }
     labels.endFrame();
   }
 

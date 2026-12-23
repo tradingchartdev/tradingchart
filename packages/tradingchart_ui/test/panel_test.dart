@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/src/fields.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'helpers.dart';
@@ -184,7 +185,10 @@ void main() {
     }
   });
 
-  testWidgets('colour button: swatch, opacity and hex', (tester) async {
+  Finder labelled(String l) =>
+      find.byWidgetPredicate((w) => w is UiButton && w.label == l);
+
+  testWidgets('colour button: table and opacity', (tester) async {
     var color = 0xFF2962FF;
     final log = <String>[];
     await pumpUi(
@@ -199,20 +203,120 @@ void main() {
                     onEnd: () => log.add('end')))));
     await tester.tap(find.byType(UiColorButton));
     await tester.pumpAndSettle();
+    expect(uiSwatches.length, 80);
+    expect(uiSwatches.toSet().length, 80);
+    expect(find.byType(EditableText), findsNothing); // no colour codes
+    expect(find.text('Thickness'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('swatch 0')));
     await tester.pump();
     expect(color, uiSwatches.first);
+    expect(find.text('100%'), findsOneWidget);
     await tester.drag(find.byType(UiSlider), const Offset(-1000, 0));
     await tester.pump();
     expect(color >>> 24, 0);
-    await tester.enterText(find.byType(EditableText), 'nonsense');
-    expect(color >>> 24, 0);
-    await tester.enterText(find.byType(EditableText), '80112233');
+    expect(find.text('0%'), findsOneWidget);
+    expect(log, ['start', 'end', 'start', 'end']);
+  });
+
+  testWidgets('own colour: picked on the wheel, kept, removed', (tester) async {
+    var color = 0xFF2962FF;
+    final log = <String>[];
+    final own = ValueNotifier<List<int>>([]);
+    addTearDown(own.dispose);
+    await pumpUi(
+        tester,
+        UiTheme(
+            chart: ChartTheme.dark,
+            ownColors: own,
+            child: Center(
+                child: UiColorButton(
+                    label: 'Line',
+                    color: color,
+                    onStart: () => log.add('start'),
+                    onChanged: (v) => color = v,
+                    onEnd: () => log.add('end')))));
+    await tester.tap(find.byType(UiColorButton));
+    await tester.pumpAndSettle();
+    await tester.tap(labelled('Own colour'));
+    await tester.pumpAndSettle();
+    final wheel = find.byKey(const ValueKey('colour wheel'));
+    final r = tester.getRect(wheel);
+    // Red is on the right, white in the middle, green a third further.
+    await tester.tapAt(r.center);
+    expect(HSVColor.fromColor(Color(color)).saturation, lessThan(0.02));
+    final g = await tester.startGesture(r.center + const Offset(10, 0));
+    await g.moveTo(r.centerRight + const Offset(40, 0)); // past the edge
+    await g.up();
     await tester.pump();
-    expect(color, 0x80112233);
-    expect(log.where((e) => e == 'start').length,
-        log.where((e) => e == 'end').length);
-    expect(log.length, 6);
+    expect(color, 0xFFFF0000);
+    expect(log, ['start', 'end', 'start', 'end']);
+    // Black and back does not lose the colour.
+    final light =
+        find.byWidgetPredicate((w) => w is UiSlider && w.label == 'Brightness');
+    await tester.drag(light, const Offset(-1000, 0));
+    await tester.pump();
+    expect(color, 0xFF000000);
+    await tester.drag(light, const Offset(1000, 0));
+    await tester.pump();
+    expect(color, 0xFFFF0000);
+    await tester.tap(labelled('Add'));
+    await tester.pumpAndSettle();
+    expect(own.value, [0xFFFF0000]);
+    expect(wheel, findsNothing);
+    // It is a colour like the others now.
+    await tester.tap(find.byKey(const ValueKey('swatch 5')));
+    await tester.tap(find.byKey(const ValueKey('own 0')));
+    await tester.pump();
+    expect(color, 0xFFFF0000);
+    await tester.longPress(find.byKey(const ValueKey('own 0')));
+    await tester.pump();
+    expect(own.value, isEmpty);
+  });
+
+  testWidgets('dragging on the wheel does not scroll the panel',
+      (tester) async {
+    var color = 0xFF2962FF;
+    await pumpUi(
+        tester,
+        Center(
+            child: UiColorButton(
+                label: 'Line', color: color, onChanged: (v) => color = v)),
+        size: const Size(390, 300));
+    await tester.tap(find.byType(UiColorButton));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(labelled('Own colour'));
+    await tester.pumpAndSettle();
+    await tester.tap(labelled('Own colour'));
+    await tester.pumpAndSettle();
+    final wheel = find.byKey(const ValueKey('colour wheel'));
+    await tester.ensureVisible(wheel);
+    await tester.pumpAndSettle();
+    final before = tester.getRect(wheel);
+    await tester.dragFrom(
+        before.topCenter + const Offset(0, 60), const Offset(0, -50));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(wheel), before);
+    expect(color, isNot(0xFF2962FF));
+  });
+
+  testWidgets('colour button with a line: thickness', (tester) async {
+    double? width;
+    await pumpUi(
+        tester,
+        Center(
+            child: UiColorButton(
+                label: 'Line',
+                color: 0xFF2962FF,
+                onChanged: (_) {},
+                width: 1.5,
+                onWidth: (v) => width = v)));
+    await tester.tap(find.byType(UiColorButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Thickness'), findsOneWidget);
+    await tester.tap(labelled('Line width 4'));
+    await tester.pump();
+    expect(width, 4);
+    expect(tester.widget<UiWidthPicker>(find.byType(UiWidthPicker)).value, 4);
   });
 
   for (final (name, size) in [('wide', wide), ('phone', phone)]) {
@@ -221,12 +325,20 @@ void main() {
           tester,
           Center(
               child: UiColorButton(
-                  label: 'Line', color: 0xFF2962FF, onChanged: (_) {})),
+                  label: 'Line',
+                  color: 0xFF2962FF,
+                  onChanged: (_) {},
+                  width: 2,
+                  onWidth: (_) {})),
           size: size);
       await tester.tap(find.byType(UiColorButton));
       await tester.pumpAndSettle();
       await expectLater(find.byType(WidgetsApp),
           matchesGoldenFile('goldens/colors_$name.png'));
+      await tester.tap(labelled('Own colour'));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/colors_own_$name.png'));
     });
   }
 }

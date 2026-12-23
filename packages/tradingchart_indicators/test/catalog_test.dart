@@ -83,6 +83,32 @@ void main() {
     expect(jsonEncode(back.toJson()), json);
   });
 
+  test('every line has a width next to its colour, saved, not in the id', () {
+    String widthKey(String color) => color == 'color'
+        ? 'width'
+        : color.replaceFirst(RegExp(r'Color$'), 'Width');
+    List<double> widths(Indicator x) => [
+          for (final p in x.plots)
+            if (p is LinePlot) p.width
+        ];
+    for (final e in indicatorCatalog) {
+      final json = e.create().toJson();
+      final keys = [
+        for (final k in json.keys)
+          if (k == 'width' || k.endsWith('Width')) k
+      ];
+      final colors = [for (final k in json.keys) widthKey(k)];
+      expect(colors, containsAll(keys), reason: e.id);
+      final wide = registry.fromJson({...json, for (final k in keys) k: 4.0});
+      expect(widths(wide), everyElement(4), reason: e.id);
+      expect(wide.id, e.create().id);
+      expect(registry.fromJson(wide.toJson()).toJson(), wide.toJson());
+      // Charts saved before there were widths look the same.
+      final old = {...json}..removeWhere((k, _) => keys.contains(k));
+      expect(widths(registry.fromJson(old)), widths(e.create()));
+    }
+  });
+
   test('the list and the factories cannot be changed', () {
     expect(() => indicatorCatalog.clear(), throwsUnsupportedError);
     expect(() => catalogFactories.clear(), throwsUnsupportedError);

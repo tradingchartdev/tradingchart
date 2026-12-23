@@ -162,6 +162,10 @@ class TradingChartScaffold extends StatefulWidget {
 class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   late final ValueNotifier<ChartUiPrefs> _prefs = ValueNotifier(widget.prefs)
     ..addListener(() => widget.onPrefsChanged?.call(_prefs.value));
+  late final ValueNotifier<List<int>> _ownColors =
+      ValueNotifier(widget.prefs.ownColors)
+        ..addListener(() =>
+            _prefs.value = _prefs.value.copyWith(ownColors: _ownColors.value));
 
   /// They keep the chart and the list when the layout changes.
   final _chart = GlobalKey();
@@ -209,6 +213,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   void dispose() {
     if (kIsWeb && --_screens == 0) BrowserContextMenu.enableContextMenu();
     _panels.closeAll();
+    _ownColors.dispose();
     _prefs.dispose();
     super.dispose();
   }
@@ -239,6 +244,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               translate: widget.translate,
               fontFamily: widget.fontFamily,
               panels: _panels,
+              ownColors: _ownColors,
               child: Builder(builder: _screen)),
         ),
       );
