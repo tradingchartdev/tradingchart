@@ -90,7 +90,7 @@ class TradingChart extends StatefulWidget {
   final void Function(String? id)? onSelectionChanged;
 
   /// Called on a right click, with its place on the screen and the drawing
-  /// under it (null: none).
+  /// under it (null: none), and on a long press on a drawing.
   final void Function(Offset globalPosition, String? drawingId)? onContextMenu;
 
   /// Called on a double click or tap on the bars. On an indicator, a compared
@@ -492,16 +492,18 @@ class TradingChartState extends State<TradingChart>
     if (!_focus.hasFocus) _focus.requestFocus();
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
       widget.onContextMenu
-          ?.call(e.position, _input.drawingAt(e.localPosition, _scene));
+          ?.call(e.position, _input.drawingAt(e.localPosition, _scene, e.kind));
       return;
     }
     _fling?.stop();
+    _longPress?.cancel();
     _pointers[e.pointer] = e.localPosition;
     if (_resizing != null || _stretchPane != null) return;
     if (_drawPointer != null) {
       if (!_input.yieldToPinch()) return;
       _drawPointer = null;
     }
+    String? pressed; // the drawing under a finger, for its menu
     if (_pointers.length == 1) {
       _held = false;
       final d = _dividerAt(e);
@@ -523,6 +525,16 @@ class TradingChartState extends State<TradingChart>
       final touch = e.kind == PointerDeviceKind.touch;
       if (touch && _c.activeTool != null) _c.crosshair.value = null;
       _held = touch && _c.crosshair.value != null;
+      if (touch &&
+          _c.activeTool == null &&
+          widget.onPickBar == null &&
+          widget.onContextMenu != null) {
+        pressed = _input.drawingAt(e.localPosition, _scene, e.kind);
+        if (pressed case final id?) {
+          _longPress = Timer(kLongPressTimeout, () => _pressedLong(e, id));
+        }
+      }
+      _downPos = e.localPosition;
       if (widget.onPickBar == null && _input.down(e, _scene)) {
         _drawPointer = e.pointer;
         return;
@@ -534,16 +546,27 @@ class TradingChartState extends State<TradingChart>
       _downPos = e.localPosition;
       _velocity = VelocityTracker.withKind(e.kind)
         ..addPosition(e.timeStamp, e.localPosition);
-      if (e.kind == PointerDeviceKind.touch && _c.activeTool == null) {
+      if (e.kind == PointerDeviceKind.touch &&
+          _c.activeTool == null &&
+          pressed == null) {
         _longPress = Timer(kLongPressTimeout, () {
           _scrubbing = true;
           _c.crosshair.value = _onPlot(_pointers.values.first);
         });
       }
     } else {
-      _longPress?.cancel();
       _release();
     }
+  }
+
+  /// Opens the menu of drawing [id]. The finger does nothing more.
+  void _pressedLong(PointerDownEvent e, String id) {
+    _input.yieldToPinch();
+    _drawPointer = null;
+    _held = false;
+    _pointers.remove(e.pointer);
+    unawaited(Feedback.forLongPress(context));
+    widget.onContextMenu?.call(e.position, id);
   }
 
   /// The fingers now down pinch or pan, and are not a tap when they lift.
@@ -573,6 +596,9 @@ class TradingChartState extends State<TradingChart>
     }
     if (_drawPointer != null) {
       if (e.pointer != _drawPointer) return;
+      if ((e.localPosition - _downPos).distance > kTouchSlop) {
+        _longPress?.cancel();
+      }
       _input.move(e, _scene);
       if (e.kind == PointerDeviceKind.mouse) {
         _c.crosshair.value = e.localPosition;
@@ -630,6 +656,7 @@ class TradingChartState extends State<TradingChart>
   void _up(PointerEvent e) {
     if (_legendPointers.remove(e.pointer)) return;
     if (_pointers.remove(e.pointer) == null) return;
+    _longPress?.cancel();
     if (_resizing != null) {
       if (e.pointer == _resizePointer) {
         _resizing = null;
@@ -653,7 +680,6 @@ class TradingChartState extends State<TradingChart>
       }
       return;
     }
-    _longPress?.cancel();
     if (_pointers.isNotEmpty) {
       _pinchDistance = _pointers.length >= 2 ? _spread() : null;
       _restart();

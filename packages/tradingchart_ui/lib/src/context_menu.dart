@@ -5,7 +5,11 @@ import 'drawing_settings.dart';
 import 'drawing_toolbar.dart';
 import 'icons.dart';
 import 'live_drawing.dart';
+import 'object_tree.dart';
 import 'panel.dart';
+import 'templates.dart';
+import 'ui_theme.dart';
+import 'visible_on.dart';
 
 /// The right click menu at [at] on the screen, for [TradingChart.onContextMenu]:
 /// of drawing [drawingId], which gets selected, or of the chart. [onSettings]
@@ -24,16 +28,11 @@ void showChartMenu(BuildContext context,
 
   if (drawingId != null && c.drawings.value.byId(drawingId) != null) {
     c.select(drawingId);
-    return show((_) => LiveDrawing(
+    return showDrawingMenu(context,
         controller: c,
         id: drawingId,
-        builder: (_, d) => UiMenu(items: [
-              UiMenuItem('Settings',
-                  icon: UiIcons.gear,
-                  onTap: () => showDrawingSettings(context,
-                      controller: c, id: d.id, timeZoneOffset: timeZoneOffset)),
-              ...drawingMenuItems(c, d),
-            ])));
+        anchor: at & Size.zero,
+        timeZoneOffset: timeZoneOffset);
   }
   final empty = c.drawings.value.drawings.isEmpty;
   final epoch = c.drawingsEpoch;
@@ -49,6 +48,8 @@ void showChartMenu(BuildContext context,
             if (!p.scale.locked) c.setScale(p.id, p.scale.automatic);
           }
         }),
+        if (c.canPaste)
+          UiMenuItem('Paste', icon: UiIcons.copy, onTap: c.pasteDrawing),
         if (pane != null)
           UiMenuItem(pane.scale.locked ? 'Unlock scale' : 'Lock scale',
               icon: pane.scale.locked ? UiIcons.unlock : UiIcons.lock,
@@ -62,6 +63,117 @@ void showChartMenu(BuildContext context,
         if (onSettings != null)
           UiMenuItem('Settings', icon: UiIcons.gear, onTap: onSettings),
       ])));
+}
+
+/// Opens the menu of drawing [id] at [anchor].
+void showDrawingMenu(BuildContext context,
+        {required TradingChartController controller,
+        required String id,
+        required Rect anchor,
+        Duration timeZoneOffset = Duration.zero}) =>
+    _show(
+        context,
+        controller,
+        id,
+        anchor,
+        (d) => _drawingItems(context, controller, d, anchor,
+            timeZoneOffset: timeZoneOffset));
+
+void _show(BuildContext context, TradingChartController c, String id,
+        Rect anchor, List<UiMenuItem> Function(Drawing d) items) =>
+    showUiPanel<void>(context,
+        anchor: anchor,
+        width: 230,
+        builder: (_) => LiveDrawing(
+            controller: c, id: id, builder: (_, d) => UiMenu(items: items(d))));
+
+List<UiMenuItem> _drawingItems(
+    BuildContext context, TradingChartController c, Drawing d, Rect anchor,
+    {required Duration timeZoneOffset}) {
+  final [front, back, ...rest] = drawingMenuItems(c, d);
+  void settings([DrawingSettingsTab? tab]) => showDrawingSettings(context,
+      controller: c, id: d.id, tab: tab, timeZoneOffset: timeZoneOffset);
+  void open(List<UiMenuItem> Function(Drawing d) items) =>
+      _show(context, c, d.id, anchor, items);
+  return [
+    UiMenuItem('Template',
+        icon: UiIcons.star,
+        opens: true,
+        onTap: () => _templates(context, c, d.id, anchor)),
+    UiMenuItem('Visual order',
+        icon: UiIcons.front,
+        opens: true,
+        onTap: () => open((_) => [front, back])),
+    UiMenuItem('Visibility on intervals',
+        icon: UiIcons.eye,
+        opens: true,
+        onTap: () => open((d) => _intervalItems(
+            c, d, () => settings(DrawingSettingsTab.visibility)))),
+    UiMenuItem('Object tree',
+        icon: UiIcons.tree,
+        onTap: () => showObjectTree(context, controller: c)),
+    UiMenuItem('Clone',
+        icon: UiIcons.copy, section: true, onTap: () => c.cloneDrawing(d.id)),
+    UiMenuItem('Copy', icon: UiIcons.copy, onTap: () => c.copyDrawing(d.id)),
+    for (final (k, i) in rest.indexed)
+      UiMenuItem(i.label, icon: i.icon, section: k == 0, onTap: i.onTap),
+    UiMenuItem('Settings', icon: UiIcons.gear, section: true, onTap: settings),
+  ];
+}
+
+/// Where [d] shows: everywhere, or from or up to the chart's interval.
+List<UiMenuItem> _intervalItems(
+    TradingChartController c, Drawing d, VoidCallback onCustom) {
+  final now = c.interval;
+  UiMenuItem item(String label, List<TimeframeRange>? on) => UiMenuItem(label,
+      checked: on != null &&
+          '${[for (final r in on) r.toJson()]}' ==
+              '${[for (final r in d.visibleOn) r.toJson()]}',
+      onTap:
+          on == null ? null : () => c.updateDrawing(d.copyWith(visibleOn: on)));
+  return [
+    item('All intervals', const []),
+    item('Current interval only', now == null ? null : rangesAt(now)),
+    item('Current interval and above',
+        now == null ? null : rangesAt(now, above: true)),
+    item('Current interval and below',
+        now == null ? null : rangesAt(now, below: true)),
+    UiMenuItem('Custom', section: true, onTap: onCustom),
+  ];
+}
+
+void _templates(
+    BuildContext context, TradingChartController c, String id, Rect anchor) {
+  final prefs = UiTheme.prefsOf(context);
+  Drawing? now() => c.drawings.value.byId(id);
+  final d = now();
+  if (d == null) return;
+  showTemplates(context,
+      anchor: anchor,
+      all: () => prefs.value.drawingTemplates,
+      keep: (next) =>
+          prefs.value = prefs.value.copyWith(drawingTemplates: next),
+      settings: () {
+        final from = now() ?? d;
+        return {
+          'type': from.tool,
+          'style': from.style.toJson(),
+          // Not what the user wrote in it.
+          'props': {...from.props}..remove('text'),
+        };
+      },
+      onLoad: (settings) {
+        final to = now();
+        if (to == null) return;
+        c.updateDrawing(to.copyWith(
+            style: DrawingStyle.fromJson(settings['style']),
+            props: {
+              ...to.props,
+              ...settings['props']! as Map<String, Object?>
+            }));
+      },
+      live: (child) =>
+          LiveDrawing(controller: c, id: id, builder: (_, __) => child));
 }
 
 /// What can be done with [d], beside its settings.

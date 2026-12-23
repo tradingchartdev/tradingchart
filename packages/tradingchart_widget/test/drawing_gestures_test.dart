@@ -322,6 +322,104 @@ void main() {
     expect(c.selectedDrawing, isNull);
   });
 
+  testWidgets('touch: a long press on a drawing opens its menu',
+      (tester) async {
+    for (final locked in [false, true]) {
+      final c = await withLine(tester, locked: locked);
+      final menus = <(Offset, String?)>[];
+      await tester.pumpWidget(host(TradingChart(
+          key: UniqueKey(),
+          controller: c,
+          onContextMenu: (at, id) => menus.add((at, id)))));
+      final view = c.viewport.value;
+      final line = c.drawings.value.byId('line');
+      var g = await tester.startGesture(const Offset(400, 200));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(menus, [(const Offset(400, 200), 'line')]);
+      expect(c.crosshair.value, isNull);
+      // The finger does nothing more.
+      await g.moveBy(const Offset(80, 60));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(c.viewport.value, view);
+      expect(c.drawings.value.byId('line'), same(line));
+
+      // Not when it moved, lifted, or on the empty chart.
+      menus.clear();
+      g = await tester.startGesture(const Offset(400, 200));
+      await g.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 600));
+      await g.up();
+      await tester.tapAt(const Offset(500, 60));
+      await tester.pump(const Duration(milliseconds: 600));
+      g = await tester.startGesture(const Offset(300, 60));
+      await tester.pump(const Duration(milliseconds: 600));
+      await g.up();
+      expect(menus, isEmpty);
+      expect(c.crosshair.value, isNotNull);
+    }
+  });
+
+  testWidgets('clone, and copy and paste with the keys', (tester) async {
+    final c = await withLine(tester, locked: true);
+    final from = c.drawings.value.byId('line')!;
+    c.cloneDrawing('line');
+    final clone = c.drawings.value.byId(c.selectedDrawing!)!;
+    expect(clone.locked, isFalse);
+    expectAt(c, clone.anchors[0],
+        pixelOf(c, from.anchors[0]) + const Offset(24, 20));
+    c.undo();
+    expect(c.drawings.value.drawings, hasLength(1));
+
+    Future<void> key(LogicalKeyboardKey k) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(k);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    }
+
+    await click(tester, const Offset(400, 200));
+    await tester.pump();
+    await key(LogicalKeyboardKey.keyC);
+    await key(LogicalKeyboardKey.keyV);
+    expect(c.drawings.value.drawings, hasLength(2));
+    expect(c.selectedDrawing, isNot('line'));
+
+    // A chart without it: the same times and prices.
+    c.setDrawings(const DrawingSet());
+    c.pasteDrawing();
+    expect(c.drawings.value.drawings.single.anchors, from.anchors);
+  });
+
+  testWidgets('pasted on a symbol with other prices, it is in sight',
+      (tester) async {
+    final c = await withLine(tester);
+    final a = c.drawings.value.byId('line')!.anchors;
+    final size = pixelOf(c, a[1]) - pixelOf(c, a[0]);
+    c.copyDrawing('line');
+    final other = TradingChartController()
+      ..setBars([
+        for (var i = 0; i < 500; i++)
+          () {
+            final b = sampleBars(500)[i];
+            return Bar(
+                time: b.time,
+                open: b.open * 400,
+                high: b.high * 400,
+                low: b.low * 400,
+                close: b.close * 400,
+                volume: b.volume);
+          }()
+      ]);
+    await tester.pumpWidget(host(TradingChart(controller: other)));
+    expect(other.canPaste, isTrue);
+    other.pasteDrawing();
+    final b = other.drawings.value.drawings.single.anchors;
+    final p = pixelOf(other, b[0]), q = pixelOf(other, b[1]);
+    expect((q - p).dy, closeTo(size.dy, 0.5));
+    expect(p.dy, inInclusiveRange(0, 560));
+    expect(b[0].time, a[0].time);
+  });
+
   testWidgets('Delete removes the selected drawing, not a locked one',
       (tester) async {
     final c = await withLine(tester, locked: true);

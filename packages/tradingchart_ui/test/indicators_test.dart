@@ -186,8 +186,8 @@ void main() {
     await openSettings(tester, 'mine',
         registry: IndicatorRegistry({'mine': Mine.fromJson}));
     await tester.enterText(field('Mult'), '1.5');
-    await tester.tap(find.byWidgetPredicate(
-        (w) => w is UiToggle && w.label == 'Fast'));
+    await tester
+        .tap(find.byWidgetPredicate((w) => w is UiToggle && w.label == 'Fast'));
     await tester.pump();
     var mine = c.indicatorAt(0) as Mine;
     expect((mine.mult, mine.fast), (1.5, false));

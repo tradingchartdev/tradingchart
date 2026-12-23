@@ -131,7 +131,11 @@ class DrawingStyleBar extends StatelessWidget {
             builder: (context) => UiButton(
                 label: 'More',
                 icon: UiIcons.more,
-                onTap: () => _more(context, id)),
+                onTap: () => showDrawingMenu(context,
+                    controller: controller,
+                    id: id,
+                    anchor: uiRectOf(context),
+                    timeZoneOffset: timeZoneOffset)),
           ),
           UiButton(
               label: 'Delete',
@@ -148,24 +152,6 @@ class DrawingStyleBar extends StatelessWidget {
     final d = _selected;
     if (d != null) controller.updateDrawing(change(d));
   }
-
-  void _more(BuildContext context, String id) => showUiPanel<void>(
-        context,
-        anchor: uiRectOf(context),
-        width: 200,
-        builder: (_) => LiveDrawing(
-          controller: controller,
-          id: id,
-          // The bar itself has lock and delete.
-          builder: (_, d) => UiMenu(items: [
-            for (final i in drawingMenuItems(controller, d))
-              if (i.icon != UiIcons.trash &&
-                  i.icon != UiIcons.lock &&
-                  i.icon != UiIcons.unlock)
-                i
-          ]),
-        ),
-      );
 }
 
 /// Width and dash of a line. [onStart] and [onEnd] wrap each change.

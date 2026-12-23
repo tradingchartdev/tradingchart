@@ -104,6 +104,8 @@ void main() {
     c.lockAll = false;
     await tester.tap(button('More'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Visual order'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bring to front'));
     await tester.pumpAndSettle();
     expect(a().z, greaterThan(c.drawings.value.byId('b')!.z));

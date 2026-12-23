@@ -31,6 +31,8 @@ abstract final class UiIcons {
       'M4 7L20 7M9 7L9 4L15 4L15 7M6 7L7 20L17 20L18 7M10 11L10 16M14 11L14 16');
   static const gear = UiIconData(
       'O12 12 6.5O12 12 2.5M12 2.5L12 5.5M12 18.5L12 21.5M2.5 12L5.5 12M18.5 12L21.5 12M5.3 5.3L7.4 7.4M16.6 16.6L18.7 18.7M5.3 18.7L7.4 16.6M16.6 7.4L18.7 5.3');
+  static const copy =
+      UiIconData('M9 9L20 9L20 20L9 20ZM6 15L4 15L4 4L15 4L15 6');
   static const plus = UiIconData('M12 5L12 19M5 12L19 12');
   static const close = UiIconData('M6 6L18 18M18 6L6 18');
   static const check = UiIconData('M5 12.5L10 17.5L19 7');

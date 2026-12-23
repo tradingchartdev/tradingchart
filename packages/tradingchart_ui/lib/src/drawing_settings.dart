@@ -13,6 +13,7 @@ import 'style_bar.dart';
 import 'style_parts.dart';
 import 'tools.dart';
 import 'ui_theme.dart';
+import 'visible_on.dart';
 
 /// Pages of the drawing settings. A drawing shows those that fit its tool.
 enum DrawingSettingsTab {
@@ -397,15 +398,6 @@ class _SettingsState extends State<_Settings> {
                 return true;
               }));
 
-  static const _units = {
-    TimeframeUnit.seconds: ('Seconds', 59),
-    TimeframeUnit.minutes: ('Minutes', 59),
-    TimeframeUnit.hours: ('Hours', 24),
-    TimeframeUnit.days: ('Days', 366),
-    TimeframeUnit.weeks: ('Weeks', 52),
-    TimeframeUnit.months: ('Months', 12),
-  };
-
   void _show(List<TimeframeRange> on) =>
       _change(_d.copyWith(visibleOn: [...on]));
 
@@ -419,11 +411,12 @@ class _SettingsState extends State<_Settings> {
               ? const []
               : [
                   for (final MapEntry(key: u, value: (_, max))
-                      in _units.entries)
+                      in intervalUnits.entries)
                     TimeframeRange(u, 1, max)
                 ])),
       if (on.isNotEmpty)
-        for (final MapEntry(key: unit, value: (name, max)) in _units.entries)
+        for (final MapEntry(key: unit, value: (name, max))
+            in intervalUnits.entries)
           _unitRow(unit, name, max, on.where((r) => r.unit == unit).toList()),
     ];
   }

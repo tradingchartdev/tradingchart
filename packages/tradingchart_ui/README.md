@@ -21,7 +21,7 @@ Bring your prices; it does the rest.
 - Indicators remember the look the user chose last; templates save all their settings under a name
 - Object tree: reorder, rename, hide, lock and delete drawings and indicators
 - Scales that can be locked, such as the RSI from 10 to 90
-- Right click menus, undo and redo, 12 chart types, 4 price scales, light and dark
+- Right click menus (a long press on touch screens), clone, copy and paste, templates for drawings, undo and redo, 12 chart types, 4 price scales, light and dark
 - Wide screens and phones from the same widget, down to 320 px
 - Every label can be translated
 - No dependencies besides Flutter and the other tradingchart packages, no fonts, no images

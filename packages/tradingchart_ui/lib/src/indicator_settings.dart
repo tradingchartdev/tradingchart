@@ -5,11 +5,10 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 import 'basics.dart';
 import 'color_picker.dart';
 import 'fields.dart';
-import 'icons.dart';
 import 'indicator_style.dart';
 import 'panel.dart';
 import 'prefs.dart';
-import 'terminal/ask.dart';
+import 'templates.dart';
 import 'ui_theme.dart';
 
 /// Opens the settings of indicator [id]: one field per value of its JSON.
@@ -78,67 +77,16 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   }
 
   void _templates(BuildContext button) {
-    final prefs = _prefs, type = typeOf(_indicator);
-    List<IndicatorTemplate> all() => prefs.value.indicatorTemplates;
-    void keep(Iterable<IndicatorTemplate> next) =>
-        prefs.value = prefs.value.copyWith(indicatorTemplates: [...next]);
-    bool mine(IndicatorTemplate t) => t.settings['type'] == type;
-    showUiPanel<void>(context, anchor: uiRectOf(button), width: 240,
-        builder: (panel) {
-      final c = UiColors.of(panel);
-      return UiCloseWhen(
-        listenable: _c,
-        gone: _gone,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-              top: 4,
-              bottom: 4 +
-                  (uiIsPhone(panel) ? MediaQuery.paddingOf(panel).bottom : 0)),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                UiRow(
-                    label: 'Save as template',
-                    leading: UiIcon(UiIcons.plus, color: c.text),
-                    onTap: () {
-                      Navigator.pop(panel);
-                      final settings = _indicator.toJson();
-                      askName(
-                          context,
-                          'Save as template',
-                          '',
-                          (name) => keep(
-                              [...all(), (name: name, settings: settings)]),
-                          taken: {for (final t in all().where(mine)) t.name});
-                    }),
-                if (all().any(mine))
-                  Container(
-                      height: 1,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      color: c.border),
-                for (final t in all().where(mine))
-                  UiRow(
-                      label: t.name,
-                      translated: true,
-                      onTap: () {
-                        Navigator.pop(panel);
-                        _use(t.settings, look: true);
-                      },
-                      trailing: [
-                        UiButton(
-                            label: 'Delete ${t.name}',
-                            icon: UiIcons.trash,
-                            onTap: () {
-                              Navigator.pop(panel);
-                              askDelete(context, 'Delete template', t.name,
-                                  () => keep(all().where((o) => o != t)));
-                            })
-                      ]),
-              ]),
-        ),
-      );
-    });
+    final prefs = _prefs;
+    showTemplates(context,
+        anchor: uiRectOf(button),
+        all: () => prefs.value.indicatorTemplates,
+        keep: (next) =>
+            prefs.value = prefs.value.copyWith(indicatorTemplates: next),
+        settings: () => _indicator.toJson(),
+        onLoad: (settings) => _use(settings, look: true),
+        live: (child) =>
+            UiCloseWhen(listenable: _c, gone: _gone, child: child));
   }
 
   /// Null when it worked, else why not. It returns from each branch: with one

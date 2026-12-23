@@ -274,6 +274,8 @@ final class UiMenuItem {
       this.leading,
       this.checked,
       this.translated = false,
+      this.opens = false,
+      this.section = false,
       required this.onTap});
 
   final String label;
@@ -288,8 +290,25 @@ final class UiMenuItem {
   /// Shows a tick when true.
   final bool? checked;
 
+  /// Shows an arrow: [onTap] opens another menu.
+  final bool opens;
+
+  /// Starts a new part of the menu, with a line above it.
+  final bool section;
+
   /// Null: disabled.
   final VoidCallback? onTap;
+}
+
+/// The line between two parts of a menu.
+class UiMenuLine extends StatelessWidget {
+  const UiMenuLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+      height: 1,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      color: UiColors.of(context).border);
 }
 
 /// Opens a menu under [context]'s widget, or at [anchor].
@@ -321,7 +340,8 @@ class UiMenu extends StatelessWidget {
                     ? MediaQuery.paddingOf(context).bottom
                     : 0)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final i in items)
+          for (final i in items) ...[
+            if (i.section) const UiMenuLine(),
             UiRow(
               label: i.label,
               translated: i.translated,
@@ -330,6 +350,7 @@ class UiMenu extends StatelessWidget {
                       ? null
                       : UiIcon(i.icon!, color: UiColors.of(context).text)),
               checked: i.checked,
+              opens: i.opens,
               onTap: i.onTap == null
                   ? null
                   : () {
@@ -337,6 +358,7 @@ class UiMenu extends StatelessWidget {
                       i.onTap!();
                     },
             ),
+          ],
           if (more.isNotEmpty)
             SizedBox(width: double.infinity, child: Wrap(children: more)),
         ]),
@@ -352,6 +374,7 @@ class UiRow extends StatelessWidget {
     this.leading,
     this.trailing = const [],
     this.checked,
+    this.opens = false,
     required this.onTap,
   });
 
@@ -362,6 +385,9 @@ class UiRow extends StatelessWidget {
   final Widget? leading;
   final List<Widget> trailing;
   final bool? checked;
+
+  /// As in [UiMenuItem.opens].
+  final bool opens;
   final VoidCallback? onTap;
 
   @override
@@ -393,6 +419,7 @@ class UiRow extends StatelessWidget {
                       child: Text(text,
                           maxLines: 2, overflow: TextOverflow.ellipsis)),
                   if (checked ?? false) UiIcon(UiIcons.check, color: c.accent),
+                  if (opens) UiIcon(UiIcons.right, size: 14, color: c.faint),
                 ]),
               ),
             ),

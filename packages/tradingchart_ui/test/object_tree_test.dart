@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_ui/src/visible_on.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'drawing_helpers.dart';
@@ -151,13 +154,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.selectedDrawing, 'b');
     expect(menu(tester), [
-      'Settings',
-      'Bring to front',
-      'Send to back',
+      'Template',
+      'Visual order',
+      'Visibility on intervals',
+      'Object tree',
+      'Clone',
+      'Copy',
       'Lock',
       'Hide',
-      'Delete'
+      'Delete',
+      'Settings',
     ]);
+    await tester.tap(find.text('Visual order'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bring to front'));
     await tester.pumpAndSettle();
     expect(stack().last, 'b');
@@ -167,6 +176,135 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(button('OK'), findsOneWidget);
+  });
+
+  Future<void> choose(WidgetTester tester, String id, List<String> path) async {
+    showChartMenu(page,
+        controller: c, at: const Offset(300, 300), drawingId: id);
+    await tester.pumpAndSettle();
+    for (final p in path) {
+      await tester.tap(find.text(p));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  for (final (name, size) in [('wide', wide), ('phone', phone)]) {
+    testWidgets('drawing menu: lock, clone, copy, intervals ($name)',
+        (tester) async {
+      await open(tester, size: size);
+      await choose(tester, 'a', ['Lock']);
+      expect(d('a').locked, isTrue);
+      await choose(tester, 'a', ['Unlock']);
+      expect(d('a').locked, isFalse);
+      await choose(tester, 'a', ['Clone']);
+      expect(c.drawings.value.drawings, hasLength(4));
+      expect(d(c.selectedDrawing!).tool, 'trendLine');
+      await choose(tester, 'a', ['Copy']);
+      showChartMenu(page, controller: c, at: const Offset(300, 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+      expect(c.drawings.value.drawings, hasLength(5));
+
+      c.interval = const Duration(hours: 4);
+      const on = 'Visibility on intervals';
+      bool shows(Duration i) => d('a').visibleFor(i);
+      await choose(tester, 'a', [on, 'Current interval and above']);
+      expect(shows(const Duration(hours: 4)), isTrue);
+      expect(shows(const Duration(days: 7)), isTrue);
+      expect(shows(const Duration(hours: 1)), isFalse);
+      await choose(tester, 'a', [on, 'Current interval and below']);
+      expect(shows(const Duration(minutes: 5)), isTrue);
+      expect(shows(const Duration(days: 1)), isFalse);
+      await choose(tester, 'a', [on, 'Current interval only']);
+      expect(shows(const Duration(hours: 1)), isFalse);
+      await choose(tester, 'a', [on, 'All intervals']);
+      expect(d('a').visibleOn, isEmpty);
+      await choose(tester, 'a', [on, 'Custom']);
+      expect(find.text('All timeframes'), findsOneWidget);
+    });
+  }
+
+  testWidgets('every interval is in its own ranges', (tester) async {
+    for (final i in const [
+      Duration(seconds: 1),
+      Duration(seconds: 90),
+      Duration(minutes: 1),
+      Duration(minutes: 90),
+      Duration(hours: 1),
+      Duration(hours: 4),
+      Duration(days: 1),
+      Duration(days: 7),
+      Duration(days: 28),
+      Duration(days: 30),
+      Duration(days: 31),
+      Duration(days: 90),
+      Duration(days: 365),
+    ]) {
+      bool holds(List<TimeframeRange> r, Duration i) => [
+            for (final x in r) TimeframeRange.fromJson(x.toJson())
+          ].any((r) => r.contains(i));
+      final up = rangesAt(i, above: true), down = rangesAt(i, below: true);
+      expect(holds(rangesAt(i), i), isTrue, reason: '$i');
+      expect(holds(up, i) && holds(down, i), isTrue, reason: '$i');
+      expect(holds(rangesAt(i), i * 2), isFalse, reason: '$i');
+      expect(holds(down, i * 2), isFalse, reason: '$i');
+      if (i.inSeconds > 1) {
+        expect(holds(up, i ~/ 2), isFalse, reason: '$i');
+        expect(holds(down, const Duration(seconds: 1)), isTrue, reason: '$i');
+      }
+    }
+  });
+
+  testWidgets('drawing templates: save, load on another one, delete',
+      (tester) async {
+    await open(tester);
+    c.updateDrawing(d('a').copyWith(
+        style: d('a').style.copyWith(lineColor: 0xFF00FF00, lineWidth: 4)));
+    await choose(tester, 'a', ['Template', 'Save as template']);
+    await tester.enterText(find.byType(EditableText), 'Green');
+    await tester.pump();
+    await tester.tap(button('OK'));
+    await tester.pumpAndSettle();
+
+    c.addDrawing(sample(c, 'trendLine', id: 'n'));
+    final at = d('n').anchors;
+    await choose(tester, 'n', ['Template', 'Green']);
+    expect((d('n').style.lineColor, d('n').style.lineWidth), (0xFF00FF00, 4));
+    expect(d('n').anchors, at);
+    await choose(tester, 'b', ['Template']);
+    expect(find.text('Green'), findsNothing, reason: 'of another tool');
+    Navigator.of(page).pop();
+    await tester.pumpAndSettle();
+
+    final prefs = UiTheme.prefsOf(page);
+    expect(
+        ChartUiPrefs.fromJson(jsonDecode(jsonEncode(prefs.value.toJson())))
+            .drawingTemplates
+            .single
+            .name,
+        'Green');
+    await choose(tester, 'n', ['Template']);
+    await tester.tap(button('Delete Green'));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Delete'));
+    await tester.pumpAndSettle();
+    expect(prefs.value.drawingTemplates, isEmpty);
+  });
+
+  testWidgets('a template keeps the text of a drawing', (tester) async {
+    c.addDrawing(sample(c, 'text', id: 't')
+        .copyWith(props: {...sample(c, 'text').props, 'text': 'one'}));
+    c.addDrawing(sample(c, 'text', id: 'u')
+        .copyWith(props: {...sample(c, 'text').props, 'text': 'two'}));
+    await open(tester);
+    await choose(tester, 't', ['Template', 'Save as template']);
+    await tester.enterText(find.byType(EditableText), 'Note');
+    await tester.pump();
+    await tester.tap(button('OK'));
+    await tester.pumpAndSettle();
+    await choose(tester, 'u', ['Template', 'Note']);
+    expect(d('u').props['text'], 'two');
   });
 
   testWidgets('right click locks the scale of a pane', (tester) async {
@@ -201,7 +339,8 @@ void main() {
     c.viewport.value = c.viewport.value.pan(500);
     await tester.pump();
     await rightClick(tester, const Offset(300, 300));
-    expect(menu(tester), [
+    // 'Paste' is there once a drawing was copied, in any chart.
+    expect(menu(tester).where((l) => l != 'Paste'), [
       'Scroll to the last bar',
       'Reset the price scale',
       'Hide all drawings',

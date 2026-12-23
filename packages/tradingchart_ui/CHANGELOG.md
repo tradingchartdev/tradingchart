@@ -3,6 +3,8 @@
 - A new indicator starts with the colours, thickness and line types the user chose last for its kind, on every chart and layout.
 - Indicator settings: templates with names (save, load, delete), and a button to reset the style. Both are kept in `ChartUiPrefs`.
 - Lock a scale: in the right click menu of the prices or an indicator, in the menu of the price scale, or in the indicator's settings with a lowest and highest value, such as 10 and 90 for the RSI.
+- Drawings have a full menu, by a right click, a long press on touch screens, or the three dots of their style bar: templates, visual order, the intervals they show on, object tree, clone, copy, lock, hide, delete and settings. A copied drawing is pasted from the chart's menu, also in another chart or layout.
+- `showDrawingMenu` opens that menu. `UiMenuItem` has `section` and `opens`.
 - `IndicatorPicker`, `showIndicatorPicker` and `ChartTopBar` take a `registry` for your own indicators.
 
 ## 0.7.4

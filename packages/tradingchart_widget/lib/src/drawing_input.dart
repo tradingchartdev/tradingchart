@@ -296,6 +296,17 @@ final class DrawingInput {
       keys.isShiftPressed ? c.redo() : c.undo();
       return true;
     }
+    if (keys.isMetaPressed || keys.isControlPressed) {
+      final id = c.selectedDrawing;
+      if (k == LogicalKeyboardKey.keyC && id != null) {
+        c.copyDrawing(id);
+        return true;
+      }
+      if (k == LogicalKeyboardKey.keyV && c.canPaste) {
+        c.pasteDrawing();
+        return true;
+      }
+    }
     if (k == LogicalKeyboardKey.escape) {
       if (c.activeTool != null) {
         c.cancelDrawing();
@@ -338,9 +349,9 @@ final class DrawingInput {
     return null;
   }
 
-  /// The id of the topmost shown drawing under [pos], for a mouse.
-  String? drawingAt(Offset pos, ChartScene scene) =>
-      _drawingAt(pos, scene, hitTolerance(PointerDeviceKind.mouse))?.id;
+  /// The id of the topmost shown drawing under [pos], for a pointer of [kind].
+  String? drawingAt(Offset pos, ChartScene scene, PointerDeviceKind kind) =>
+      _drawingAt(pos, scene, hitTolerance(kind))?.id;
 
   /// The topmost shown drawing under [pos].
   ({String id, int? handle})? _drawingAt(

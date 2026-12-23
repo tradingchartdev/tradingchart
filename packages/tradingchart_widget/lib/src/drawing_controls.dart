@@ -4,9 +4,100 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import 'controller.dart';
+
 /// How placing and dragging snap to the drawn bars' open, high, low and
 /// close (main pane only).
 enum MagnetMode { off, weak, strong }
+
+/// The drawing copied last, for every chart of the app, and where its anchors
+/// were on the screen.
+({Drawing drawing, List<Pt>? at})? _copied;
+
+/// Copies of drawings, on the same chart or another one.
+extension DrawingCopies on TradingChartController {
+  /// Adds a copy of drawing [id] a little beside it, and selects it. Throws
+  /// [ArgumentError] for an unknown id.
+  void cloneDrawing(String id) {
+    final d = _find(id);
+    _addCopy(d, _beside(d, spaceOf?.call(d)));
+  }
+
+  /// Keeps drawing [id] for [pasteDrawing]. Throws [ArgumentError] for an
+  /// unknown id.
+  void copyDrawing(String id) {
+    final d = _find(id);
+    final space = spaceOf?.call(d);
+    _copied = (
+      drawing: d,
+      at: space == null ? null : [for (final a in d.anchors) space.toPixel(a)]
+    );
+  }
+
+  bool get canPaste => drawingTools[_copied?.drawing.tool ?? ''] != null;
+
+  /// Adds the copied drawing and selects it: at its own times and prices, or
+  /// in the middle of the chart when those are out of sight, as on a symbol
+  /// with other prices.
+  void pasteDrawing() {
+    final copied = _copied;
+    if (copied == null || !canPaste) return;
+    final d = copied.drawing, space = spaceOf?.call(d);
+    if (space == null || space.paneFixed || d.anchors.isEmpty) {
+      return _addCopy(d, d.anchors);
+    }
+    final now = [for (final a in d.anchors) space.toPixel(a)];
+    final then = copied.at ?? now;
+    final xs = _inSight([for (final p in now) p.x], [for (final p in then) p.x],
+        0, space.width);
+    final ys = _inSight([for (final p in now) p.y], [for (final p in then) p.y],
+        space.top, space.bottom);
+    if (xs == null && ys == null) {
+      final there = _drawings.value.drawings
+          .any((o) => o.tool == d.tool && listEquals(o.anchors, d.anchors));
+      return _addCopy(d, there ? _beside(d, space) : d.anchors);
+    }
+    _addCopy(d, [
+      for (final (k, a) in d.anchors.indexed)
+        switch (
+            space.toAnchor((x: xs?[k] ?? now[k].x, y: ys?[k] ?? now[k].y))) {
+          final to => (
+              time: xs == null ? a.time : to.time,
+              price: ys == null ? a.price : to.price
+            )
+        }
+    ]);
+  }
+
+  /// Null when [now] reaches into [from]..[to], else [then] in its middle.
+  static List<double>? _inSight(
+      List<double> now, List<double> then, double from, double to) {
+    if (now.reduce(math.min) <= to && now.reduce(math.max) >= from) return null;
+    final by = (from + to - then.reduce(math.min) - then.reduce(math.max)) / 2;
+    return [for (final v in then) v + by];
+  }
+
+  List<Anchor> _beside(Drawing d, PaneSpace? space) => space == null
+      ? d.anchors
+      : [for (final a in d.anchors) space.shift(a, 20, 20)];
+
+  void _addCopy(Drawing d, List<Anchor> anchors) {
+    final id = _freeId();
+    addDrawing(Drawing(
+        id: id,
+        tool: d.tool,
+        name: d.name,
+        paneId: panes.panes.any((p) => p.id == d.paneId)
+            ? d.paneId
+            : PaneLayout.mainId,
+        anchors: anchors,
+        style: d.style,
+        props: d.props,
+        visibleOn: d.visibleOn,
+        z: _topZ()));
+    select(id);
+  }
+}
 
 /// The controller's drawings: the set, selection, the tool being placed,
 /// undo and redo.
