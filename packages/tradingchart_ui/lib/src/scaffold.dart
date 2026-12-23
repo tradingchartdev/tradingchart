@@ -351,21 +351,61 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
 
   Widget _wideLeft(BuildContext context) => UiSelect(
         listenable: _prefs,
-        select: () => _prefs.value.leftOpen,
+        select: () => (_prefs.value.leftOpen, _prefs.value.leftWidth),
         // Closed, the list keeps its state.
-        builder: (context, open) => Offstage(
-          offstage: !open,
-          child: TickerMode(
-            enabled: open,
-            child: Container(
-                width: widget.leftWidth,
-                decoration: BoxDecoration(
-                    border: Border(
-                        right: BorderSide(color: UiColors.of(context).border))),
-                child: _list()),
-          ),
-        ),
+        builder: (context, left) {
+          final (open, dragged) = left;
+          final width =
+              dragged == null ? widget.leftWidth : _leftWidth(context, dragged);
+          return Offstage(
+            offstage: !open,
+            child: TickerMode(
+              enabled: open,
+              child: Container(
+                  width: width,
+                  decoration: BoxDecoration(
+                      border: Border(
+                          right:
+                              BorderSide(color: UiColors.of(context).border))),
+                  child: Stack(children: [
+                    Positioned.fill(child: _list()),
+                    Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: uiIsTouch ? 10 : 5,
+                        child: _leftEdge(context, width)),
+                  ])),
+            ),
+          );
+        },
       );
+
+  static double _leftWidth(BuildContext context, double width) =>
+      width.clamp(120, math.max(120, MediaQuery.sizeOf(context).width / 2));
+
+  /// Where the width of the left panel was, and the pointer, when the drag of
+  /// its edge began.
+  double _widthFrom = 0, _edgeFrom = 0;
+
+  Widget _leftEdge(BuildContext context, double width) {
+    void set(double w) => _prefs.value = _prefs.value.copyWith(leftWidth: w);
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        key: const ValueKey('left edge'),
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onHorizontalDragDown: (d) {
+          _widthFrom = width;
+          _edgeFrom = d.globalPosition.dx;
+        },
+        onHorizontalDragUpdate: (d) => set(
+            _leftWidth(context, _widthFrom + d.globalPosition.dx - _edgeFrom)),
+        onDoubleTap: () => set(widget.leftWidth),
+      ),
+    );
+  }
 
   /// The chart's menus use [context], which outlives this layout.
   Widget _narrowBody(BuildContext context) => LayoutBuilder(

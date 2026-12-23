@@ -4,6 +4,7 @@ import '../prefs.dart';
 import '../time_zones.dart';
 import 'layout.dart';
 import 'replay.dart';
+import 'watch_view.dart';
 
 /// What one chart of a terminal shows. Immutable.
 final class ChartSetup {
@@ -144,6 +145,8 @@ final class TerminalState {
     this.otherLook,
     this.dark,
     this.timeZone = 'Default',
+    this.watchlistView = const WatchlistView(),
+    this.flags = const {},
   })  : assert(watchlists.isNotEmpty),
         layout = layout ?? ChartLayout.single,
         active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
@@ -212,7 +215,29 @@ final class TerminalState {
       onError?.call(e, s);
     }
 
+    /// As [own], for objects.
+    T? part<T>(String key, T Function(Object json) read) {
+      try {
+        final v = json[key];
+        return v == null ? null : read(v);
+      } on FormatException catch (e, s) {
+        onError?.call(e, s);
+        return null;
+      }
+    }
+
     return TerminalState(
+      watchlistView: part('watchlistView', WatchlistView.fromJson) ??
+          const WatchlistView(),
+      flags: part(
+              'flags',
+              (json) => switch (json) {
+                    final Map<String, Object?> all => {
+                        for (final id in all.keys) id: readInt(all, id)
+                      },
+                    _ => throw const FormatException('flags must be an object'),
+                  }) ??
+          const {},
       replaySpeed: own('replaySpeed', Replay.speeds) ?? 1000,
       otherLook: otherLook,
       dark: own('dark'),
@@ -298,6 +323,12 @@ final class TerminalState {
   /// One of [chartTimeZones].
   final String timeZone;
 
+  /// How the watchlists look.
+  final WatchlistView watchlistView;
+
+  /// ARGB colours the user gave to symbols, by id; the same in all lists.
+  final Map<String, int> flags;
+
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
@@ -314,6 +345,8 @@ final class TerminalState {
     ChartTheme? otherLook,
     bool? dark,
     String? timeZone,
+    WatchlistView? watchlistView,
+    Map<String, int>? flags,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
@@ -331,6 +364,8 @@ final class TerminalState {
         otherLook: otherLook ?? this.otherLook,
         dark: dark ?? this.dark,
         timeZone: timeZone ?? this.timeZone,
+        watchlistView: watchlistView ?? this.watchlistView,
+        flags: flags ?? this.flags,
       );
 
   /// With [id] as the open symbol of [charts] (indexes). Default: of the
@@ -342,6 +377,13 @@ final class TerminalState {
           ],
           recent:
               [id, ...recent.where((r) => r != id)].take(maxRecent).toList());
+
+  /// With symbol [id] flagged in [color]; null: not any more.
+  TerminalState flagged(String id, int? color) => copyWith(flags: {
+        for (final MapEntry(:key, :value) in flags.entries)
+          if (key != id) key: value,
+        if (color != null) id: color,
+      });
 
   /// With [setup] in place of chart [i].
   TerminalState withChart(int i, ChartSetup setup) => copyWith(
@@ -377,5 +419,8 @@ final class TerminalState {
         if (otherLook != null) 'otherLook': otherLook!.toJson(),
         if (dark != null) 'dark': dark,
         if (timeZone != 'Default') 'timeZone': timeZone,
+        if (watchlistView != const WatchlistView())
+          'watchlistView': watchlistView,
+        if (flags.isNotEmpty) 'flags': flags,
       };
 }

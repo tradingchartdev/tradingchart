@@ -10,7 +10,9 @@ Bring your prices; it does the rest.
 - Bar replay: go back in time and let the bars come again, step by step or by themselves, in all
   charts together
 - Settings for colours, grid, crosshair, price line, legend and time zone
-- Watchlists with live prices, sections, sorting and drag to move
+- Watchlists with live prices, sections, sorting and drag to move, coloured flags, columns to choose and
+  grouping. Each of your `SymbolInfo.groups`, such as a sector or an exchange, is one more way to group;
+  volume and extended hours show when your `SymbolQuote`s have them
 - Symbol search, and timeframes from 1 second to 12 months with favourites
 - 68 drawing tools in 10 families, with favourites, magnet, lock and hide
 - A style bar for the selected drawing, and settings for every tool: style, text, levels,
@@ -38,7 +40,7 @@ class MySource extends ListSymbolSource {
   @override
   final symbols = [
     SymbolInfo(id: 'EURUSD', description: 'Euro / US dollar', category: 'Forex', precision: 5),
-    SymbolInfo(id: 'XAUUSD', name: 'GOLD', category: 'Metals'),
+    SymbolInfo(id: 'XAUUSD', name: 'GOLD', category: 'Metals', groups: {'Currency': 'USD'}),
   ];
 
   /// What your server has. Bigger ones are built from these.

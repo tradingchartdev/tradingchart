@@ -15,15 +15,26 @@ import '../wheel.dart';
 import 'retry.dart';
 import 'state.dart';
 import 'symbol_search.dart';
+import 'watch_menu.dart';
+import 'watch_view.dart';
 
 enum _Column {
-  symbol('Symbol'),
-  last('Last'),
-  change('Change'),
-  percent('%');
+  flag('Flag', 12),
+  symbol('Symbol', 0),
+  last('Last', 68),
+  change('Change', 68),
+  percent('%', 56),
+  volume('Volume', 60),
+  extended('Ext. %', 56);
 
-  const _Column(this.label);
+  const _Column(this.label, this.width);
   final String label;
+  final double width;
+
+  static _Column of(WatchColumn c) => values.byName(c.name);
+
+  /// Those that go first when the list gets narrow.
+  static const _spare = [change, extended, volume, percent, last];
 }
 
 /// Colours of new sections, one after the other.
@@ -86,6 +97,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   Timer? _sortTimer;
   bool _resort = false;
 
+  /// The open list as it is grouped.
+  List<WatchEntry> _entries = const [];
+
+  /// Folded groups that are not the user's own sections.
+  final _folded = <String>{};
+
   final _scroll = ScrollController();
   final _focus = FocusNode(debugLabel: 'watchlist');
 
@@ -101,7 +118,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   bool _syncing = false;
 
   TerminalState get _state => widget.state;
-  List<WatchEntry> get _entries => _state.list.entries;
+  WatchlistView get _view => _state.watchlistView;
+  bool get _ownSections => _view.grouping == WatchGrouping.sections;
 
   @override
   void initState() {
@@ -112,6 +130,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _group();
     _syncSoon();
   }
 
@@ -129,6 +148,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       _marked = 0;
       if (_scroll.hasClients) _scroll.jumpTo(0);
     }
+    if (_sort case final sort?
+        when sort.index > _Column.symbol.index &&
+            !_view.columns.map(_Column.of).contains(sort)) {
+      _sort = null;
+    }
+    _group();
     _syncSoon();
   }
 
@@ -198,6 +223,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       for (final s in found) {
         _known[s.id] = s;
       }
+      _group();
     });
     _sync();
   }
@@ -209,7 +235,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     for (final MapEntry(key: id, value: q) in quotes.entries) {
       if (_streamed.contains(id)) _quote(id).value = q;
     }
-    if (_sort == null || _sort == _Column.symbol) return;
+    if (_sort == null || _sort!.index <= _Column.symbol.index) return;
     _sortTimer?.isActive ?? false ? _resort = true : _sortNow();
   }
 
@@ -221,6 +247,40 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   // Rows.
+
+  void _group() {
+    final own = _state.list.entries;
+    if (_ownSections) {
+      _entries = own;
+      return;
+    }
+    final symbols = own.whereType<WatchSymbol>();
+    if (_view.grouping == WatchGrouping.none) {
+      _entries = [...symbols];
+      return;
+    }
+    final other = uiTr(context, 'Other');
+    final groups = <String, List<WatchSymbol>>{};
+    for (final e in symbols) {
+      final s = _known[e.id];
+      final name = _view.grouping == WatchGrouping.type
+          ? s?.category
+          : s?.groups[_view.groupKey];
+      groups
+          .putIfAbsent(name == null || name.isEmpty ? other : name, () => [])
+          .add(e);
+    }
+    final last = groups.remove(other);
+    final names = groups.keys.toList()..sort();
+    if (last != null) groups[other] = last;
+    _entries = [
+      for (final (i, name) in [...names, if (last != null) other].indexed) ...[
+        WatchSection(name, _sectionColors[i % _sectionColors.length],
+            folded: _folded.contains(name)),
+        ...groups[name]!,
+      ]
+    ];
+  }
 
   /// Indices of the entries to show, in their order on the screen.
   List<int> _shown() {
@@ -251,10 +311,16 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     if (sort == null) return part;
     String id(int i) => (_entries[i] as WatchSymbol).id;
     Comparable<Object>? value(int i) => switch (sort) {
+          _Column.flag => switch (_state.flags[id(i)]) {
+              final color? => flagColors.indexWhere((f) => f.$2 == color),
+              null => null,
+            },
           _Column.symbol => (_known[id(i)]?.name ?? id(i)).toLowerCase(),
           _Column.last => _quotes[id(i)]?.value?.price,
           _Column.change => _quotes[id(i)]?.value?.change,
           _Column.percent => _quotes[id(i)]?.value?.changePercent,
+          _Column.volume => _quotes[id(i)]?.value?.volume,
+          _Column.extended => _quotes[id(i)]?.value?.extendedPercent,
         } as Comparable<Object>?;
     final keyed = [for (final i in part) (i, value(i))];
     keyed.sort((a, b) {
@@ -335,6 +401,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   void _activate(WatchEntry e) {
     switch (e) {
+      case WatchSection(:final name) when !_ownSections:
+        setState(() {
+          if (!_folded.remove(name)) _folded.add(name);
+          _group();
+        });
+        _sync();
       case WatchSection():
         _replace(e, WatchSection(e.name, e.color, folded: !e.folded));
       case WatchSymbol(:final id):
@@ -365,8 +437,57 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   // Menus.
 
+  void _flag(String id, int? color) =>
+      widget.onChange((s) => s.flagged(id, color));
+
+  void _flagMenu(BuildContext context, String id) => showUiPanel<void>(context,
+      anchor: _pressedAt & Size.zero,
+      width: 300,
+      builder: (_) => FlagPicker(
+          current: _state.flags[id], onPicked: (color) => _flag(id, color)));
+
+  void _viewMenu(BuildContext context) {
+    final known = [
+      for (final id in _state.list.ids)
+        if (_known[id] case final s?) s
+    ];
+    bool has(double? Function(SymbolQuote q) number) =>
+        _state.list.ids.any((id) => switch (_quotes[id]?.value) {
+              final q? => number(q) != null,
+              null => false,
+            });
+    showUiPanel<void>(context,
+        anchor: uiRectOf(context),
+        width: 240,
+        builder: (_) => WatchlistViewMenu(
+              view: _view,
+              groupKeys: [
+                if (_view.grouping == WatchGrouping.type ||
+                    known.any((s) => s.category.isNotEmpty))
+                  '',
+                ...{
+                  for (final s in known) ...s.groups.keys,
+                  if (_view.grouping == WatchGrouping.group) _view.groupKey,
+                },
+              ],
+              columns: [
+                for (final c in WatchColumn.values)
+                  if (_view.columns.contains(c) ||
+                      switch (c) {
+                        WatchColumn.volume => has((q) => q.volume),
+                        WatchColumn.extended => has((q) => q.extendedPrice),
+                        _ => true,
+                      })
+                    c
+              ],
+              onView: (v) =>
+                  widget.onChange((s) => s.copyWith(watchlistView: v)),
+            ));
+  }
+
   void _entryMenu(BuildContext context, WatchEntry e) {
-    showUiMenu(context, anchor: _pressedAt & Size.zero, items: [
+    if (e is WatchSection && !_ownSections) return;
+    final items = [
       if (e is WatchSection)
         UiMenuItem('Rename',
             icon: UiIcons.pencil,
@@ -383,7 +504,16 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             UiMenuItem('${uiTr(context, 'Move to')} ${l.name}',
                 translated: true,
                 onTap: _hasRoom(l, e) ? () => _moveToList(e, i) : null),
-    ]);
+    ];
+    showUiPanel<void>(context,
+        anchor: _pressedAt & Size.zero,
+        width: 300,
+        builder: (_) => UiMenu(items: items, more: [
+              if (e is WatchSymbol)
+                FlagPicker(
+                    current: _state.flags[e.id],
+                    onPicked: (color) => _flag(e.id, color)),
+            ]));
   }
 
   void _listMenu(BuildContext context) {
@@ -412,7 +542,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           onTap: lists.length == 1 ? null : () => _askDelete(context)),
       UiMenuItem('Add section',
           icon: UiIcons.list,
-          onTap: _entries.length >= Watchlist.maxEntries
+          onTap: !_ownSections || _entries.length >= Watchlist.maxEntries
               ? null
               : () => _askSection(context, 'Add section', '', _addSection)),
     ]);
@@ -439,7 +569,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             watchlists: [...s.watchlists]..removeAt(at),
             openList: math.max(0, at - 1)));
 
-    if (_entries.isEmpty) return delete();
+    if (_state.list.entries.isEmpty) return delete();
     showUiPanel<void>(context,
         builder: (context) => UiPanelBody(
               title: 'Delete list',
@@ -481,21 +611,22 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final columns = [
-          for (final column in _Column.values)
-            if (column != _Column.change || box.maxWidth >= 280) column
-        ];
-        // Numbers grow with the letters, but leave room for the name; in the
-        // rest they are scaled down.
-        const widths = {_Column.last: 68.0, _Column.change: 68.0};
-        double width(_Column column) => widths[column] ?? 56;
-        final all = columns.skip(1).map(width).reduce((a, b) => a + b);
-        final scale = math.min(
-            MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
-            math.max(0, box.maxWidth - 24) * 0.65 / all);
-        final numbers = {
-          for (final column in columns.skip(1)) column: width(column) * scale
+        // Numbers grow with the letters, but leave room for the name. They
+        // are scaled down a little; then columns go.
+        final columns = {
+          for (final c in WatchColumn.values)
+            if (_view.columns.contains(c)) _Column.of(c)
         };
+        final room = math.max(0, box.maxWidth - 24) * 0.65;
+        double all() => columns.fold(0, (sum, c) => sum + c.width);
+        for (final c in _Column._spare) {
+          if (all() * 0.93 > room) columns.remove(c);
+        }
+        final scale = columns.isEmpty
+            ? 1.0
+            : math.min(MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
+                room / all());
+        final numbers = {for (final c in columns) c: c.width * scale};
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -559,6 +690,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             UiButton(label: 'Symbol search', icon: UiIcons.search, onTap: f),
           UiButton(
               label: 'Add symbol', icon: UiIcons.plus, onTap: widget.onAdd),
+          Builder(
+              builder: (context) => UiButton(
+                  label: 'Watchlist settings',
+                  icon: UiIcons.more,
+                  onTap: () => _viewMenu(context))),
         ]),
       );
 
@@ -600,14 +736,37 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(children: [
-        Expanded(child: title(_Column.symbol)),
-        for (final MapEntry(key: column, value: width) in numbers.entries)
-          SizedBox(width: width, child: title(column)),
-      ]),
-    );
+    return Stack(children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          Expanded(child: title(_Column.symbol)),
+          for (final MapEntry(key: column, value: width) in numbers.entries)
+            SizedBox(width: width, child: title(column)),
+        ]),
+      ),
+      if (_state.list.ids.any(_state.flags.containsKey))
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: _Column.flag.width,
+          child: Semantics(
+            button: true,
+            selected: _sort == _Column.flag,
+            label: uiTr(context, 'Sort by flag'),
+            onTap: () => _sortBy(_Column.flag),
+            excludeSemantics: true,
+            child: UiPressable(
+              onTap: () => _sortBy(_Column.flag),
+              builder: (_, active) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: FlagMark(
+                      _sort == _Column.flag || active ? c.text : c.faint)),
+            ),
+          ),
+        ),
+    ]);
   }
 
   Widget _list(BuildContext context, Map<_Column, double> numbers) {
@@ -648,7 +807,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                   WatchSection(:final name) => 'section $name',
                 }),
                 index: i,
-                enabled: _sort == null,
+                enabled: _sort == null && _ownSections,
                 onHeld: (touch) => _held = touch ? e : null,
                 child: _row(context, e, i, numbers,
                     marked: _focus.hasPrimaryFocus && i == marked),
@@ -682,11 +841,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           onTap: () => _tap(i, e),
           // Otherwise a long press starts a drag, or opens the menu at its
           // end.
-          onLongPress: _sort == null ? null : menu,
+          onLongPress: _sort == null && _ownSections ? null : menu,
           onSecondaryTap: menu,
           builder: (context, active) {
             final c = UiColors.of(context);
-            return Container(
+            final row = Container(
               decoration: BoxDecoration(
                 color: open
                     ? c.accent.withValues(alpha: 0.18)
@@ -701,10 +860,43 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                 WatchSymbol(:final id) => _symbol(context, id, numbers),
               },
             );
+            return e is WatchSymbol
+                ? _flagged(context, e.id, row, active: active)
+                : row;
           },
         ),
       ),
     );
+  }
+
+  /// [row] with its flag. With a mouse the place of the flag is a button.
+  Widget _flagged(BuildContext context, String id, Widget row,
+      {required bool active}) {
+    final color = _state.flags[id];
+    final mark = Align(
+        alignment: Alignment.centerLeft,
+        child: color != null
+            ? FlagMark(Color(color))
+            : active && !uiIsTouch
+                ? FlagMark(UiColors.of(context).border)
+                : null);
+    return Stack(fit: StackFit.passthrough, children: [
+      row,
+      Positioned(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: _Column.flag.width,
+        child: uiIsTouch
+            ? IgnorePointer(child: mark)
+            : GestureDetector(
+                key: ValueKey('flag $id'),
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () => _flagMenu(context, id),
+                child: mark),
+      ),
+    ]);
   }
 
   Widget _section(BuildContext context, WatchSection s) {
@@ -735,11 +927,18 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     return Opacity(
       opacity: unknown ? 0.4 : 1,
       child: Row(children: [
-        SymbolLogo(s ?? SymbolInfo(id: id),
-            builder: s == null ? null : widget.logoBuilder, size: 18),
-        const SizedBox(width: 8),
+        if (_view.logo) ...[
+          SymbolLogo(s ?? SymbolInfo(id: id),
+              builder: s == null ? null : widget.logoBuilder, size: 18),
+          const SizedBox(width: 8),
+        ],
         Expanded(
-          child: Text(s?.name ?? id,
+          child: Text(
+              s == null
+                  ? id
+                  : _view.names && s.description.isNotEmpty
+                      ? s.description
+                      : s.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -879,19 +1078,30 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
             ? up
             : down;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      AnimatedBuilder(
-        animation: _flash,
-        builder: (_, __) => cell(
-            _Column.last,
-            q?.price,
-            (v) => v.toStringAsFixed(widget.precision),
-            Color.lerp(_up ? up : down, c.text, _flash.value)),
-      ),
-      if (widget.widths.containsKey(_Column.change))
-        cell(
-            _Column.change, change, (v) => _signed(v, widget.precision), color),
-      cell(
-          _Column.percent, q?.changePercent, (v) => '${_signed(v, 2)}%', color),
+      for (final column in widget.widths.keys)
+        switch (column) {
+          _Column.change =>
+            cell(column, change, (v) => _signed(v, widget.precision), color),
+          _Column.percent =>
+            cell(column, q?.changePercent, (v) => '${_signed(v, 2)}%', color),
+          _Column.volume => cell(column, q?.volume, formatCompact, c.text),
+          _Column.extended => cell(
+              column,
+              q?.extendedPercent,
+              (v) => '${_signed(v, 2)}%',
+              switch (q?.extendedPercent) {
+                null || 0 => c.text,
+                final v => v > 0 ? up : down,
+              }),
+          _ => AnimatedBuilder(
+              animation: _flash,
+              builder: (_, __) => cell(
+                  column,
+                  q?.price,
+                  (v) => v.toStringAsFixed(widget.precision),
+                  Color.lerp(_up ? up : down, c.text, _flash.value)),
+            ),
+        },
     ]);
   }
 }

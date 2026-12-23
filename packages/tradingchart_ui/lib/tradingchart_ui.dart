@@ -28,6 +28,7 @@ export 'src/terminal/storage.dart' hide StateSaver;
 export 'src/terminal/symbol_search.dart' hide scrollToRow;
 export 'src/terminal/terminal.dart';
 export 'src/terminal/timeframes.dart' show TimeframeBar;
+export 'src/terminal/watch_view.dart';
 export 'src/terminal/watchlist.dart';
 export 'src/time_zones.dart';
 export 'src/tools.dart';

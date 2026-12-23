@@ -1,9 +1,8 @@
-# tradingchart - faster and cleaner, before the next feature
-Nothing the user sees or a public name changes; goldens stay as they are. One commit per item.
-- [x] 1 Drawings: 200 of them take 4.2 ms a frame, 2.6 ms on 2026-12-22. Find out why, repair
-- [x] 2 Min/max tables: only as big as the bars, only the parents that have bars; closes only when a line type needs them
-- [x] 3 A step back in a replay cuts, instead of counting all again (Heikin Ashi still does)
-- [x] 4 One scene per frame for all painters, renewed before listeners hear of a change
-- [x] 5 One place for time <-> bar index and its binary search
-- [x] 6 Terminal: header, tabs, status and the store of drawings in their own files; one menu mapping in the bars
-- [x] 7 All tests, analyze, benchmarks before and after, then on the site for a try
+# tradingchart - the watchlist, as in TradingView
+- [x] 1 core: `SymbolInfo.groups`, `SymbolQuote.volume` and `extendedPrice`
+- [x] 2 Saved: `WatchlistView` (columns, grouping, logo, name) and flags in `TerminalState`, the width in `ChartUiPrefs`
+- [x] 3 Drag the edge of the left panel: 120 px to half the screen, double click for the normal width
+- [x] 4 3 dot menu: group by, columns, logo, symbol or name. Only what the app's source gives
+- [x] 5 Columns hide one by one when it is narrow: change, extended, volume, %, last
+- [x] 6 Flags in 7 colours: a click at the left edge of a row, or its menu; sort by flag
+- [ ] 7 Tests, analyze, README, then on the site for a try

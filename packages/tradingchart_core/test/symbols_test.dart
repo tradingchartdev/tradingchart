@@ -50,6 +50,34 @@ void main() {
     expect(source.categories, ['Other', 'Metals', 'Forex']);
   });
 
+  test('groups', () {
+    SymbolInfo s(Map<String, String> groups) =>
+        SymbolInfo(id: 'A', groups: groups);
+    final a = s({'Sector': 'Tech', 'Exchange': 'X'});
+    expect(a, s({'Exchange': 'X', 'Sector': 'Tech'}));
+    expect(a.hashCode, s({'Exchange': 'X', 'Sector': 'Tech'}).hashCode);
+    expect(a, isNot(s({'Sector': 'Tech', 'Country': 'X'})));
+    expect(a, isNot(s({})));
+    expect(SymbolInfo.fromJson(jsonDecode(jsonEncode(a))), a);
+    expect(s({}).toJson(), isNot(contains('groups')));
+    for (final bad in [
+      3,
+      {'Sector': 1}
+    ]) {
+      expect(() => SymbolInfo.fromJson({'id': 'A', 'groups': bad}),
+          throwsFormatException);
+    }
+  });
+
+  test('extended hours', () {
+    const q = SymbolQuote(price: 100, volume: 5, extendedPrice: 101);
+    expect(q.extendedPercent, 1);
+    expect(q, isNot(const SymbolQuote(price: 100, extendedPrice: 101)));
+    expect(const SymbolQuote(price: 100).extendedPercent, isNull);
+    expect(
+        const SymbolQuote(price: 0, extendedPrice: 1).extendedPercent, isNull);
+  });
+
   test('symbol JSON', () {
     final s = SymbolInfo(
         id: 'A/B', name: 'A', description: 'd', category: 'c', precision: 5);

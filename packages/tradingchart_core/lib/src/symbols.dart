@@ -12,6 +12,7 @@ final class SymbolInfo {
     this.description = '',
     this.category = '',
     this.precision = 2,
+    this.groups = const {},
   }) : name = name ?? id {
     if (id.isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
     if (this.name.isEmpty) {
@@ -36,7 +37,15 @@ final class SymbolInfo {
           name: text('name', id),
           description: text('description', ''),
           category: text('category', ''),
-          precision: readOptInt(json, 'precision') ?? 2);
+          precision: readOptInt(json, 'precision') ?? 2,
+          groups: {
+            if (json['groups'] != null)
+              for (final MapEntry(:key, :value)
+                  in readField<Map<String, Object?>>(json, 'groups').entries)
+                key: value is String
+                    ? value
+                    : throw FormatException('"groups" holds texts: $value')
+          });
     } on ArgumentError catch (e) {
       throw FormatException('$e');
     }
@@ -53,12 +62,17 @@ final class SymbolInfo {
   /// Decimals of its prices.
   final int precision;
 
+  /// What a watchlist can be grouped by, besides [category]: any names and
+  /// values, such as `{'Sector': 'Technology', 'Exchange': 'NASDAQ'}`.
+  final Map<String, String> groups;
+
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
         'description': description,
         'category': category,
         'precision': precision,
+        if (groups.isNotEmpty) 'groups': groups,
       };
 
   @override
@@ -68,10 +82,19 @@ final class SymbolInfo {
       other.name == name &&
       other.description == description &&
       other.category == category &&
-      other.precision == precision;
+      other.precision == precision &&
+      other.groups.length == groups.length &&
+      groups.entries.every((e) => other.groups[e.key] == e.value);
 
   @override
-  int get hashCode => Object.hash(id, name, description, category, precision);
+  int get hashCode => Object.hash(
+      id,
+      name,
+      description,
+      category,
+      precision,
+      Object.hashAllUnordered(
+          groups.entries.map((e) => Object.hash(e.key, e.value))));
 
   @override
   String toString() => 'SymbolInfo($id)';
@@ -80,7 +103,12 @@ final class SymbolInfo {
 /// The latest price of a symbol, for lists.
 final class SymbolQuote {
   const SymbolQuote(
-      {required this.price, this.previousClose, this.bid, this.ask});
+      {required this.price,
+      this.previousClose,
+      this.bid,
+      this.ask,
+      this.volume,
+      this.extendedPrice});
 
   final double price;
 
@@ -88,6 +116,13 @@ final class SymbolQuote {
   final double? previousClose;
   final double? bid;
   final double? ask;
+
+  /// Traded today. Null: not known.
+  final double? volume;
+
+  /// The price before the market opens or after it closes. Null: there is
+  /// none now.
+  final double? extendedPrice;
 
   double? get change => switch (previousClose) {
         final before? => price - before,
@@ -99,16 +134,25 @@ final class SymbolQuote {
         final before => (price - before) / before.abs() * 100,
       };
 
+  /// From [price] to [extendedPrice].
+  double? get extendedPercent => switch (extendedPrice) {
+        final after? when price != 0 => (after - price) / price.abs() * 100,
+        _ => null,
+      };
+
   @override
   bool operator ==(Object other) =>
       other is SymbolQuote &&
       other.price == price &&
       other.previousClose == previousClose &&
       other.bid == bid &&
-      other.ask == ask;
+      other.ask == ask &&
+      other.volume == volume &&
+      other.extendedPrice == extendedPrice;
 
   @override
-  int get hashCode => Object.hash(price, previousClose, bid, ask);
+  int get hashCode =>
+      Object.hash(price, previousClose, bid, ask, volume, extendedPrice);
 
   @override
   String toString() => 'SymbolQuote($price, before: $previousClose)';

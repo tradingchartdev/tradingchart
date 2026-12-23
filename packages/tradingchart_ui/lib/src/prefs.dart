@@ -8,6 +8,7 @@ final class ChartUiPrefs {
     this.favoriteIndicators = const [],
     this.lastTools = const {},
     this.leftOpen = true,
+    this.leftWidth,
   });
 
   /// Missing keys take the defaults. Throws [FormatException] for another
@@ -34,6 +35,7 @@ final class ChartUiPrefs {
       },
       leftOpen:
           json['leftOpen'] == null ? true : readField<bool>(json, 'leftOpen'),
+      leftWidth: json['leftWidth'] == null ? null : readNum(json, 'leftWidth'),
     );
   }
 
@@ -51,17 +53,22 @@ final class ChartUiPrefs {
   /// Whether the left panel is open on wide screens.
   final bool leftOpen;
 
+  /// Its width there, once the user has dragged its edge. Null: the app's.
+  final double? leftWidth;
+
   ChartUiPrefs copyWith({
     List<String>? favoriteTools,
     List<String>? favoriteIndicators,
     Map<String, String>? lastTools,
     bool? leftOpen,
+    double? leftWidth,
   }) =>
       ChartUiPrefs(
         favoriteTools: favoriteTools ?? this.favoriteTools,
         favoriteIndicators: favoriteIndicators ?? this.favoriteIndicators,
         lastTools: lastTools ?? this.lastTools,
         leftOpen: leftOpen ?? this.leftOpen,
+        leftWidth: leftWidth ?? this.leftWidth,
       );
 
   Map<String, Object?> toJson() => {
@@ -70,6 +77,7 @@ final class ChartUiPrefs {
         'favoriteIndicators': favoriteIndicators,
         'lastTools': lastTools,
         'leftOpen': leftOpen,
+        if (leftWidth != null) 'leftWidth': leftWidth,
       };
 }
 
