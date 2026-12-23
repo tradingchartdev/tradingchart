@@ -284,13 +284,14 @@ void main() {
   group('nothing is lost', () {
     final all = [comparing('DDD'), comparing('EEE DDD'), comparing('BBB')];
 
-    testWidgets('charts that were never shown', (tester) async {
-      t.save('c1,1,1', ['AAA', 'BBB', 'CCC'], compare: all);
+    testDesktop('charts that were never shown', (tester) async {
+      t.save('r2,2', ['AAA', 'BBB', 'CCC', 'AAA'],
+          compare: [...all, const Comparison()]);
       await t.open(tester, null, size: phone);
       expect(t.source.calls.map((k) => k.id), ['AAA', 'DDD']);
       t.chart(tester, 0).chartType = ChartType.line;
       await wait(tester, 600);
-      expect(saved(), ['DDD', 'EEE DDD', 'BBB']);
+      expect(saved(), ['DDD', 'EEE DDD', 'BBB', '']);
       await tester.tap(find.byKey(const ValueKey('chart 2')));
       await settle(tester);
       expect(shown(tester), 'EEE DDD');

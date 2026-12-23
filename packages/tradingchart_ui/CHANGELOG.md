@@ -1,3 +1,8 @@
+## 0.7.1
+
+- Phones show all charts of a split at once, up to 3, instead of one with a button for each. "Maximize" makes one fill the screen. In a narrow window on a computer 4 and 5 charts still take turns.
+- The lines between charts and "Maximize" are easier to hit with a finger.
+
 ## 0.7.0
 
 - Bar replay in `TradingTerminal`: a button in the top bar, then pick a bar, step or play at a speed of your choice, or go to a date. All charts replay together, each in its own interval; older bars load when they are needed. Drawing works as always, and prices of the watchlist stay live.

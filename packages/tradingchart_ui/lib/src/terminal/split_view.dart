@@ -31,7 +31,7 @@ class _SplitViewState extends State<SplitView> {
   Offset _start = Offset.zero;
 
   /// How far a line can be touched on each side.
-  static const _reach = 4.0;
+  static double get _reach => uiIsTouch ? 10 : 4;
 
   Widget _line(BuildContext context, LayoutLine l, Size size) => Positioned(
         left: l.rect.left - (l.vertical ? _reach : 0),

@@ -89,9 +89,9 @@ with a button to try again; the chart itself goes on.
 ### Several charts
 
 The layout button offers 1 to 5 charts in rows or columns; the lines between them can be dragged. The
-buttons and the tools are about the active chart, the one that was pressed last. Under 600 px one chart
-is on the screen, with a button for each. On Android and iOS, in browsers too, 3 charts are the most:
-for more, a message sends the user to a browser on a computer.
+buttons and the tools are about the active chart, the one that was pressed last. "Maximize" makes it fill
+the screen. On Android and iOS, in browsers too, 3 charts are the most: for more, a message sends the
+user to a browser on a computer. There, under 600 px, 4 and 5 charts take turns, with a button for each.
 
 ```dart
 TradingTerminal(

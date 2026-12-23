@@ -469,7 +469,7 @@ void main() {
     });
 
     testDesktop('charts that come back, and hidden ones', (tester) async {
-      t.save('c1,1,1', ['AAA', 'BBB', 'CCC']);
+      t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
       await t.open(tester, null, size: phone);
       expect(t.source.live, hasLength(1));
       await t.sync(tester, 'Symbol');
@@ -479,16 +479,57 @@ void main() {
       await t.layout(tester, 'c1,1');
       await tester.tap(button('Symbol search'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('symbol DDD')));
+      await tester.tap(find.byKey(const ValueKey('symbol EEE')));
       await tester.pumpAndSettle();
-      await t.layout(tester, 'c1,1,1');
+      await t.layout(tester, 'r2,2');
       await tester.tap(find.byKey(const ValueKey('chart 3')));
       await settle(tester);
-      expect(t.scaffold(tester).title, 'DDD');
+      expect(t.scaffold(tester).title, 'EEE');
     });
   });
 
-  testDesktop('phone: one chart, and a button for each', (tester) async {
+  testWidgets('phone: the charts share the screen', (tester) async {
+    for (final (text, n) in [('r1,1', 2), ('c1,1', 2), ('r1,2', 3)]) {
+      t = SplitTester()..save(text, five);
+      await t.open(tester, null, size: phone);
+      expect(find.byType(TradingChart), findsNWidgets(n), reason: text);
+      expect(find.byKey(const ValueKey('chart 1')), findsNothing);
+      expect(t.source.live, hasLength(n), reason: 'all have live prices');
+      expect(t.titles(tester), five.take(n));
+      await t.press(tester, 1);
+      expect(t.scaffold(tester).title, 'BBB');
+      final max = find.byKey(const ValueKey('maximize'));
+      expect(tester.getSize(max).width, greaterThanOrEqualTo(44));
+      expect(tester.getSize(max).height, greaterThanOrEqualTo(28));
+      await tester.tap(max);
+      await settle(tester);
+      expect(find.byType(TradingChart), findsOneWidget);
+      expect(t.titles(tester), ['BBB']);
+      await tester.tap(max);
+      await settle(tester);
+      expect(find.byType(TradingChart), findsNWidgets(n));
+      expect(tester.takeException(), isNull);
+    }
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
+
+  testWidgets('phone: a finger can drag the line between two charts',
+      (tester) async {
+    t.save('r1,1', ['AAA', 'BBB']);
+    await t.open(tester, null, size: phone);
+    final chart = find.byType(TradingChart).first;
+    final before = tester.getRect(chart);
+    // Beside the line, as fingers are.
+    await tester.dragFrom(
+        before.bottomCenter - const Offset(0, 7), const Offset(0, 100));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getRect(chart).height, closeTo(before.height + 100, 25));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testDesktop('a narrow window: 4 charts take turns, with a button for each',
+      (tester) async {
     t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD']);
     await t.open(tester, null, size: phone);
     expect(find.byType(TradingChart), findsOneWidget);
@@ -563,7 +604,7 @@ void main() {
     final asked = t.source.calls.length;
     tester.view.physicalSize = phone;
     await settle(tester);
-    expect(find.byType(TradingChart), findsOneWidget);
+    expect([t.chart(tester, 0), t.chart(tester, 1)], [same(a), same(b)]);
     tester.view.physicalSize = wide;
     await settle(tester);
     expect([t.chart(tester, 0), t.chart(tester, 1)], [same(a), same(b)]);

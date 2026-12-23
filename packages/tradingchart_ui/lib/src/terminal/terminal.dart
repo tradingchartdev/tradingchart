@@ -117,9 +117,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
   ChartCell get _active => _cells[_state!.active];
   bool _phone = false;
 
-  /// Those the user sees: one on phones and when it is maximized.
+  /// In a narrow window more than 3 charts take turns.
+  bool get _turns => _phone && _cells.length > 3;
+
+  /// Those the user sees: one when they take turns or it is maximized.
   List<ChartCell> get _shown =>
-      _phone || _state!.maximized ? [_active] : _cells;
+      _turns || _state!.maximized ? [_active] : _cells;
 
   /// Symbols by id, for the recent ones.
   final _infos = <String, SymbolInfo>{};
@@ -845,7 +848,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       if (mounted) _sync.laidOut();
     });
     return Column(key: _inside, children: [
-      if (_phone && many)
+      if (_turns)
         _ChartTabs(names: [
           for (final c in _cells)
             c.loader.symbol?.name ?? state.charts[c.index].symbol ?? ''
@@ -853,10 +856,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
       Expanded(
         child: SplitView(
             layout: state.layout,
-            only: _phone || state.maximized ? state.active : null,
+            only: _turns || state.maximized ? state.active : null,
             onLayout: (l) => _set(_state!.copyWith(layout: l)),
             chartBuilder: (context, i) =>
-                _chart(context, _cells[i], header: many && !_phone)),
+                _chart(context, _cells[i], header: many && !_turns)),
       ),
       if (_replay.on) ReplayBar(replay: _replay, timeZoneOffset: _offset),
     ]);
@@ -1033,7 +1036,9 @@ class _ChartHeader extends StatelessWidget {
   static const _font = 12.0;
 
   static double heightOf(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(_font).ceilToDouble() + 10;
+      MediaQuery.textScalerOf(context).scale(_font).ceilToDouble() +
+      (uiIsTouch ? 18 : 10);
+  static double get _button => uiIsTouch ? 44 : 28;
 
   @override
   Widget build(BuildContext context) {
@@ -1051,7 +1056,7 @@ class _ChartHeader extends StatelessWidget {
           builder: (_, hot) => Container(
             color: hot ? c.panel : c.background,
             alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 8, right: 28),
+            padding: EdgeInsets.only(left: 8, right: _button),
             child: Text('$name  $timeframe',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1076,7 +1081,7 @@ class _ChartHeader extends StatelessWidget {
                 key: const ValueKey('maximize'),
                 onTap: onMaximize,
                 builder: (_, hot) => Container(
-                  width: 28,
+                  width: _button,
                   color: hot ? c.hover : null,
                   alignment: Alignment.center,
                   child: UiIcon(maximized ? UiIcons.restore : UiIcons.maximize,
@@ -1090,7 +1095,7 @@ class _ChartHeader extends StatelessWidget {
   }
 }
 
-/// On phones one chart is on the screen: a button for each.
+/// While the charts take turns: a button for each.
 class _ChartTabs extends StatefulWidget {
   const _ChartTabs(
       {required this.names, required this.active, required this.onTap});

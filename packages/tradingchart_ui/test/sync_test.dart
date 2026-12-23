@@ -509,7 +509,12 @@ void main() {
     await settle(tester);
     same(times(tester, 1).to, leader.to);
     same(times(tester, 1).from, times(tester, 0).from);
-    // A phone: one that was never open yet, too.
+    // Taking turns: one that was never open yet, too.
+    await tester.pumpWidget(const SizedBox()); // saves a last time
+    await settle(tester);
+    t.save('r2,2', ['AAA', 'BBB', 'CCC', 'DDD'],
+        timeframes: ['60', '60', '60', '60'],
+        sync: const SyncSwitches(range: true));
     await t.open(tester, null, size: phone);
     await drag(tester, 0, 100);
     final now = times(tester, 0);
