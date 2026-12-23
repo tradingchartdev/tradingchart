@@ -47,26 +47,34 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   bool _gone() => _c.indexOfIndicator(_id) < 0;
 
   bool _set(String key, Object value) {
+    final refused = _change(key, value);
+    setState(() => _refused = refused);
+    return refused == null;
+  }
+
+  /// Null when it worked, else why not. It returns from each branch: with one
+  /// variable for the message dart2js of Dart 3.14 makes code that throws.
+  String? _change(String key, Object value) {
     final before = _id;
-    String? refused;
     try {
       final next =
           widget.registry.fromJson({..._indicator.toJson(), key: value});
       _id = next.id; // first: replacing fires the listeners
       _c.replaceIndicator(before, next);
       _indicator = next;
+      return null;
     } on FormatException catch (e) {
-      refused = e.message;
+      _id = before;
+      return e.message;
     } on ArgumentError catch (e) {
-      refused = '${e.message}';
+      _id = before;
+      return '${e.message}';
       // An app's factory may cast: `json['period'] as int`.
       // ignore: avoid_catching_errors
     } on TypeError {
-      refused = uiTr(context, 'This value does not fit');
+      _id = before;
+      return uiTr(context, 'This value does not fit');
     }
-    if (refused != null) _id = before;
-    setState(() => _refused = refused);
-    return refused == null;
   }
 
   /// Volume leaves its colours out while they are the theme's.

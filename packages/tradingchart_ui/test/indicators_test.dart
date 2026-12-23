@@ -210,6 +210,12 @@ void main() {
     await tester.pump();
     final macd = c.indicatorAt(0) as Macd;
     expect((macd.id, macd.signalWidth, macd.macdWidth), (id, 4, 1.5));
+    UiColorButton shown() => tester.widget(find.byWidgetPredicate(
+        (w) => w is UiColorButton && w.label == 'Signal colour'));
+    expect(shown().width, 4);
+    await tester.tap(find.byKey(const ValueKey('swatch 8')));
+    await tester.pump();
+    expect(shown().color, uiSwatches[8]);
     await tester.tapAt(const Offset(2, 2));
     await tester.pumpAndSettle();
     // The bars of the histogram have no line.
