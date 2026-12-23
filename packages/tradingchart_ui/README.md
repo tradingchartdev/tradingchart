@@ -136,8 +136,8 @@ saved: the terminal always opens live.
 
 ### Chart settings and time zone
 
-The gear in the top bar, or a right click on the chart, opens colours, line width, grid, period separator, crosshair, text
-size, price line, countdown, legend and time zone. They are for all charts and are saved with the rest.
+The gear in the top bar, or a right click on the chart, opens colours, line width, grid,
+period separator, crosshair, text size, price line, countdown, legend and time zone. They are for all charts and are saved with the rest.
 The period separator draws a line where a new day starts on charts below 4 hours, a new week below 1 day,
 a new month on daily and weekly charts, and a new year on monthly ones.
 The light and the dark look each keep their own colours. Your own colours are the defaults:
@@ -265,8 +265,8 @@ controller.applyTemplate(
 The settings dialog is made from the indicator's `toJson()`: numbers, on/off values, `source`, texts
 listed in its `choices`, and colours (keys that end in `color`). A colour with the same key in `width`
 and `dash` (`solid`, `dashed` or `dotted`) is a line, with its thickness and type in the same popup:
-`color`, `width` and `dash`, or `macdColor`, `macdWidth` and `macdDash`. A value its constructor refuses with an `ArgumentError` shows
-that message and changes nothing.
+`color`, `width` and `dash`, or `macdColor`, `macdWidth` and `macdDash`. A value its constructor
+refuses with an `ArgumentError` shows that message and changes nothing.
 
 For your own drawing tools, register them with `controller.drawingTools.register(...)` and pass
 `families: [...toolFamilies, (name: 'Mine', tools: ['myTool'])]` to the scaffold.

@@ -1,3 +1,9 @@
+## 0.3.5
+
+- Line types: `LinePlot.dash` and `Level.dash` (solid, dashed or dotted), and `Level.width`. `Sma` and `Ema` have `width` and `dash`.
+- Period separator: `ChartTheme.showPeriods` (off at first), `periodColor`, `periodWidth` and `periodDash`, and `periodStep` for the period that fits an interval.
+- `SymbolInfo.groups`: your own ways to group symbols, such as a sector or an exchange. `SymbolQuote` has a volume and a price in extended hours.
+
 ## 0.3.4
 
 - Faster: brush strokes and other drawings with many points find their bars several times faster on phones and desktops. `RangeMinMax` builds faster and takes up to half the memory.

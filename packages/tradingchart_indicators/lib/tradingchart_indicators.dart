@@ -2,7 +2,7 @@
 library;
 
 export 'src/averages.dart' hide MovingAverage;
-export 'src/base.dart' show CatalogIndicator;
+export 'src/base.dart' show CatalogIndicator, LineStyle;
 export 'src/catalog.dart';
 export 'src/oscillators.dart';
 export 'src/trend.dart';

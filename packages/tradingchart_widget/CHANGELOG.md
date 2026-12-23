@@ -1,3 +1,11 @@
+## 0.3.6
+
+- Indicator lines and levels can be solid, dashed or dotted.
+- Period separator: a line at each new day on charts below 4 hours, week below 1 day, month on daily and weekly charts, year on monthly ones. Turn it on with `ChartTheme.showPeriods`.
+- A double click or tap on the bars or on a drawing calls `TradingChart.onSeriesSettings` or `onDrawingSettings`; on an indicator or a compared symbol it calls the callback of its settings button.
+- `TradingChart.fontFamily`: the font of all texts of the chart.
+- The bar between the panes is thicker and easier to grab.
+
 ## 0.3.5
 
 - Faster: a step back in a replay no longer counts the indicators again (0.002 ms, before 106 ms with 8 indicators on 50,000 bars). Layout and scales are worked out once per frame, which helps most with compared symbols.

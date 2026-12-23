@@ -1,3 +1,13 @@
+## 0.7.4
+
+- Indicator settings: colour, thickness and line type for every line, every level and each band, and the colour of shaded areas.
+- Chart settings, Canvas: a period separator with its own colour, thickness and line type.
+- Colours: a table of 80, and own colours from a colour wheel that are kept. The field for a colour code is gone.
+- Line widths and types are chosen from pictures: `UiWidthPicker`, `UiDashPicker`.
+- A double click on the bars, an indicator, a compared symbol or a drawing opens its settings. In browsers a right click on the chart no longer opens the browser's own menu.
+- Watchlist: drag its edge to change the width, choose its columns, group symbols, show names, hide logos, and mark symbols with coloured flags.
+- `fontFamily` on `TradingTerminal` and `TradingChartScaffold`: one font for the whole screen.
+
 ## 0.7.3
 
 - Faster replays, compared symbols and drawings (tradingchart_core 0.3.4, tradingchart_widget 0.3.5). Nothing looks or works differently.
