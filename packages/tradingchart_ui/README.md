@@ -106,6 +106,13 @@ TradingTerminal(
 first shown, so your source gets up to 5 requests at once. A `controller` of your own is the first
 chart's.
 
+### Layouts with names
+
+The name in the top bar opens the user's layouts: make a new one, a copy, rename, delete, or open another.
+Each keeps its charts, symbols, intervals, indicators, compared symbols, colours, sync and drawings.
+Watchlists, flags, favourites, time zone and light or dark are the same in all. Changes are saved by
+themselves, in the same `TerminalStorage`. What users had before is their first layout, "My chart".
+
 ### Your own buttons and logo
 
 `actions` are your buttons in the top bar, or in the menu of the bottom bar. `chartOverlay` puts

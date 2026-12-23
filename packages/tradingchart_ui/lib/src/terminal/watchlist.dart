@@ -13,6 +13,7 @@ import '../panel.dart';
 import '../ui_theme.dart';
 import '../wheel.dart';
 import 'retry.dart';
+import 'ask.dart';
 import 'state.dart';
 import 'symbol_search.dart';
 import 'watch_menu.dart';
@@ -526,7 +527,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             onTap: () => widget.onChange((s) => s.copyWith(openList: i))),
       UiMenuItem('New list',
           icon: UiIcons.plus,
-          onTap: () => _askName(
+          onTap: () => askName(
               context,
               'New list',
               '',
@@ -535,7 +536,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                   openList: s.watchlists.length)))),
       UiMenuItem('Rename list',
           icon: UiIcons.pencil,
-          onTap: () => _askName(context, 'Rename list', _state.list.name,
+          onTap: () => askName(context, 'Rename list', _state.list.name,
               (name) => _change((l) => l.renamed(name)))),
       UiMenuItem('Delete list',
           icon: UiIcons.trash,
@@ -570,39 +571,15 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             openList: math.max(0, at - 1)));
 
     if (_state.list.entries.isEmpty) return delete();
-    showUiPanel<void>(context,
-        builder: (context) => UiPanelBody(
-              title: 'Delete list',
-              actions: [
-                UiButton(
-                    label: 'Cancel',
-                    showLabel: true,
-                    onTap: () => Navigator.pop(context)),
-                UiButton(
-                    label: 'Delete',
-                    showLabel: true,
-                    primary: true,
-                    onTap: () {
-                      Navigator.pop(context);
-                      delete();
-                    }),
-              ],
-              child: Text(_state.list.name),
-            ));
+    askDelete(context, 'Delete list', _state.list.name, delete);
   }
 
   void _askSection(BuildContext context, String title, String initial,
           ValueChanged<String> onDone) =>
-      _askName(context, title, initial, onDone, taken: {
+      askName(context, title, initial, onDone, taken: {
         for (final s in _entries.whereType<WatchSection>())
           if (s.name != initial) s.name
       });
-
-  void _askName(BuildContext context, String title, String initial,
-          ValueChanged<String> onDone, {Set<String> taken = const {}}) =>
-      showUiPanel<void>(context,
-          builder: (_) => _NamePanel(
-              title: title, initial: initial, taken: taken, onDone: onDone));
 
   // Layout.
 
@@ -1106,70 +1083,4 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
         },
     ]);
   }
-}
-
-/// Asks for a name that is not empty and not [taken].
-class _NamePanel extends StatefulWidget {
-  const _NamePanel(
-      {required this.title,
-      required this.initial,
-      required this.taken,
-      required this.onDone});
-
-  final String title;
-  final String initial;
-  final Set<String> taken;
-  final ValueChanged<String> onDone;
-
-  @override
-  State<_NamePanel> createState() => _NamePanelState();
-}
-
-class _NamePanelState extends State<_NamePanel> {
-  late String _name = widget.initial;
-
-  bool get _taken => widget.taken.contains(_name.trim());
-  bool get _ok => _name.trim().isNotEmpty && !_taken;
-
-  void _done() {
-    if (!_ok) return;
-    Navigator.pop(context);
-    widget.onDone(_name.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) => UiPanelBody(
-        title: widget.title,
-        actions: [
-          UiButton(
-              label: 'Cancel',
-              showLabel: true,
-              onTap: () => Navigator.pop(context)),
-          UiButton(
-              label: 'OK',
-              showLabel: true,
-              primary: true,
-              onTap: _ok ? _done : null),
-        ],
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            UiTextField(
-                label: 'Name',
-                hint: 'Name',
-                initial: widget.initial,
-                autofocus: true,
-                selectAll: true,
-                onChanged: (s) => setState(() => _name = s),
-                onSubmitted: (_) => _done()),
-            if (_taken)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(uiTr(context, 'This name is taken'),
-                    style: TextStyle(
-                        color: Color(UiColors.of(context).theme.downColor))),
-              ),
-          ],
-        ),
-      );
 }

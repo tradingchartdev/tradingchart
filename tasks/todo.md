@@ -13,3 +13,10 @@
 - [x] 4 Settings, Canvas: a switch and one button for colour, thickness and type
 - [x] 5 RSI and others: each level its own line; bands: upper, middle, lower and the shade; clouds
 - [ ] 6 Tests, README, site
+
+# tradingchart - layouts with names (ui 0.7.5)
+- [x] 1 State: name and id of the open layout, the others beside it; older saved data becomes "My chart"
+- [x] 2 Drawings per layout (`layouts/<id>/drawings/...`); the first layout keeps its old keys
+- [x] 3 Open, new, copy (with drawings), rename, delete; light/dark stays as it is on
+- [x] 4 Menu in the top bar and on phones, list with search
+- [x] 5 Tests, README, changelog, site

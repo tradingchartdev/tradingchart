@@ -1,6 +1,7 @@
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'cell.dart';
+import 'layout.dart';
 import 'storage.dart';
 
 /// Those on the price, which all charts of a symbol share, and those in
@@ -52,9 +53,18 @@ DrawingSet joinDrawings(DrawingSet price, DrawingSet panes) {
 /// The drawings of all symbols that were open, for the charts of a terminal.
 final class DrawingStore {
   /// `load` reads a saved set; null when there is none to use.
-  DrawingStore(this._saver, this._load, this._cells);
+  DrawingStore(this._saver, this._load, this._cells, [this._at = '']);
 
   final StateSaver _saver;
+
+  /// What the keys of its layout begin with.
+  final String _at;
+
+  /// All keys that symbol [id] can have.
+  static List<String> keysOf(String id) => [
+        'drawings/$id',
+        for (var i = 1; i < ChartLayout.maxCharts; i++) 'paneDrawings/$i/$id',
+      ];
   final Future<DrawingSet?> Function(String key) _load;
   final List<ChartCell> Function() _cells;
 
@@ -88,7 +98,7 @@ final class DrawingStore {
 
   /// Reads what chart [c] shows of symbol [id], unless it is there.
   Future<void> need(ChartCell c, String id) {
-    final key = 'drawings/$id', own = 'paneDrawings/${c.index}/$id';
+    final key = '${_at}drawings/$id', own = '${_at}paneDrawings/${c.index}/$id';
     return Future.wait([
       if (!_price.containsKey(id) || _saver.isUnread(key))
         _read(key, id, (all) {
@@ -136,11 +146,11 @@ final class DrawingStore {
     _panes[(c.index, id)] = now.panes;
     final shared = !_same(before.price, now.price);
     if (shared || c.index == 0) {
-      _saver.save('drawings/$id', () => of(0, id).toJson());
+      _saver.save('${_at}drawings/$id', () => of(0, id).toJson());
     }
     if (c.index > 0 && !_same(before.panes, now.panes)) {
-      _saver.save(
-          'paneDrawings/${c.index}/$id', () => _panes[(c.index, id)]!.toJson());
+      _saver.save('${_at}paneDrawings/${c.index}/$id',
+          () => _panes[(c.index, id)]!.toJson());
     }
     if (!shared) return;
     for (final other in _cells()) {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../prefs.dart';
@@ -127,6 +129,44 @@ final class SyncSwitches {
       };
 }
 
+/// A named layout that is not open. Immutable.
+final class SavedLayout {
+  const SavedLayout(
+      {required this.id, required this.name, this.setup = const {}});
+
+  /// Throws [FormatException] for wrong types.
+  factory SavedLayout.fromJson(Object? json) {
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('layout must be a JSON object');
+    }
+    return SavedLayout(
+        id: readField<String>(json, 'id'),
+        name: readField<String>(json, 'name'),
+        setup: readField<Map<String, Object?>>(json, 'setup'));
+  }
+
+  /// Part of the keys of its drawings; never used again.
+  final String id;
+  final String name;
+
+  /// Its part of a [TerminalState]'s JSON. It is read when it opens.
+  final Map<String, Object?> setup;
+
+  /// The chart that was active; null when it cannot be read.
+  ChartSetup? get chart {
+    try {
+      final all = readField<List<Object?>>(setup, 'charts');
+      return ChartSetup.fromJson(all[readOptInt(setup, 'active') ?? 0]);
+    } on FormatException {
+      return null;
+    } on RangeError {
+      return null;
+    }
+  }
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'setup': setup};
+}
+
 /// What the user set up in a terminal, except the drawings. Immutable.
 final class TerminalState {
   TerminalState({
@@ -147,6 +187,11 @@ final class TerminalState {
     this.timeZone = 'Default',
     this.watchlistView = const WatchlistView(),
     this.flags = const {},
+    this.layoutId = '',
+    this.layoutName = 'My chart',
+    this.layouts = const [],
+    this.lastLayout = 0,
+    this.drawn = const {},
   })  : assert(watchlists.isNotEmpty),
         layout = layout ?? ChartLayout.single,
         active = active < 0 || active >= (layout?.count ?? 1) ? 0 : active,
@@ -226,6 +271,15 @@ final class TerminalState {
       }
     }
 
+    SavedLayout? saved(Object? json) {
+      try {
+        return SavedLayout.fromJson(json);
+      } on FormatException catch (e, s) {
+        onError?.call(e, s);
+        return null;
+      }
+    }
+
     return TerminalState(
       watchlistView: part('watchlistView', WatchlistView.fromJson) ??
           const WatchlistView(),
@@ -238,6 +292,17 @@ final class TerminalState {
                     _ => throw const FormatException('flags must be an object'),
                   }) ??
           const {},
+      layoutId: own('layoutId') ?? '',
+      layoutName: own('layoutName') ?? 'My chart',
+      layouts: [
+        for (final e in own<List<Object?>>('layouts') ?? const [])
+          if (saved(e) case final l?) l
+      ],
+      lastLayout: own('lastLayout') ?? 0,
+      drawn: {
+        for (final id in own<List<Object?>>('drawn') ?? const [])
+          if (id is String) id
+      },
       replaySpeed: own('replaySpeed', Replay.speeds) ?? 1000,
       otherLook: otherLook,
       dark: own('dark'),
@@ -329,6 +394,22 @@ final class TerminalState {
   /// ARGB colours the user gave to symbols, by id; the same in all lists.
   final Map<String, int> flags;
 
+  /// The open layout: [charts], [layout], [active], [maximized], [sync] and
+  /// [otherLook] are its own. Its id is empty for the first one.
+  final String layoutId;
+  final String layoutName;
+
+  /// The others, last used first.
+  // ponytail: all in one text that is written with every change; a key for
+  // each when users keep hundreds.
+  final List<SavedLayout> layouts;
+
+  /// The highest number that was the id of a layout.
+  final int lastLayout;
+
+  /// Ids of symbols with drawings, in any layout.
+  final Set<String> drawn;
+
   TerminalState copyWith({
     List<Watchlist>? watchlists,
     int? openList,
@@ -347,6 +428,11 @@ final class TerminalState {
     String? timeZone,
     WatchlistView? watchlistView,
     Map<String, int>? flags,
+    String? layoutId,
+    String? layoutName,
+    List<SavedLayout>? layouts,
+    int? lastLayout,
+    Set<String>? drawn,
   }) =>
       TerminalState(
         watchlists: watchlists ?? this.watchlists,
@@ -366,6 +452,11 @@ final class TerminalState {
         timeZone: timeZone ?? this.timeZone,
         watchlistView: watchlistView ?? this.watchlistView,
         flags: flags ?? this.flags,
+        layoutId: layoutId ?? this.layoutId,
+        layoutName: layoutName ?? this.layoutName,
+        layouts: layouts ?? this.layouts,
+        lastLayout: lastLayout ?? this.lastLayout,
+        drawn: drawn ?? this.drawn,
       );
 
   /// With [id] as the open symbol of [charts] (indexes). Default: of the
@@ -402,6 +493,40 @@ final class TerminalState {
         for (final (i, l) in watchlists.indexed) i == openList ? list : l
       ]);
 
+  static const _ofLayout = [
+    'charts', 'layout', 'active', 'maximized', 'sync', 'otherLook', //
+  ];
+
+  Map<String, Object?> _json() =>
+      jsonDecode(jsonEncode(this)) as Map<String, Object?>;
+
+  /// The open layout, to keep while another one is. [dark]: the look it has.
+  SavedLayout saved({required bool dark}) {
+    final json = _json();
+    return SavedLayout(id: layoutId, name: layoutName, setup: {
+      for (final key in _ofLayout)
+        if (json[key] case final v?) key: v,
+      'dark': dark,
+    });
+  }
+
+  /// With [next] as the open layout and [keep] among the others. What is
+  /// broken goes as in [TerminalState.fromJson].
+  TerminalState opening(SavedLayout next,
+          {SavedLayout? keep,
+          void Function(Object error, StackTrace stack)? onError}) =>
+      TerminalState.fromJson({
+        for (final MapEntry(:key, :value) in _json().entries)
+          if (!_ofLayout.contains(key)) key: value,
+        for (final key in _ofLayout)
+          if (next.setup[key] case final v?) key: v,
+      }, onError: onError)
+          .copyWith(layoutId: next.id, layoutName: next.name, layouts: [
+        if (keep != null) keep,
+        for (final l in layouts)
+          if (l.id != next.id && l.id != keep?.id) l
+      ]);
+
   Map<String, Object?> toJson() => {
         'version': version,
         'watchlists': watchlists,
@@ -422,5 +547,10 @@ final class TerminalState {
         if (watchlistView != const WatchlistView())
           'watchlistView': watchlistView,
         if (flags.isNotEmpty) 'flags': flags,
+        if (layoutId.isNotEmpty) 'layoutId': layoutId,
+        if (layoutName != 'My chart') 'layoutName': layoutName,
+        if (layouts.isNotEmpty) 'layouts': layouts,
+        if (lastLayout != 0) 'lastLayout': lastLayout,
+        if (drawn.isNotEmpty) 'drawn': [...drawn],
       };
 }

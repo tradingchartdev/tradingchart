@@ -1,5 +1,6 @@
 ## 0.7.5
 
+- Layouts with names: new, copy, rename, delete, and a list with search. Each has its own charts, indicators and drawings. What users had before becomes their first layout.
 - `TradingTerminal.watchlistFooter`: your own logo, link or anything else under the watchlist.
 
 ## 0.7.4

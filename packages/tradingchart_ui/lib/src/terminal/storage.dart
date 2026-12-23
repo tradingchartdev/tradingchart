@@ -4,6 +4,7 @@ import 'dart:convert';
 /// Where a [TradingTerminal] keeps the user's lists, settings and drawings.
 /// Both hold short texts under the keys `terminal`, `drawings/<id>` and
 /// `paneDrawings/<chart>/<id>`: those in the panes of the charts after the first.
+/// The drawings of a named layout after the first are under `layouts/<n>/`.
 abstract interface class TerminalStorage {
   /// Null when there is nothing under [key].
   Future<String?> read(String key);
@@ -99,6 +100,39 @@ class StateSaver {
     }
     if (!_ready.contains(key)) await _copy(key);
     return true;
+  }
+
+  /// Copies what is stored, from key to key, after what waits to be written.
+  /// False when some of it could not be.
+  Future<bool> copy(Map<String, String> keys) async {
+    await flush();
+    if (keys.keys.any(_changed.containsKey)) return false;
+    try {
+      for (final MapEntry(key: from, value: to) in keys.entries) {
+        if (await storage.read(from) case final text?) {
+          await storage.write(to, text);
+        }
+      }
+      return true;
+    } catch (e, s) {
+      onError(e, s);
+      return false;
+    }
+  }
+
+  /// Puts [value] in place of all that is stored under [keys]: a storage
+  /// cannot remove them.
+  Future<void> replace(Iterable<String> keys, Object? value) async {
+    await flush();
+    try {
+      for (final key in keys) {
+        if (await storage.read(key) != null) {
+          await storage.write(key, jsonEncode(value));
+        }
+      }
+    } catch (e, s) {
+      onError(e, s);
+    }
   }
 
   /// Writes [value] 500 ms after the last change.

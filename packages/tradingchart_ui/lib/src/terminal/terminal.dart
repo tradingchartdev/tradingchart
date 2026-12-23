@@ -8,17 +8,20 @@ import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../chart_area.dart';
 import '../chart_settings.dart';
+import '../panel.dart';
 import '../scaffold.dart';
 import '../time_zones.dart';
 import '../tools.dart';
 import '../ui_select.dart';
 import '../ui_theme.dart';
+import 'ask.dart';
 import 'cell.dart';
 import 'chart_parts.dart';
 import 'compare.dart';
 import 'drawings.dart';
 import 'layout.dart';
 import 'layout_panel.dart';
+import 'layouts_menu.dart';
 import 'loader.dart';
 import 'replay.dart';
 import 'replay_bar.dart';
@@ -143,11 +146,23 @@ class _TradingTerminalState extends State<TradingTerminal> {
   /// Symbols by id, for the recent ones.
   final _infos = <String, SymbolInfo>{};
 
-  late final _drawings = DrawingStore(
-      _saver,
-      (key) => _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
-          .then((all) => mounted ? all : null),
-      () => _cells);
+  /// The drawings of the layouts that were open, by layout id.
+  final _stores = <String, DrawingStore>{};
+
+  static String _keysOf(String layout) =>
+      layout.isEmpty ? '' : 'layouts/$layout/';
+
+  DrawingStore get _drawings {
+    final id = _state!.layoutId;
+    return _stores[id] ??= DrawingStore(
+        _saver,
+        (key) =>
+            _load(key, (json) => DrawingSet.fromJson(json, _c.drawingTools))
+                .then((all) => mounted ? all : null),
+        // What comes in after another layout opened is not for its charts.
+        () => _state!.layoutId == id ? _cells : const [],
+        _keysOf(id));
+  }
 
   /// Below the scaffold's theme, where panels can be opened.
   final _inside = GlobalKey();
@@ -163,6 +178,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void initState() {
     super.initState();
     _own = _c.theme;
+    _start = _c.template;
     _app = AppLifecycleListener(
         onHide: () {
           _replay.pause();
@@ -428,11 +444,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
                   symbol: widget.initialSymbol,
                   timeframe: widget.initialTimeframe)
             ]);
-    if (state.layout.count > maxChartsHere) {
-      // Such as from a computer. The other charts stay in the state.
-      _bigger = state;
-      state = state.withLayout(ChartLayout.menu[maxChartsHere]!.first);
-    }
+    state = _fitting(state);
     var ok = true;
     for (var i = 0; i < state.layout.count; i++) {
       ok = _addCell(state) && ok;
@@ -464,13 +476,25 @@ class _TradingTerminalState extends State<TradingTerminal> {
   /// The layout stays saved until the user picks one here.
   TerminalState? _bigger;
 
-  void _save() => _saver.save('terminal', () {
-        final s = _withLooks(), b = _bigger;
-        return b == null
-            ? s
-            : s.copyWith(
-                layout: b.layout, active: b.active, maximized: b.maximized);
-      });
+  /// [s], or what this device can show of it.
+  TerminalState _fitting(TerminalState s) {
+    _bigger = s.layout.count > maxChartsHere ? s : null;
+    // Such as from a computer. The other charts stay in the state.
+    return _bigger == null
+        ? s
+        : s.withLayout(ChartLayout.menu[maxChartsHere]!.first);
+  }
+
+  /// All there is to save now.
+  TerminalState _whole() {
+    final s = _withLooks(), b = _bigger;
+    return b == null
+        ? s
+        : s.copyWith(
+            layout: b.layout, active: b.active, maximized: b.maximized);
+  }
+
+  void _save() => _saver.save('terminal', _whole);
 
   void _set(TerminalState s) {
     setState(() => _state = s);
@@ -511,10 +535,173 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _save();
   }
 
+  // Layouts with names.
+
+  /// Puts [next] in place of the open layout, which is kept among the others
+  /// unless [keep] is false. Light or dark stays as it is.
+  void _openLayout(SavedLayout next, {bool keep = true}) {
+    final dark = _isDark, whole = _whole();
+    var ok = true;
+    var state = whole;
+    try {
+      state = whole.opening(next, keep: keep ? whole.saved(dark: dark) : null,
+          onError: (e, s) {
+        ok = false;
+        _report(e, s);
+      });
+    } on FormatException catch (e, s) {
+      _report(e, s);
+      return _tell('This layout cannot be read');
+    }
+    _replay.stop();
+    _choosing = true;
+    for (final c in _cells) {
+      _stop(c);
+      if (c.controller != _c) {
+        // Its chart is on the screen until the next frame.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => c.controller.dispose());
+      }
+    }
+    _cells.clear();
+    _c
+      ..crosshair.value = null
+      ..setBars(const [])
+      ..setDrawings(const DrawingSet())
+      ..setComparison(const Comparison())
+      ..applyTemplate(_start);
+    state = _fitting(state);
+    for (var i = 0; i < state.layout.count; i++) {
+      ok = _addCell(state) && ok;
+    }
+    var theme = _cells[state.active].controller.theme;
+    if (next.setup['dark'] case final bool was when was != dark) {
+      final other = state.otherLook ?? _defaultLook(dark);
+      state = state.copyWith(otherLook: theme);
+      theme = other;
+    }
+    for (final c in _cells) {
+      c.controller.theme = theme;
+    }
+    _choosing = false;
+    if (!ok) _saver.backUp('terminal');
+    _set(state.copyWith(dark: dark));
+    _sync.switchTo(state.sync, _active);
+    _startShown();
+  }
+
+  void _tell(String text) => showUiPanel<void>(_inside.currentContext!,
+      builder: (context) =>
+          UiPanelBody(title: 'Layout', child: Text(uiTr(context, text))));
+
+  /// An id no layout had before.
+  String _newId() {
+    final n = _state!.lastLayout + 1;
+    _set(_state!.copyWith(lastLayout: n));
+    return '$n';
+  }
+
+  void _newLayout(String name) {
+    final s = _state!;
+    _openLayout(SavedLayout(id: _newId(), name: name, setup: {
+      'charts': [
+        ChartSetup(symbol: s.symbol, timeframe: s.timeframe, template: {
+          ..._start.toJson(),
+          'theme': _active.controller.theme.toJson()
+        }).toJson()
+      ],
+      if (s.otherLook case final look?) 'otherLook': look.toJson(),
+      'dark': _isDark,
+    }));
+  }
+
+  /// Keys of all drawings that a layout can have.
+  Iterable<String> _drawingKeys(SavedLayout l) => {
+        ..._state!.drawn,
+        // Drawn before that was kept.
+        ..._state!.recent,
+        for (final w in _state!.watchlists) ...w.ids,
+        for (final c in _state!.charts)
+          if (c.symbol case final id?) id,
+        if (l.chart?.symbol case final id?) id,
+      }.expand(DrawingStore.keysOf).map((key) => '${_keysOf(l.id)}$key');
+
+  Future<void> _copyLayout(String name) async {
+    final now = _whole().saved(dark: _isDark);
+    final copy = SavedLayout(id: _newId(), name: name, setup: now.setup);
+    final ok = await _saver.copy({
+      for (final key in _drawingKeys(now))
+        key: '${_keysOf(copy.id)}${key.substring(_keysOf(now.id).length)}'
+    });
+    if (!mounted) return;
+    ok ? _openLayout(copy) : _tell('The drawings could not be copied');
+  }
+
+  /// Null: the open one.
+  void _deleteLayout(SavedLayout? l) {
+    final s = _state!;
+    if (s.layouts.isEmpty) return;
+    final gone = l ?? s.saved(dark: _isDark);
+    final keys = [..._drawingKeys(gone)];
+    if (l == null) {
+      _openLayout(s.layouts.first, keep: false);
+      if (_state!.layoutId == gone.id) return; // it could not be opened
+    } else {
+      _set(s.copyWith(layouts: [
+        for (final o in s.layouts)
+          if (o.id != l.id) o
+      ]));
+    }
+    _stores.remove(gone.id);
+    _saver.replace(keys, const DrawingSet());
+  }
+
+  /// Such as `EURUSD, 5m`.
+  String _about(SavedLayout l) {
+    final chart = l.chart, id = chart?.symbol;
+    return [
+      if (id != null) _infos[id]?.name ?? id,
+      if (chart?.timeframe case final t?) t.label,
+    ].join(', ');
+  }
+
+  void _layoutsMenu(Rect anchor) {
+    final context = _inside.currentContext!, s = _state!;
+    void ask(String title, String initial, ValueChanged<String> onDone) =>
+        askName(context, title, initial, onDone, taken: {
+          for (final l in _state!.layouts) l.name,
+          if (_state!.layoutName != initial) _state!.layoutName
+        });
+    showLayoutsMenu(context,
+        anchor: anchor,
+        open: s.saved(dark: _isDark),
+        others: s.layouts,
+        about: _about,
+        actions: (
+          onCopy: () {
+            final names = {s.layoutName, for (final l in s.layouts) l.name};
+            var n = 2;
+            while (names.contains('${s.layoutName} $n')) {
+              n++;
+            }
+            ask('Make a copy', '${s.layoutName} $n', _copyLayout);
+          },
+          onRename: () => ask('Rename', s.layoutName,
+              (name) => _set(_state!.copyWith(layoutName: name))),
+          onNew: () => ask('New layout', '', _newLayout),
+          onOpen: _openLayout,
+          onDelete: (l) => askDelete(context, 'Delete layout',
+              l?.name ?? s.layoutName, () => _deleteLayout(l)),
+        ));
+  }
+
   // Settings.
 
   /// The app's own colours, before a saved look is applied.
   late final ChartTheme _own;
+
+  /// How a new layout looks, except its colours: as the app begins.
+  late final ChartTemplate _start;
 
   /// The user changes the look here.
   bool _choosing = false;
@@ -823,7 +1010,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onSettings: _settings,
             onPickBar:
                 _replay.picking ? (time) => _replay.picked(c, time) : null,
-            onDrawingsChanged: (set) => _drawings.changed(c, set),
+            onDrawingsChanged: (set) {
+              _drawings.changed(c, set);
+              if (c.drawn case final id? when !_state!.drawn.contains(id)) {
+                _set(_state!.copyWith(drawn: {..._state!.drawn, id}));
+              }
+            },
             clock: widget.clock,
             overlay: Stack(fit: StackFit.expand, children: [
               if (widget.chartOverlay case final build?)
@@ -965,6 +1157,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
               sync: state.sync,
               onLayout: _setLayout,
               onSync: _setSync),
+          LayoutsButton(name: state.layoutName, onTap: _layoutsMenu),
           ...widget.actions,
         ],
       ),
