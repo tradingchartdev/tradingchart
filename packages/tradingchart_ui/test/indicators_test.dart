@@ -7,8 +7,18 @@ import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'helpers.dart';
 
+/// Its settings have names that are written for the user.
+final class Named extends Mine {
+  Named(this.length);
+
+  final int length;
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'named', 'RSI Length': length};
+}
+
 /// An app's own indicator with every kind of setting.
-final class Mine extends Indicator {
+class Mine extends Indicator {
   Mine({this.mult = 2, this.fast = true, this.bandColor = 0xFF112233}) {
     if (mult <= 0) throw ArgumentError.value(mult, 'mult', 'must be > 0');
   }
@@ -495,6 +505,13 @@ void main() {
     showIndicatorSettings(page, controller: c, id: Ema(20).id);
     await tester.pumpAndSettle();
     expect(find.byType(UiToggle), findsNothing, reason: 'over the prices');
+  });
+
+  testWidgets('settings: a key that is a name already stays as it is',
+      (tester) async {
+    c.addIndicator(Named(14));
+    await openSettings(tester, c.indicatorAt(0).id);
+    expect(find.text('RSI Length'), findsOneWidget);
   });
 
   testWidgets('settings: volume colours', (tester) async {

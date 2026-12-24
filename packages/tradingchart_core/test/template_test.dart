@@ -1,10 +1,30 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 void main() {
   final registry = IndicatorRegistry();
+
+  test('variants of one type: made by its factory, each keeps its pane', () {
+    final own = IndicatorRegistry({'mine': _Mine.fromJson});
+    final json = {
+      ...ChartTemplate(theme: ChartTheme.dark, indicators: [
+        _Mine('mine:a', 1),
+        _Mine('mine:b', 1),
+      ]).toJson(),
+      'panes': const PaneLayout()
+          .withIndicator('mine:b_0', pane: PaneLayout.mainId)
+          .withIndicator('mine:a_0')
+          .toJson(),
+    };
+    final back = ChartTemplate.fromJson(jsonDecode(jsonEncode(json)), own);
+    expect([for (final i in back.indicators) i.id], ['mine:a_1', 'mine:b_1']);
+    expect(back.panes.paneOf('mine:b_1')!.id, PaneLayout.mainId);
+    expect(back.panes.paneOf('mine:a_1')!.id, isNot(PaneLayout.mainId));
+    expect(() => own.fromJson({'type': 'other:a'}), throwsFormatException);
+  });
 
   test('theme JSON round trip and copyWith', () {
     final t = ChartTheme.dark.copyWith(upColor: 0xFF00FF00, textSize: 13);
@@ -179,4 +199,28 @@ void main() {
       ChartType.columns,
     ]);
   });
+}
+
+class _Mine extends Indicator {
+  _Mine(this.type, this.n);
+  _Mine.fromJson(Map<String, Object?> json)
+      : this(json['type']! as String, json['n']! as int);
+
+  final String type;
+  final int n;
+
+  @override
+  String get id => '${type}_$n';
+
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+
+  @override
+  List<PlotSpec> get plots => const [];
+
+  @override
+  Map<String, Object?> toJson() => {'type': type, 'n': n};
+
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {}
 }

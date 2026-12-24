@@ -1,3 +1,7 @@
+## 0.7.9
+
+- Indicator settings: a key with a capital first or a space, such as `RSI Length`, is shown as it is.
+
 ## 0.7.8
 
 - 17 more indicators in the picker: all of MetaTrader's standard set is here now.
