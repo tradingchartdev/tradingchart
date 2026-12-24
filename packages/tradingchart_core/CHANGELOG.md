@@ -1,3 +1,7 @@
+## 0.3.10
+
+- `ChartTheme.styles` and `SeriesStyle`: each chart type can have colours, a line width and options of its own. `styleOf`, `withStyle` and `forType` read and change them. Without a style, a type looks as before.
+
 ## 0.3.9
 
 - `IndicatorRegistry`: a type can have variants, such as `mine:a` and `mine:b`. The factory of `mine` makes them, and each has its own last look and templates.

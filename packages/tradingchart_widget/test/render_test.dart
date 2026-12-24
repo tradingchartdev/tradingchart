@@ -130,6 +130,32 @@ void main() {
     expect(find.text('Vol'), findsOneWidget);
   });
 
+  testWidgets('bars in white, candles in colour', (tester) async {
+    final c = await pump(tester, bars: 60);
+    c.theme = c.theme
+        .withStyle(
+            ChartType.bars,
+            const SeriesStyle(
+                upColor: 0xFFFFFFFF, downColor: 0xFFFFFFFF, thin: false))
+        .withStyle(
+            ChartType.candles,
+            const SeriesStyle(
+                body: false,
+                borders: true,
+                upBorderColor: 0xFF00FFFF,
+                byPreviousClose: true));
+    for (final type in [ChartType.bars, ChartType.candles]) {
+      c.chartType = type;
+      await tester.pump();
+      await expectLater(find.byType(TradingChart),
+          matchesGoldenFile('goldens/style_${type.name}.png'));
+    }
+    c.chartType = ChartType.bars;
+    await tester.pump();
+    final legend = tester.widget<Text>(find.textContaining('O '));
+    expect(legend.style!.color, const Color(0xFFFFFFFF));
+  });
+
   testWidgets('the legend has values of lines that an indicator draws itself',
       (tester) async {
     for (final (color, shown) in [

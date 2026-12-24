@@ -27,7 +27,7 @@ Set<String> changed(ChartTheme a, ChartTheme b) {
   final x = a.toJson(), y = b.toJson();
   return {
     for (final k in {...x.keys, ...y.keys})
-      if (x[k] != y[k]) k
+      if (jsonEncode(x[k]) != jsonEncode(y[k])) k
   };
 }
 
@@ -40,8 +40,11 @@ void main() {
         {Size size = wide,
         double textScale = 1,
         bool zones = true,
+        ChartType type = ChartType.candles,
         ChartTheme defaults = ChartTheme.dark}) async {
-      c = TradingChartController()..setBars(sampleBars(100));
+      c = TradingChartController()
+        ..setBars(sampleBars(100))
+        ..chartType = type;
       addTearDown(c.dispose);
       zone = 'Default';
       await pumpUi(
@@ -76,27 +79,8 @@ void main() {
         expect(changed(before, c.theme), keys);
       }
 
-      await check(() => color(tester, 'Up body', '0000FF'), {
-        'upColor',
-        'baselineUpLineColor',
-        'baselineUpFillColor',
-        'hlcUpFillColor'
-      });
-      expect(c.theme.upColor, 0xFF0000FF);
-      expect(c.theme.hlcUpFillColor, 0x330000FF, reason: 'its own opacity');
-      await check(() => color(tester, 'Down body', 'FF00FF'), {
-        'downColor', 'baselineDownLineColor', 'baselineDownFillColor', //
-        'hlcDownFillColor'
-      });
-      await check(() => color(tester, 'Up wick', '0000F1'), {'upWickColor'});
-      await check(
-          () => color(tester, 'Down wick', '0000F2'), {'downWickColor'});
-      await check(() => color(tester, 'Line', '00FF00'),
-          {'lineColor', 'areaTopColor', 'areaBottomColor'});
-      expect(c.theme.areaTopColor, 0x6600FF00);
-      expect(c.theme.areaBottomColor, 0x0000FF00);
-      await check(() => tap(tester, button('Line width 3')), {'lineWidth'});
-      expect(c.theme.lineWidth, 3);
+      await check(() => color(tester, 'Up body', '0000FF'), {'styles'});
+      expect(c.theme.upColor, ChartTheme.dark.upColor);
 
       await tap(tester, button('Canvas'));
       await check(
@@ -140,6 +124,64 @@ void main() {
       await tap(tester, button('OK'));
       expect(find.byType(UiPanelBody), findsNothing);
       expect((c.theme, zone), (chosen, 'UTC+05:45'));
+    });
+
+    testWidgets('each chart type has a style of its own', (tester) async {
+      await show(tester, type: ChartType.bars);
+      final before = c.theme;
+      expect(find.text('Bars'), findsOneWidget);
+      await color(tester, 'Up colour', 'FFFFFF');
+      await color(tester, 'Down colour', 'FEFEFE');
+      await tap(tester, toggle('Colour by previous close'));
+      await tap(tester, toggle('HLC bars'));
+      await tap(tester, toggle('Thin bars'));
+      expect(
+          c.theme.styleOf(ChartType.bars),
+          const SeriesStyle(
+              upColor: 0xFFFFFFFF,
+              downColor: 0xFFFEFEFE,
+              byPreviousClose: true,
+              hlc: true,
+              thin: false));
+      expect(c.theme.forType(ChartType.candles).upColor, before.upColor);
+      await tap(tester, button('Reset to default'));
+      expect(c.theme, before);
+    });
+
+    testWidgets('the parts of candles', (tester) async {
+      await show(tester);
+      SeriesStyle s() => c.theme.styleOf(ChartType.candles);
+      await color(tester, 'Down body', '0000F1');
+      await color(tester, 'Up wick', '0000F2');
+      await color(tester, 'Down wick', '0000F3');
+      expect((s().downColor, s().upWickColor, s().downWickColor),
+          (0xFF0000F1, 0xFF0000F2, 0xFF0000F3));
+      expect(s().borders, false);
+      await color(tester, 'Up borders', '0000F4');
+      expect((s().borders, s().upBorderColor), (true, 0xFF0000F4));
+      for (final part in ['Body', 'Borders', 'Wick']) {
+        await tap(tester, toggle(part));
+      }
+      expect((s().body, s().borders, s().wick), (false, false, false));
+    });
+
+    testWidgets('a line has a colour and a width', (tester) async {
+      for (final type in [ChartType.line, ChartType.area]) {
+        await show(tester, type: type);
+        await color(tester, 'Line', '00FF00');
+        await tap(tester, button('Line width 3'));
+        expect(c.theme.styleOf(type),
+            const SeriesStyle(lineColor: 0xFF00FF00, lineWidth: 3));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('every type fits a phone', (tester) async {
+      for (final type in ChartType.values) {
+        await show(tester, size: phone, textScale: 1.6, type: type);
+        expect(tester.takeException(), null, reason: type.name);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
@@ -189,7 +231,7 @@ void main() {
     testWidgets('reset is about all tabs, and can be cancelled',
         (tester) async {
       final own = ChartTheme.dark.copyWith(upColor: 0xFF123456);
-      await show(tester, defaults: own);
+      await show(tester, defaults: own, type: ChartType.line);
       final before = c.theme;
       await tap(tester, button('Line width 4'));
       await tap(tester, button('Canvas'));
@@ -274,6 +316,12 @@ void main() {
 
     ChartTheme look(WidgetTester tester, [int i = 0]) =>
         t.chart(tester, i).theme;
+    SeriesStyle candles(WidgetTester tester, [int i = 0]) =>
+        look(tester, i).styleOf(ChartType.candles);
+    const borders = SeriesStyle(borders: true),
+        noBody = SeriesStyle(body: false);
+    ChartTheme styled(ChartTheme theme, SeriesStyle style) =>
+        theme.withStyle(ChartType.candles, style);
     Future<void> save(WidgetTester tester) =>
         tester.pump(const Duration(milliseconds: 600));
 
@@ -289,7 +337,7 @@ void main() {
     testDesktop('all charts change together, also later ones', (tester) async {
       await t.open(tester, 'c1,1', symbol: 'AAA');
       await menu(tester, 'Settings');
-      await tap(tester, button('Line width 3'));
+      await tap(tester, toggle('Borders'));
       await tap(tester, button('Canvas'));
       await tap(tester, toggle('Grid lines'));
       expect(look(tester, 1), look(tester));
@@ -298,11 +346,11 @@ void main() {
       await t.layout(tester, 'r1,1,1,1');
       for (var i = 0; i < 4; i++) {
         expect(
-            (look(tester, i).lineWidth, look(tester, i).showGrid), (3, false));
+            (candles(tester, i), look(tester, i).showGrid), (borders, false));
       }
       await save(tester);
       await t.restart(tester);
-      expect((look(tester, 3).lineWidth, look(tester).showGrid), (3, false));
+      expect((candles(tester, 3), look(tester).showGrid), (borders, false));
     });
 
     testDesktop('cancelled: the storage has the old look', (tester) async {
@@ -310,7 +358,7 @@ void main() {
       await save(tester);
       final before = look(tester);
       await menu(tester, 'Settings');
-      await tap(tester, button('Line width 3'));
+      await tap(tester, toggle('Borders'));
       await save(tester);
       await tap(tester, button('Cancel'));
       await save(tester);
@@ -321,24 +369,24 @@ void main() {
 
     testDesktop('light and dark keep their own colours', (tester) async {
       await t.open(tester, 'c1,1', symbol: 'AAA');
-      Future<void> width(String text) async {
+      Future<void> turn(String part) async {
         await menu(tester, 'Settings');
-        await tap(tester, button('Line width $text'));
+        await tap(tester, toggle(part));
         await tap(tester, button('OK'));
       }
 
-      await width('3');
+      await turn('Borders');
       await menu(tester, 'Light');
       expect(look(tester), ChartTheme.light);
       expect(look(tester, 1), ChartTheme.light);
-      await width('4');
+      await turn('Body');
       await menu(tester, 'Dark');
-      expect(look(tester), ChartTheme.dark.copyWith(lineWidth: 3));
+      expect(look(tester), styled(ChartTheme.dark, borders));
       await save(tester);
       await t.restart(tester);
-      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 3));
+      expect(look(tester, 1), styled(ChartTheme.dark, borders));
       await menu(tester, 'Light');
-      expect(look(tester), ChartTheme.light.copyWith(lineWidth: 4));
+      expect(look(tester), styled(ChartTheme.light, noBody));
       // Reset is about the one that is on.
       await menu(tester, 'Settings');
       await tap(tester, button('Reset to default'));
@@ -348,7 +396,7 @@ void main() {
       await t.restart(tester);
       expect(look(tester), ChartTheme.light);
       await menu(tester, 'Dark');
-      expect(look(tester).lineWidth, 3);
+      expect(candles(tester), borders);
     });
 
     testDesktop('a light background in the dark look', (tester) async {
@@ -372,13 +420,13 @@ void main() {
       addTearDown(controller.dispose);
       await t.open(tester, 'c1,1', symbol: 'AAA', controller: controller);
       await menu(tester, 'Settings');
-      await tap(tester, button('Line width 3'));
+      await tap(tester, toggle('Borders'));
       await tap(tester, button('OK'));
       controller.theme = ChartTheme.light;
       await tester.pumpAndSettle();
       expect(look(tester, 1), ChartTheme.light);
       await menu(tester, 'Dark');
-      expect(look(tester, 1), ChartTheme.dark.copyWith(lineWidth: 3));
+      expect(look(tester, 1), styled(ChartTheme.dark, borders));
       await menu(tester, 'Light');
       expect(look(tester), ChartTheme.light);
       controller.theme = ChartTheme.dark;
@@ -416,7 +464,7 @@ void main() {
       addTearDown(controller.dispose);
       await t.open(tester, null, symbol: 'AAA', controller: controller);
       await menu(tester, 'Settings');
-      await tap(tester, button('Line width 3'));
+      await tap(tester, toggle('Borders'));
       await tap(tester, button('Reset to default'));
       await tap(tester, button('OK'));
       expect(look(tester), own);

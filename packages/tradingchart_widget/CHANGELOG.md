@@ -1,3 +1,7 @@
+## 0.3.11
+
+- Draws each chart type in its own style (`ChartTheme.styles`): body, borders and wicks of candles on or off with their own colours, colours by the previous close, HLC bars and thick bars.
+
 ## 0.3.10
 
 - `undo` and `redo` also bring back or take away indicators, in one line with the drawings. A removed one gets its pane, place and settings back.

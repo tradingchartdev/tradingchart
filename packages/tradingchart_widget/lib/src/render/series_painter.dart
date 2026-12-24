@@ -85,7 +85,9 @@ class SeriesPainter extends CustomPainter {
   void dispose() => _shapes.dispose();
 
   /// The bars in the main pane, drawn as [TradingChartController.chartType].
-  void _series(Canvas canvas, ChartScene scene, PaneScene pane, ChartTheme t) {
+  void _series(
+      Canvas canvas, ChartScene scene, PaneScene pane, ChartTheme theme) {
+    final t = theme.forType(controller.chartType);
     final bars = controller.seriesBars;
     final s = pane.price;
     final g = _geometry;
@@ -162,12 +164,23 @@ class SeriesPainter extends CustomPainter {
           canvas.restore();
         }
       case final type:
-        g.build(bars, scene, type: type);
+        final style = theme.styleOf(type);
+        g.build(bars, scene, type: type, style: style);
         final ohlc = type == ChartType.bars;
-        _segments(canvas, g.upWicks, ohlc ? t.upColor : t.upWickColor, 1);
-        _segments(canvas, g.downWicks, ohlc ? t.downColor : t.downWickColor, 1);
+        final spacing = scene.viewport.barSpacing;
+        // Zoomed out there are only wicks: then they are the bars.
+        final own = !ohlc && (style.wick || spacing >= 2);
+        final width = ohlc && !style.thin
+            ? (spacing * 0.25).floorToDouble().clamp(1.0, 8.0)
+            : 1.0;
+        _segments(canvas, g.upWicks, own ? t.upWickColor : t.upColor, width);
+        _segments(
+            canvas, g.downWicks, own ? t.downWickColor : t.downColor, width);
         _vertices(canvas, g.upBodies, t.upColor);
         _vertices(canvas, g.downBodies, t.downColor);
+        _segments(canvas, g.upBorders, style.upBorderColor ?? t.upColor, 1);
+        _segments(
+            canvas, g.downBorders, style.downBorderColor ?? t.downColor, 1);
     }
   }
 

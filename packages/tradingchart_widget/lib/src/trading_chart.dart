@@ -951,7 +951,8 @@ class TradingChartState extends State<TradingChart>
           ? builder(context, bar)
           : DefaultLegend(
               bar: bar,
-              theme: _c.theme,
+              theme: _c.theme.forType(_c.chartType),
+              byPreviousClose: _c.theme.styleOf(_c.chartType).byPreviousClose,
               formatPrice: _formatPrice,
               previousClose:
                   i == null || i == 0 ? null : _c.seriesBars.close(i - 1)),

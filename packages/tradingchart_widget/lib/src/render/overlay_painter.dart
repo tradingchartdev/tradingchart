@@ -69,7 +69,10 @@ class OverlayPainter extends CustomPainter {
     final main = scene.main;
     final n = c.bars.length;
     final lastClose = c.bars.close(n - 1);
-    final lastColor = lastClose >= c.bars.open(n - 1) ? t.upColor : t.downColor;
+    final look = t.forType(c.chartType);
+    final lastColor = t.styleOf(c.chartType).rises(c.bars, n - 1)
+        ? look.upColor
+        : look.downColor;
     final ly = main.price.priceToY(lastClose);
     final shown =
         main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom;
@@ -252,7 +255,9 @@ class OverlayPainter extends CustomPainter {
   double _priceLabel(
       Canvas canvas, Rect axis, double y, String text, int background,
       {int? color}) {
-    final p = labels.get(text, color: color);
+    // Light text cannot be read on a light colour.
+    final light = Color(background).computeLuminance() > 0.6;
+    final p = labels.get(text, color: color ?? (light ? 0xFF000000 : null));
     final rect = Rect.fromLTWH(
         axis.left, y - p.height / 2 - 2, axis.width, p.height + 4);
     _fill.color = Color(background);
