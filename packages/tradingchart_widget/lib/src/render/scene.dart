@@ -11,7 +11,8 @@ import '../legend.dart';
 /// One pane's rect, scale and visible indicators for one frame.
 final class PaneScene {
   const PaneScene(this.pane, this.plot, this.axis, this.price, this.indicators,
-      this.own, this.format);
+      this.own, this.format,
+      [this.guests = const []]);
 
   final Pane pane;
   final Rect plot;
@@ -20,6 +21,9 @@ final class PaneScene {
 
   /// Controller indexes of the visible indicators, bottom to top.
   final List<int> indicators;
+
+  /// Those of other panes that also draw here.
+  final List<int> guests;
 
   /// Own scales of own-scale indicators that share this pane.
   final Map<int, PriceScale> own;
@@ -212,7 +216,17 @@ final class ChartScene {
             ? ValueFormat.price
             : decides.isEmpty
                 ? ValueFormat.compact
-                : c.indicatorAt(decides.first).format);
+                : c.indicatorAt(decides.first).format,
+        [
+          if (isMain)
+            for (final p in c.panes.panes)
+              if (p.id != pane.id)
+                for (final id in p.indicatorIds)
+                  if (!p.hidden.contains(id))
+                    if (c.indexOfIndicator(id) case final k
+                        when k >= 0 && c.indicatorAt(k).drawsOnMain)
+                      k
+        ]);
   }
 
   /// Min/max of what indicator [k] shows, including 0 for histograms and
@@ -271,7 +285,7 @@ final class ChartScene {
   /// Time/price to pixels in [pane]. [format]: the main pane's prices as
   /// text; other panes write values in their own format.
   PaneSpace space(TradingChartController c, PaneScene pane,
-      [PriceFormatter? format, PriceScale? scale]) {
+      [PriceFormatter? format, PriceScale? scale, bool guest = false]) {
     final interval = c.interval?.inMilliseconds.toDouble();
     final pip = pane.isMain ? c.pip : null;
     final text = pane.isMain
@@ -284,7 +298,8 @@ final class ChartScene {
             width: frame.plotWidth,
             scale: scale ?? pane.price,
             interval: interval,
-            pip: pip)
+            pip: pip,
+            guest: guest)
         : PaneSpace(
             bars: c.bars,
             viewport: viewport,
@@ -292,8 +307,14 @@ final class ChartScene {
             scale: scale ?? pane.price,
             interval: interval,
             formatPrice: text,
-            pip: pip);
+            pip: pip,
+            guest: guest);
   }
+
+  /// Where indicator [k] of [pane], or its guest, draws.
+  PaneSpace spaceOf(TradingChartController c, PaneScene pane, int k,
+          [PriceFormatter? format]) =>
+      space(c, pane, format, pane.scaleOf(k), pane.guests.contains(k));
 
   /// The shapes of indicator [k] of [pane], for the bars on the screen.
   List<Shape> shapesOf(TradingChartController c, PaneScene pane, int k,
@@ -301,8 +322,7 @@ final class ChartScene {
     final r = range;
     return r == null
         ? const []
-        : c.indicatorShapes(
-            k, space(c, pane, format, pane.scaleOf(k)), r.first, r.last);
+        : c.indicatorShapes(k, spaceOf(c, pane, k, format), r.first, r.last);
   }
 
   /// Centre x (box coordinates) of bar [i].

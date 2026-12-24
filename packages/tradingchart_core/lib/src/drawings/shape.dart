@@ -82,7 +82,8 @@ enum ShapeTextAlign { left, center, right }
 
 /// Text of font [size] whose vertical middle is on [at]. It starts at, is
 /// centred on or ends at `at.x` as [align] says. [background] and [border]
-/// draw a box [padding] px around it.
+/// draw a box [padding] px around it. All of it is turned around [at] by
+/// [turn], in radians to the right.
 final class TextShape extends Shape {
   const TextShape(this.at, this.text,
       {required this.size,
@@ -90,6 +91,7 @@ final class TextShape extends Shape {
       this.background,
       this.border,
       this.padding = 4,
+      this.turn = 0,
       super.color});
 
   final Pt at;
@@ -99,6 +101,7 @@ final class TextShape extends Shape {
   final int? background;
   final int? border;
   final double padding;
+  final double turn;
 }
 
 /// A filled area, no outline.
@@ -148,7 +151,7 @@ bool _isDrawable(Shape s) {
       ok(center.x) && ok(center.y) && ok(rx) && ok(ry) && ok(rotation),
     Arc(:final center, :final radius, :final start, :final sweep) =>
       ok(center.x) && ok(center.y) && ok(radius) && ok(start) && ok(sweep),
-    TextShape(:final at) => pt(at),
+    TextShape(:final at, :final turn) => pt(at) && turn.isFinite,
   };
 }
 
@@ -210,10 +213,33 @@ ShapeBox? shapeBounds(List<Shape> shapes) {
   return l.isFinite ? (left: l, top: t, right: r, bottom: b) : null;
 }
 
-/// The box hit testing assumes for [t].
+/// The box that is assumed for [t], around it when it is turned.
 // ponytail: core cannot measure text; 0.6 x size per character and 1.2 x
 // size per line. Measure in the widget if picking text feels off.
 ShapeBox textBox(TextShape t) {
+  final b = _straightBox(t);
+  if (t.turn == 0) return b;
+  final all = [
+    for (final x in [b.left, b.right])
+      for (final y in [b.top, b.bottom]) _turned((x: x, y: y), t.at, t.turn)
+  ];
+  final xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  return (
+    left: xs.reduce(math.min),
+    top: ys.reduce(math.min),
+    right: xs.reduce(math.max),
+    bottom: ys.reduce(math.max)
+  );
+}
+
+/// [p] turned around [c] by [turn].
+Pt _turned(Pt p, Pt c, double turn) {
+  final dx = p.x - c.x, dy = p.y - c.y;
+  final cos = math.cos(turn), sin = math.sin(turn);
+  return (x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos);
+}
+
+ShapeBox _straightBox(TextShape t) {
   final lines = t.text.split('\n');
   final w = lines.fold(0, (m, s) => math.max(m, s.length)) * t.size * 0.6;
   final h = lines.length * t.size * 1.2;
@@ -241,7 +267,8 @@ bool _hit(Shape s, Pt p, double tol) => switch (s) {
         _inside(p, points) || _pathDistance(p, points, true) <= tol,
       Ellipse() => _ellipseDistance(p, s) <= tol,
       Arc() => _arcDistance(p, s) <= tol,
-      TextShape() => _inBox(p, textBox(s), tol),
+      TextShape(:final at, :final turn) =>
+        _inBox(turn == 0 ? p : _turned(p, at, -turn), _straightBox(s), tol),
     };
 
 double _distance(Pt p, double x, double y) =>

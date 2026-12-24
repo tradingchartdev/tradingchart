@@ -306,6 +306,13 @@ final class ShapePainter {
   }
 
   void _text(Canvas canvas, TextShape s, DrawingStyle style) {
+    if (s.turn != 0) {
+      canvas
+        ..save()
+        ..translate(s.at.x, s.at.y)
+        ..rotate(s.turn)
+        ..translate(-s.at.x, -s.at.y);
+    }
     final tp =
         _labels.get(s.text, color: s.color ?? style.textColor, size: s.size);
     final left = switch (s.align) {
@@ -326,5 +333,6 @@ final class ShapePainter {
             ..strokeWidth = 1);
     }
     tp.paint(canvas, Offset(left, top));
+    if (s.turn != 0) canvas.restore();
   }
 }

@@ -44,11 +44,11 @@ class SeriesPainter extends CustomPainter {
       canvas.save();
       canvas.clipRect(pane.plot);
       final shapes = {
-        for (final k in pane.indicators)
+        for (final k in [...pane.indicators, ...pane.guests])
           k: scene.shapesOf(controller, pane, k, formatPrice)
       };
       // Areas go behind everything, or they would tint the bars.
-      for (final k in pane.indicators) {
+      for (final k in shapes.keys) {
         _shapesOf(canvas, pane, k, shapes[k]!.where(_behind));
       }
       for (final k in pane.indicators) {
@@ -63,7 +63,7 @@ class SeriesPainter extends CustomPainter {
       for (final k in pane.indicators) {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
-      for (final k in pane.indicators) {
+      for (final k in shapes.keys) {
         _shapesOf(canvas, pane, k, shapes[k]!.where((s) => !_behind(s)));
       }
       final space = scene.space(controller, pane, formatPrice);

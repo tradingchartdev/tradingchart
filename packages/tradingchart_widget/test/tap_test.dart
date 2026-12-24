@@ -22,6 +22,9 @@ final class _Button extends Indicator {
   bool button = true;
 
   @override
+  bool drawsOnMain = false;
+
+  @override
   List<PlotSpec> get plots => const [];
   @override
   Stream<void> get changes => _changes.stream;
@@ -110,6 +113,23 @@ void main() {
     await tester.tapAt(const Offset(300, 350));
     expect((own.taps.length, above.taps.length), (1, 0));
     expect(own.spaces.single.top, greaterThan(200));
+  });
+
+  testWidgets('one of another pane that also draws on the main one',
+      (tester) async {
+    await pump(tester);
+    final own = _Button('own', IndicatorPlacement.pane)..drawsOnMain = true;
+    c.addIndicator(own);
+    await tester.pump();
+    await tester.tapAt(const Offset(150, 120));
+    expect((own.taps.length, above.taps.length), (1, 0));
+    expect((own.spaces.last.guest, own.spaces.last.top), (true, 0));
+    await tester.tapAt(const Offset(300, 350));
+    expect(own.spaces.last.guest, isFalse);
+    c.setIndicatorHidden('own', true);
+    await tester.pump();
+    await tester.tapAt(const Offset(150, 120));
+    expect((own.taps.length, above.taps.length), (2, 1));
   });
 
   testWidgets('the mouse shows a hand over it', (tester) async {

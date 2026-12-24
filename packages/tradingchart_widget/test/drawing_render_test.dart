@@ -177,6 +177,16 @@ void main() {
       painter.dispose();
     });
 
+    test('turned text is painted turned, also where only that is seen', () {
+      // From far below the pane up into it.
+      final calls =
+          paint([TextShape((x: 100, y: 500), 'M' * 40, size: 10, turn: -1.5)]);
+      expect(calls.paragraphs, hasLength(1));
+      expect(calls.turns, [-1.5]);
+      expect(
+          paint(const [TextShape((x: 9, y: 9), 'M', size: 10)]).turns, isEmpty);
+    });
+
     test('far anchors: the part in the pane is painted', () {
       const far = -1.6e7;
       final calls = paint(const [
@@ -368,6 +378,7 @@ class Calls extends Fake implements Canvas {
   final paths = <(int, Path)>[];
   final rects = <(int, Rect)>[];
   final paragraphs = <Paragraph>[];
+  final turns = <double>[];
   int boxes = 0;
 
   @override
@@ -379,6 +390,8 @@ class Calls extends Fake implements Canvas {
   @override
   void drawRect(Rect rect, Paint paint) =>
       rects.add((paint.color.toARGB32(), rect));
+  @override
+  void rotate(double radians) => turns.add(radians);
   @override
   void drawRRect(RRect rrect, Paint paint) => boxes++;
   @override

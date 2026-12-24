@@ -781,11 +781,8 @@ class TradingChartState extends State<TradingChart>
     final scene = _scene, j = scene.frame.paneAt(at);
     if (j == null) return;
     final pane = scene.panes[j];
-    for (final k in pane.indicators.reversed.toList()) {
-      yield (
-        _c.indicatorAt(k),
-        scene.space(_c, pane, null, pane.scaleOf(k)),
-      );
+    for (final k in [...pane.indicators, ...pane.guests].reversed) {
+      yield (_c.indicatorAt(k), scene.spaceOf(_c, pane, k));
     }
   }
 
