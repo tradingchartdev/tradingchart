@@ -40,6 +40,7 @@ class TradingChart extends StatefulWidget {
     this.onSelectionChanged,
     this.onContextMenu,
     this.onSeriesSettings,
+    this.onPaneDoubleTap,
     this.onDrawingSettings,
     this.onPickBar,
     this.autofocus = false,
@@ -102,8 +103,12 @@ class TradingChart extends StatefulWidget {
   /// Called on a double click or tap on the bars. On an indicator, a compared
   /// symbol or a drawing it calls [onIndicatorSettings],
   /// [onComparedSettings] or [onDrawingSettings]. Elsewhere, and without the
-  /// callback, it goes to the last bar.
+  /// callback, it calls [onPaneDoubleTap].
   final VoidCallback? onSeriesSettings;
+
+  /// Called on a double click or tap on an empty place of a pane, for
+  /// [TradingChartController.maximizePane]. Null: it goes to the last bar.
+  final void Function(String paneId)? onPaneDoubleTap;
 
   /// Called on a double click or tap on a drawing.
   final void Function(String id)? onDrawingSettings;
@@ -428,8 +433,7 @@ class TradingChartState extends State<TradingChart>
       math.max(0.0, _size.width - ChartFrame.priceAxisWidth);
   ChartViewport get _vp => _c.viewport.value;
 
-  ChartFrame get _frame =>
-      ChartFrame.of(_size, [for (final p in _c.panes.panes) p.weight]);
+  ChartFrame get _frame => _scene.frame;
 
   /// The divider to drag from [e]. Easy to grab, unless a drawing is being
   /// placed, which can go close to it.
@@ -749,7 +753,9 @@ class TradingChartState extends State<TradingChart>
       final p = _c.panes.panes[a];
       if (!p.scale.locked) _c.setScale(p.id, p.scale.automatic);
     } else if (!_openSettings(e)) {
-      _c.scrollToLast();
+      final j = _frame.paneAt(e.localPosition);
+      final own = widget.onPaneDoubleTap;
+      own == null || j == null ? _c.scrollToLast() : own(_c.panes.panes[j].id);
     }
   }
 
@@ -893,7 +899,7 @@ class TradingChartState extends State<TradingChart>
                       ],
                     ),
                   ));
-                  if (layout.length > 1) {
+                  if (layout.length > 1 && _c.maximizedPane == null) {
                     children.add(Positioned(
                       right: ChartFrame.priceAxisWidth + 4,
                       top: rect.top + 4,

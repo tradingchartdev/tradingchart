@@ -996,11 +996,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   Widget _body(BuildContext context) {
     final state = _state!, many = _cells.length > 1;
+    final full = _active.controller.maximizedPane != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync.laidOut();
     });
     return Column(key: _inside, children: [
-      if (_turns)
+      if (_turns && !full)
         ChartTabs(names: [
           for (final c in _cells)
             c.loader.symbol?.name ?? state.charts[c.index].symbol ?? ''
@@ -1008,10 +1009,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
       Expanded(
         child: SplitView(
             layout: state.layout,
-            only: _turns || state.maximized ? state.active : null,
+            only: _turns || state.maximized || full ? state.active : null,
             onLayout: (l) => _set(_state!.copyWith(layout: l)),
             chartBuilder: (context, i) =>
-                _chart(context, _cells[i], header: many && !_turns)),
+                _chart(context, _cells[i], header: many && !_turns && !full)),
       ),
       if (_replay.on) ReplayBar(replay: _replay, timeZoneOffset: _offset),
     ]);

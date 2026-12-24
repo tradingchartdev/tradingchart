@@ -230,11 +230,30 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   void _replacePanes(PaneLayout next) {
     final open = {for (final p in next.panes) p.id};
-    _closedPanes.addAll([
-      for (final p in _panes.panes)
-        if (!open.contains(p.id)) p.id
-    ]);
+    final before = {for (final p in _panes.panes) p.id};
+    _closedPanes.addAll(before.difference(open));
+    // A new pane has to be seen.
+    if (!open.contains(_maximized) || !before.containsAll(open)) {
+      _maximized = null;
+    }
     _panes = next;
+  }
+
+  String? _maximized;
+
+  /// The pane that takes the whole chart, or null. It is not saved, and a new
+  /// pane ends it.
+  String? get maximizedPane => _maximized;
+
+  /// Shows only pane [paneId]; null shows all of them again. Throws
+  /// [ArgumentError] for an unknown id.
+  void maximizePane(String? paneId) {
+    if (paneId != null && !_panes.panes.any((p) => p.id == paneId)) {
+      throw ArgumentError('unknown pane "$paneId"');
+    }
+    if (paneId == _maximized) return;
+    _maximized = paneId;
+    notifyListeners();
   }
 
   /// Index of indicator [id] for [indicatorAt] and [plotValues], or -1.
@@ -365,8 +384,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     _checkOutputs(indicator);
     final toNew = newPane ||
         (pane == null && indicator.placement == IndicatorPlacement.pane);
-    _panes = _panes.withIndicator(indicator.id,
-        pane: toNew ? null : pane ?? PaneLayout.mainId, usedIds: _closedPanes);
+    _replacePanes(_panes.withIndicator(indicator.id,
+        pane: toNew ? null : pane ?? PaneLayout.mainId, usedIds: _closedPanes));
     final a = _activate(indicator);
     _active.add(a);
     _recompute(a);
@@ -413,7 +432,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       panes[at] =
           p.copyWith(indicatorIds: ids, hidden: {...p.hidden, if (hidden) id});
     }
-    _panes = PaneLayout(panes);
+    _replacePanes(PaneLayout(panes));
     final a = _activate(held.indicator);
     _active.insert(math.min(held.place, _active.length), a);
     _recompute(a);

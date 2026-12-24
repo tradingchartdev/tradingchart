@@ -251,16 +251,17 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: !_over,
-        onPopInvokedWithResult: (popped, _) {
-          if (!popped) _close();
-        },
-        child: UiSelect(
-          listenable: _c,
-          select: () => _c.theme,
-          builder: (_, theme) => UiTheme(
-              chart: theme,
+  Widget build(BuildContext context) => UiSelect(
+        listenable: _c,
+        select: () => (_c.theme, _full),
+        builder: (_, now) => PopScope(
+          canPop: !_over && !_full,
+          onPopInvokedWithResult: (popped, _) {
+            if (popped) return;
+            _over ? _close() : _c.maximizePane(null);
+          },
+          child: UiTheme(
+              chart: now.$1,
               translate: widget.translate,
               fontFamily: widget.fontFamily,
               panels: _panels,
@@ -269,6 +270,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               child: Builder(builder: _screen)),
         ),
       );
+
+  /// One pane has the whole screen: no bars and panels.
+  bool get _full => _c.maximizedPane != null;
 
   Widget _screen(BuildContext context) {
     final bottom = _bottom(context);
@@ -283,7 +287,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           if (!_small(context))
             // Out of sight it still finds out whether it fits.
             Offstage(
-              offstage: bottom,
+              offstage: bottom || _full,
               child: ChartTopBar(
                 controller: _c,
                 prefs: _prefs,
@@ -318,15 +322,16 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                     children: [
                         if (widget.leftBuilder != null) _wideLeft(context),
                         Expanded(child: _body(context)),
-                        DrawingToolbar(
-                            controller: _c,
-                            prefs: _prefs,
-                            families: widget.families,
-                            onObjectTree: () =>
-                                showObjectTree(context, controller: _c)),
+                        if (!_full)
+                          DrawingToolbar(
+                              controller: _c,
+                              prefs: _prefs,
+                              families: widget.families,
+                              onObjectTree: () =>
+                                  showObjectTree(context, controller: _c)),
                       ]),
           ),
-          if (bottom)
+          if (bottom && !_full)
             ChartBottomBar(
               controller: _c,
               prefs: _prefs,
@@ -407,9 +412,9 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
           final width =
               dragged == null ? widget.leftWidth : _leftWidth(context, dragged);
           return Offstage(
-            offstage: !open,
+            offstage: !open || _full,
             child: TickerMode(
-              enabled: open,
+              enabled: open && !_full,
               child: Container(
                   width: width,
                   decoration: BoxDecoration(

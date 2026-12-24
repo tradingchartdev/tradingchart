@@ -1,10 +1,15 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import 'basics.dart';
 import 'compare_settings.dart';
 import 'context_menu.dart';
 import 'drawing_settings.dart';
+import 'icons.dart';
 import 'indicator_settings.dart';
+import 'ui_select.dart';
+import 'ui_theme.dart';
 
 /// A chart with its menus and settings, for a [TradingChartScaffold] that
 /// shows several. Needs a [UiTheme] above it.
@@ -101,8 +106,25 @@ class _ChartAreaState extends State<ChartArea> {
         timeZoneOffset: widget.timeZoneOffset);
   }
 
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (_c.maximizedPane == null ||
+        e is! KeyDownEvent ||
+        e.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _c.maximizePane(null);
+    return KeyEventResult.handled;
+  }
+
+  // The chart has the first use of Escape.
   @override
-  Widget build(BuildContext context) => Stack(children: [
+  Widget build(BuildContext context) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _key,
+      child: _chart(context));
+
+  Widget _chart(BuildContext context) => Stack(children: [
         Positioned.fill(
           child: TradingChart(
             controller: _c,
@@ -125,6 +147,8 @@ class _ChartAreaState extends State<ChartArea> {
             onComparedSettings: (id) =>
                 showCompareSettings(context, controller: _c, id: id),
             onSeriesSettings: widget.onSettings,
+            onPaneDoubleTap: (id) =>
+                _c.maximizePane(_c.maximizedPane == null ? id : null),
             onDrawingSettings: (id) => showDrawingSettings(context,
                 controller: _c, id: id, timeZoneOffset: widget.timeZoneOffset),
             onComparedRetry: widget.onComparedRetry,
@@ -142,5 +166,19 @@ class _ChartAreaState extends State<ChartArea> {
           ),
         ),
         if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
+        Positioned(
+          top: 4,
+          right: TradingChart.axisInsets.right + 4,
+          child: UiSelect(
+            listenable: _c,
+            select: () => _c.maximizedPane != null,
+            builder: (context, full) => full
+                ? UiButton(
+                    label: uiTr(context, 'Leave full screen'),
+                    icon: UiIcons.restore,
+                    onTap: () => _c.maximizePane(null))
+                : const SizedBox(),
+          ),
+        ),
       ]);
 }
