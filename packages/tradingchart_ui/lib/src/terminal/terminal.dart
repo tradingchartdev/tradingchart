@@ -50,6 +50,14 @@ typedef ChartDrawingMenuBuilder = List<UiMenuItem> Function(
     SymbolInfo? symbol,
     Drawing d);
 
+/// As [ChartDrawingMenuBuilder], for the menu of the chart. [price] is that at
+/// the place of the click; null outside the prices.
+typedef TerminalChartMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context,
+    TradingChartController chart,
+    SymbolInfo? symbol,
+    double? price);
+
 /// As [ChartDrawingMenuBuilder], for the menu of [indicator].
 typedef ChartIndicatorMenuBuilder = List<UiMenuItem> Function(
     BuildContext context,
@@ -84,8 +92,10 @@ class TradingTerminal extends StatefulWidget {
     this.logoBuilder,
     this.exchangeLogoBuilder,
     this.watchlistMark,
+    this.watchlistMenu,
     this.chartOverlay,
     this.drawingMenu,
+    this.chartMenu,
     this.indicatorMenu,
     this.onIndicatorEdit,
     this.watchlistDrawer,
@@ -140,6 +150,10 @@ class TradingTerminal extends StatefulWidget {
   /// For symbols that need more than their name in the watchlist.
   final WatchlistMark? watchlistMark;
 
+  /// The app's own items at the top of a symbol's menu in the watchlist.
+  /// Default: none.
+  final WatchlistMenuBuilder? watchlistMenu;
+
   /// The app's own things over every chart, such as buttons or a logo, clear
   /// of its axes. Where it is empty the chart gets the touches: place them
   /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
@@ -147,6 +161,9 @@ class TradingTerminal extends StatefulWidget {
 
   /// The app's own items at the top of a drawing's menu. Default: none.
   final ChartDrawingMenuBuilder? drawingMenu;
+
+  /// The app's own items at the top of a chart's menu. Default: none.
+  final TerminalChartMenuBuilder? chartMenu;
 
   /// The app's own items at the top of an indicator's menu. Default: none.
   final ChartIndicatorMenuBuilder? indicatorMenu;
@@ -1061,6 +1078,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onComparedRetry: c.feed.retry,
             onSettings: _settings,
             drawingMenu: _drawingMenu(c),
+            chartMenu: switch (widget.chartMenu) {
+              final own? => (context, price) =>
+                  own(context, c.controller, c.loader.symbol, price),
+              null => null,
+            },
             onIndicatorEdit: widget.onIndicatorEdit,
             indicatorMenu: switch (widget.indicatorMenu) {
               final own? => (context, indicator) =>
@@ -1203,6 +1225,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
               },
               logoBuilder: widget.logoBuilder,
               mark: widget.watchlistMark,
+              menu: widget.watchlistMenu,
               onError: _report);
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

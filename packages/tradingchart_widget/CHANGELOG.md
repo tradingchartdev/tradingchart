@@ -1,3 +1,7 @@
+## 0.3.12
+
+- `TradingChartController.priceToY` and `yToPrice`: where a price is on the chart, for an app that puts its own things over it.
+
 ## 0.3.11
 
 - Draws each chart type in its own style (`ChartTheme.styles`): body, borders and wicks of candles on or off with their own colours, colours by the previous close, HLC bars and thick bars.
