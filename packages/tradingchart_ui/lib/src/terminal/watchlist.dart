@@ -899,6 +899,13 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             ]));
   }
 
+  /// Whether the last digit of a price is a tenth of a pip.
+  static bool _raises(SymbolInfo s) => switch (s.pip) {
+        final pip? when s.precision > 0 =>
+          (pip * math.pow(10, s.precision) - 10).abs() < 1e-6,
+        _ => false,
+      };
+
   Widget _symbol(
       BuildContext context, String id, Map<_Column, double> numbers) {
     final s = _known[id];
@@ -923,7 +930,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               style: const TextStyle(fontWeight: FontWeight.w500)),
         ),
         if (s != null)
-          _Prices(quote: _quote(id), precision: s.precision, widths: numbers),
+          _Prices(
+              quote: _quote(id),
+              precision: s.precision,
+              raised: _raises(s),
+              widths: numbers),
       ]),
     );
   }
@@ -964,14 +975,20 @@ class _DragRow extends StatelessWidget {
       );
 }
 
-/// The numbers of a row. They follow [quote] by themselves; a changed price
-/// flashes.
+/// The numbers of a row. They follow [quote] by themselves. The digits that the
+/// last move changed have its colour.
 class _Prices extends StatefulWidget {
   const _Prices(
-      {required this.quote, required this.precision, required this.widths});
+      {required this.quote,
+      required this.precision,
+      required this.raised,
+      required this.widths});
 
   final ValueListenable<SymbolQuote?> quote;
   final int precision;
+
+  /// Whether the last digit is small and high.
+  final bool raised;
 
   /// The columns there is room for.
   final Map<_Column, double> widths;
@@ -980,11 +997,12 @@ class _Prices extends StatefulWidget {
   State<_Prices> createState() => _PricesState();
 }
 
-class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
-  late final _flash = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 400), value: 1);
+class _PricesState extends State<_Prices> {
   late double? _price = widget.quote.value?.price;
   bool _up = true;
+
+  /// Where the digits of the last move begin. Null: no move yet.
+  int? _moved;
 
   @override
   void initState() {
@@ -999,22 +1017,65 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
     old.quote.removeListener(_changed);
     widget.quote.addListener(_changed);
     _price = widget.quote.value?.price;
-    _flash.value = 1;
+    _moved = null;
   }
 
   @override
   void dispose() {
     widget.quote.removeListener(_changed);
-    _flash.dispose();
     super.dispose();
   }
 
   void _changed() {
     final before = _price, now = widget.quote.value?.price;
     setState(() => _price = now);
-    if (before == null || now == null || now == before) return;
+    if (before == null || now == null) return;
+    final old = _text(before), text = _text(now);
+    if (old == text) return;
     _up = now > before;
-    _flash.forward(from: 0);
+    _moved = 0;
+    if (old.length != text.length) return;
+    while (old[_moved!] == text[_moved!]) {
+      _moved = _moved! + 1;
+    }
+  }
+
+  String _text(double price) => price.toStringAsFixed(widget.precision);
+
+  Widget _digits(double price, Color plain, Color moved) {
+    final text = _text(price);
+    final from = math.min(_moved ?? text.length, text.length);
+    final end = widget.raised ? text.length - 1 : text.length;
+    const style = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+    final main = Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: text.substring(0, math.min(from, end)),
+              style: TextStyle(color: plain)),
+          if (from < end)
+            TextSpan(
+                text: text.substring(from, end),
+                style: TextStyle(color: moved)),
+        ]),
+        maxLines: 1,
+        style: style);
+    if (!widget.raised) return main;
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            main,
+            Text(text.substring(end),
+                style: style.copyWith(
+                    fontSize:
+                        (DefaultTextStyle.of(context).style.fontSize ?? 13) *
+                            0.7,
+                    color: from < text.length ? moved : plain)),
+          ]),
+    );
   }
 
   /// With a sign, but none for a change that rounds to nothing.
@@ -1033,7 +1094,8 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
     final q = widget.quote.value;
     final up = Color(c.theme.upColor), down = Color(c.theme.downColor);
     Widget cell(_Column column, double? v, String Function(double v) format,
-        Color? color) {
+        Color? color,
+        {Widget Function(double v)? digits}) {
       final known = v != null && v.isFinite;
       return Container(
         width: widget.widths[column],
@@ -1041,11 +1103,13 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
         alignment: Alignment.centerRight,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(known ? format(v) : '-',
-              maxLines: 1,
-              style: TextStyle(
-                  color: known ? color : c.faint,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
+          child: known && digits != null
+              ? digits(v)
+              : Text(known ? format(v) : '-',
+                  maxLines: 1,
+                  style: TextStyle(
+                      color: known ? color : c.faint,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
         ),
       );
     }
@@ -1072,14 +1136,8 @@ class _PricesState extends State<_Prices> with SingleTickerProviderStateMixin {
                 null || 0 => c.text,
                 final v => v > 0 ? up : down,
               }),
-          _ => AnimatedBuilder(
-              animation: _flash,
-              builder: (_, __) => cell(
-                  column,
-                  q?.price,
-                  (v) => v.toStringAsFixed(widget.precision),
-                  Color.lerp(_up ? up : down, c.text, _flash.value)),
-            ),
+          _ => cell(column, q?.price, _text, c.text,
+              digits: (v) => _digits(v, c.text, _up ? up : down)),
         },
     ]);
   }
