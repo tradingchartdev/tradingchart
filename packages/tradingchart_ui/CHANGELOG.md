@@ -1,6 +1,7 @@
 ## 0.7.11
 
 - Symbol search: a symbol with an `exchange` has a row of two lines, with the exchange on the right. `TradingTerminal.exchangeLogoBuilder` puts a small picture beside it.
+- Compare has its own icon, two lines that cross, and its name beside it when there is room: the plus looked like a new chart.
 
 ## 0.7.10
 

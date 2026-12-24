@@ -55,6 +55,8 @@ abstract final class UiIcons {
   static const sun = UiIconData(
       'O12 12 4M12 3L12 5M12 19L12 21M3 12L5 12M19 12L21 12M5.6 5.6L7 7M17 17L18.4 18.4M5.6 18.4L7 17M17 7L18.4 5.6');
   static const indicators = UiIconData('M3 17Q7 4 11 12Q15 20 21 6M3 21L21 21');
+  static const compare =
+      UiIconData('M3 18L9 12L13 14L21 5M3 7L9 6L15 13L21 17');
   static const list = UiIconData('M4 6L20 6M4 12L20 12M4 18L20 18');
   static const drag = UiIconData(
       'O9 6 1.3O15 6 1.3O9 12 1.3O15 12 1.3O9 18 1.3O15 18 1.3',
@@ -108,7 +110,7 @@ abstract final class UiIcons {
   static const all = [
     undo, redo, pointer, magnet, pencil, lock, unlock, eye, eyeOff, trash, //
     gear, plus, close, check, left, right, down, search, star, starred, more,
-    tree, sun, indicators, list, drag, front, back, scale, fill, text,
+    tree, sun, indicators, compare, list, drag, front, back, scale, fill, text,
     anchoredText, flag, smile, bars,
     candles, line, markers, steps, area, baseline, columns, highLow, replay,
     pickBar, stepBack, stepForward, play, pause, speed, calendar,
