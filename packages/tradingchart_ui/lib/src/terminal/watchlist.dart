@@ -38,6 +38,12 @@ enum _Column {
   static const _spare = [change, extended, volume, percent, last];
 }
 
+/// What the watchlist shows for [symbol] instead of its name alone: a short name
+/// and a small round picture behind it, to tell symbols of the same name apart.
+/// Null: its name.
+typedef WatchlistMark = ({String name, Widget mark})? Function(
+    SymbolInfo symbol);
+
 /// Colours of new sections, one after the other.
 const _sectionColors = [
   0xFF2962FF,
@@ -60,6 +66,7 @@ class WatchlistPanel extends StatefulWidget {
       required this.onAdd,
       this.onSearch,
       this.logoBuilder,
+      this.mark,
       required this.onError});
 
   final SymbolSource source;
@@ -77,6 +84,7 @@ class WatchlistPanel extends StatefulWidget {
   /// Null: none.
   final VoidCallback? onSearch;
   final LogoBuilder? logoBuilder;
+  final WatchlistMark? mark;
   final void Function(Object error, StackTrace stack) onError;
 
   @override
@@ -960,6 +968,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       BuildContext context, String id, Map<_Column, double> numbers) {
     final s = _known[id];
     final unknown = s == null && _known.containsKey(id);
+    final marked = s == null ? null : widget.mark?.call(s);
     return Opacity(
       opacity: unknown ? 0.4 : 1,
       child: Row(children: [
@@ -969,15 +978,25 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           const SizedBox(width: 8),
         ],
         Expanded(
-          child: Text(
-              s == null
-                  ? id
-                  : _view.names && s.description.isNotEmpty
-                      ? s.description
-                      : s.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w500)),
+          child: Row(children: [
+            Flexible(
+              child: Text(
+                  s == null
+                      ? id
+                      : _view.names && s.description.isNotEmpty
+                          ? s.description
+                          : marked?.name ?? s.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w500)),
+            ),
+            if (marked != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: SizedBox.square(
+                    dimension: 14, child: ClipOval(child: marked.mark)),
+              ),
+          ]),
         ),
         if (s != null)
           _Prices(quote: _quote(id), precision: s.precision, widths: numbers),

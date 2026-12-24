@@ -83,6 +83,7 @@ class TradingTerminal extends StatefulWidget {
     this.clock = DateTime.now,
     this.logoBuilder,
     this.exchangeLogoBuilder,
+    this.watchlistMark,
     this.chartOverlay,
     this.drawingMenu,
     this.indicatorMenu,
@@ -135,6 +136,9 @@ class TradingTerminal extends StatefulWidget {
   /// Small pictures beside [SymbolInfo.exchange] in the symbol search.
   /// Default: none.
   final ExchangeLogoBuilder? exchangeLogoBuilder;
+
+  /// For symbols that need more than their name in the watchlist.
+  final WatchlistMark? watchlistMark;
 
   /// The app's own things over every chart, such as buttons or a logo, clear
   /// of its axes. Where it is empty the chart gets the touches: place them
@@ -1198,6 +1202,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
                 _find();
               },
               logoBuilder: widget.logoBuilder,
+              mark: widget.watchlistMark,
               onError: _report);
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
