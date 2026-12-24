@@ -34,6 +34,8 @@ final class LinePlot extends PlotSpec {
       this.dots = false,
       super.shift});
 
+  /// Transparent for a line that [Indicator.shapes] draws: the legend then has
+  /// its values in the text colour. 0: the legend leaves it out.
   final int color;
 
   /// Line width, or the size of the dots.
@@ -204,6 +206,11 @@ abstract class Indicator {
   void computeWith(BarData bars, int fromIndex, List<Float64List> out,
           BarsKey? chart, List<BarData> others) =>
       compute(bars, fromIndex, out);
+
+  /// True: it may change values of bars before `fromIndex`, as a ZigZag does
+  /// with its last turn. Charts then read all its values again after each
+  /// change, and compute it anew when bars are taken away, as in a replay.
+  bool get rewrites => false;
 
   /// Tells that something else it draws has changed, such as events that an
   /// app loads. Charts then compute it again. A broadcast stream.

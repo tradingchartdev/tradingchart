@@ -344,6 +344,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     if (now < before && from >= now) {
       // Fewer of the same bars: what was counted for them still holds.
       _ha?.update();
+      for (final a in _active) {
+        if (a.indicator.rewrites) _recompute(a);
+      }
     } else if (now >= before && from >= before - 1) {
       _advance(math.min(from, before));
     } else {
@@ -841,6 +844,11 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final count = a.indicator.plots.length + a.indicator.hiddenCount;
     a.out = [for (var p = 0; p < count; p++) Float64List(capacity)];
     _compute(a, 0);
+    _measure(a);
+  }
+
+  /// The ranges of all values of [a].
+  void _measure(_Active a) {
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
       a.ranges[p].build(bars.length, (i) => values[i], (i) => values[i]);
@@ -851,6 +859,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void _update(_Active a, int from) {
     if (a.out.isNotEmpty && a.out.first.length < _shown) return _recompute(a);
     _compute(a, from);
+    // Old bars can have changed too.
+    if (a.indicator.rewrites) return _measure(a);
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
       for (var i = from; i < _shown; i++) {

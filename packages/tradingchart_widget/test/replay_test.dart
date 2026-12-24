@@ -347,6 +347,20 @@ void main() {
     expect((calls, c.bars.length), (1, 101));
   });
 
+  test('an indicator that changes old bars shows only what was known', () {
+    final c = minutes()..addIndicator(TopMark());
+    TradingChartController fresh(int n) => minutes(n)..addIndicator(TopMark());
+    c.setReplayTime(40 * _minute);
+    expectSame(c, fresh(40));
+    c.setReplayTime(60 * _minute);
+    expectSame(c, fresh(60));
+    c.setReplayTime(null);
+    // The one before is gone, also from the scale.
+    c.updateLast(at(100 * _minute, 500));
+    expect(c.plotRange(0, 0).query(0, 99).low, double.infinity);
+    expect(c.plotValues(0).single.last, 500);
+  });
+
   testWidgets('no countdown and no timer in a replay; an empty chart paints',
       (tester) async {
     final c = minutes();

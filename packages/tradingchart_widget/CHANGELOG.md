@@ -2,6 +2,8 @@
 
 - `undo` and `redo` also bring back or take away indicators, in one line with the drawings. A removed one gets its pane, place and settings back.
 - `TradingChartController.maximizePane` and `maximizedPane`: one pane takes the whole chart. `TradingChart.onPaneDoubleTap` hears of a double click on an empty place; without it, that still goes to the last bar. `TradingChart.onFullScreen` puts a button in the corner of each pane, for `maximizePane` with `fullScreen`.
+- Indicators that change the values of older bars (`Indicator.rewrites`) show only what was known then in the replay.
+- The legend shows the values of lines with a transparent colour, which an indicator draws itself, in the text colour; those of lines with colour 0 not at all.
 
 ## 0.3.9
 
