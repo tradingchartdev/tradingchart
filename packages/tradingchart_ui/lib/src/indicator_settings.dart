@@ -133,8 +133,10 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
   /// Settings that are the value of a level: its line is in the same row.
   static const _levels = {'upper', 'lower'};
 
-  /// `bandColor` as "Band colour", or "Band line" for a [line].
+  /// `bandColor` as "Band colour", or "Band line" for a [line]. A key with a
+  /// capital first or a space is a name already.
   static String _name(String key, {bool line = false}) {
+    if (key.startsWith(RegExp('[A-Z]')) || key.contains(' ')) return key;
     if (key == 'color') return line ? 'Line' : 'Colour';
     final words = key
         .replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}')

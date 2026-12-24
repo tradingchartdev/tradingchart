@@ -1,3 +1,7 @@
+## 0.3.9
+
+- `IndicatorRegistry`: a type can have variants, such as `mine:a` and `mine:b`. The factory of `mine` makes them, and each has its own last look and templates.
+
 ## 0.3.8
 
 - An indicator can read the bars of other symbols or timeframes: name them in `Indicator.otherBars` and read them in `computeWith`.
