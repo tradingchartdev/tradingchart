@@ -90,7 +90,9 @@ final class ChartScene {
 
   static ChartScene _compute(TradingChartController c, Size size) {
     final layout = c.panes.panes;
-    final frame = ChartFrame.of(size, [for (final p in layout) p.weight]);
+    final only = layout.indexWhere((p) => p.id == c.maximizedPane);
+    final frame = ChartFrame.of(size, [for (final p in layout) p.weight],
+        only: only < 0 ? null : only);
     final v = c.viewport.value;
     final range = v.visibleRange(frame.plotWidth, c.bars.length);
     // Percent, indexed and compared symbols start at the first visible bar.

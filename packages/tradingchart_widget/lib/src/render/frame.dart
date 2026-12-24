@@ -25,19 +25,22 @@ List<double> paneHeights(double total, List<double> weights) {
 final class ChartFrame {
   const ChartFrame._(this.panes, this.axes, this.timeAxis, this.dividers);
 
-  factory ChartFrame.of(Size size, List<double> weights) {
+  /// [only]: this pane takes all the room, the others have no height.
+  factory ChartFrame.of(Size size, List<double> weights, {int? only}) {
     final w = math.max(0.0, size.width - priceAxisWidth);
     final n = weights.length;
-    final avail =
-        math.max(0.0, size.height - timeAxisHeight - dividerHeight * (n - 1));
-    final heights = paneHeights(avail, weights);
+    final gap = only == null ? dividerHeight : 0.0;
+    final avail = math.max(0.0, size.height - timeAxisHeight - gap * (n - 1));
+    final heights = only == null
+        ? paneHeights(avail, weights)
+        : [for (var i = 0; i < n; i++) i == only ? avail : 0.0];
     final panes = <Rect>[], axes = <Rect>[], dividers = <double>[];
     var y = 0.0;
     for (var i = 0; i < n; i++) {
       panes.add(Rect.fromLTWH(0, y, w, heights[i]));
       axes.add(Rect.fromLTWH(w, y, size.width - w, heights[i]));
       y += heights[i];
-      if (i < n - 1) {
+      if (only == null && i < n - 1) {
         dividers.add(y + dividerHeight / 2);
         y += dividerHeight;
       }

@@ -140,6 +140,30 @@ void main() {
     expect(c.viewport.value.rightIndex, 504);
   });
 
+  testWidgets('a pane that takes the whole chart', (tester) async {
+    final c = await pump(tester);
+    c.addIndicator(Osc());
+    await tester.pump();
+    final id = c.panes.panes.last.id;
+    c.maximizePane(id);
+    await tester.pump();
+    final chart = tester.getSize(find.byType(TradingChart));
+    expect(c.paneAt(const Offset(50, 1)), id);
+    expect(c.paneAt(Offset(50, chart.height - 30)), id);
+    expect(find.text('↑'), findsNothing);
+    c.crosshair.value = const Offset(50, 50);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(() => c.maximizePane('nope'), throwsArgumentError);
+
+    c.undo(); // its pane closes
+    await tester.pump();
+    expect(c.maximizedPane, isNull);
+    c.maximizePane(PaneLayout.mainId);
+    c.addIndicator(Osc()); // a new pane has to be seen
+    expect(c.maximizedPane, isNull);
+  });
+
   testWidgets('scrolling near the oldest bar loads history once at a time',
       (tester) async {
     var calls = 0;

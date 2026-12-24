@@ -123,6 +123,7 @@ class OverlayPainter extends CustomPainter {
   /// price at [price] and its [rows].
   void _tags(Canvas canvas, ChartScene scene, double? price, int rows) {
     final main = scene.main, i = controller.bars.length - 1;
+    if (main.plot.isEmpty) return;
     final tags = <(ComparedSeries, String, double)>[];
     for (final l in scene.lines) {
       final close = controller.comparedCloses(l.series.id, i)(i);
@@ -158,7 +159,10 @@ class OverlayPainter extends CustomPainter {
     var x = i < 0 || c.bars.time(i) != time ? null : scene.xOf(i);
     if (x != null && (x < 0 || x > scene.frame.plotWidth)) x = null;
     var y = price == null ? null : main.price.priceToY(price);
-    if (y != null && !(y >= main.plot.top && y <= main.plot.bottom)) y = null;
+    if (main.plot.isEmpty ||
+        y != null && !(y >= main.plot.top && y <= main.plot.bottom)) {
+      y = null;
+    }
     _dashes.clear();
     if (y != null) {
       dashLine(_dashes, main.plot.left, y, main.plot.right, y);

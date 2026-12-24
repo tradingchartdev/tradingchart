@@ -3,6 +3,7 @@
 - Indicator settings: a key with a capital first or a space, such as `RSI Length`, is shown as it is.
 - Watchlist: the digits that the last move of a price changed keep its colour, in place of a short flash.
 - Undo and redo in the bars also work for indicators that were added or removed.
+- A double click or tap on an empty place of the chart, or of an indicator's pane, shows only that pane, without the bars and panels. Another one, Escape or the button in the corner brings everything back.
 
 ## 0.7.8
 
