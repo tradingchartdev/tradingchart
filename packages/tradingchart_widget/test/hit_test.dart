@@ -179,6 +179,38 @@ void main() {
     expect(await twice(tester, p), isEmpty);
   });
 
+  testWidgets('it follows the main pane: below others, alone, or away',
+      (tester) async {
+    await pump(tester);
+    final zone = Zone(170, 190, 98, 107,
+        placement: IndicatorPlacement.pane, drawsOnMain: true);
+    c.addIndicator(zone);
+    c.setScale('main', c.panes.panes.first.scale.manual(90, 110));
+    final own = c.panes.panes.last.id;
+    ChartScene scene() => ChartScene.compute(
+        c, tester.renderObject<RenderBox>(find.byType(TradingChart)).size);
+    Offset inZone() =>
+        Offset(scene().xOf(173), scene().main.price.priceToY(106));
+
+    c.movePane('main', 1);
+    await tester.pump();
+    expect(scene().panes.last.pane.id, 'main');
+    expect(scene().main.guests, [c.indexOfIndicator('zone')]);
+    expect(await twice(tester, inZone()), ['zone']);
+
+    c.maximizePane('main');
+    await tester.pump();
+    expect(await twice(tester, inZone()), ['zone']);
+
+    c.maximizePane(own);
+    zone.asked = null;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final alone = scene().panes.firstWhere((p) => p.pane.id == own);
+    expect(await twice(tester, alone.plot.center), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('drawings; a double click that ends one opens nothing',
       (tester) async {
     await pump(tester);
