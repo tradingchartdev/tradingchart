@@ -2,6 +2,7 @@
 
 - Symbol search: a symbol with an `exchange` has a row of two lines, with the exchange on the right. `TradingTerminal.exchangeLogoBuilder` puts a small picture beside it.
 - Compare has its own icon, two lines that cross, and its name beside it when there is room: the plus looked like a new chart.
+- Watchlist: with a mouse a cross at the end of the row removes it, and a faint flag shows where to flag it. By touch a swipe to the left opens a button to remove the row, and a long press shows the flags first.
 
 ## 0.7.10
 
