@@ -331,8 +331,10 @@ Anchor anchorAt(TradingChartController c, Offset p,
 /// along its top and a text; its corners come from hidden arrays.
 final class Zone extends Indicator {
   Zone(this.first, this.last, this.low, this.high,
-      {this.placement = IndicatorPlacement.overlay});
+      {this.placement = IndicatorPlacement.overlay, this.drawsOnMain = false});
 
+  @override
+  final bool drawsOnMain;
   final int first, last;
   final double low, high;
   @override
@@ -364,6 +366,7 @@ final class Zone extends Indicator {
   @override
   List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
       int from, int to) {
+    if (drawsOnMain && !space.guest) return const [];
     asked = (from: from, to: to, bars: bars.length, values: values.length);
     if (first >= bars.length) return const [];
     Pt at(int i, double price) => space

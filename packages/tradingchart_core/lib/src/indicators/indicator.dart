@@ -230,6 +230,11 @@ abstract class Indicator {
           int from, int to) =>
       const [];
 
+  /// True: it also draws on the main pane while it is in another one.
+  /// [shapes], [tapsAt] and [tapped] are then called for both, for the main
+  /// pane with [PaneSpace.guest].
+  bool get drawsOnMain => false;
+
   /// Whether there is something to press at [at], such as a button among the
   /// [shapes]: a tap there is only for this indicator, and the mouse shows a
   /// hand. Asked at each move of the mouse.

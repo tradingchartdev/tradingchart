@@ -159,6 +159,26 @@ void main() {
     expect(await twice(tester, at(tester, 173, 106)), isEmpty);
   });
 
+  testWidgets('what an indicator of another pane draws on the main one',
+      (tester) async {
+    await pump(tester);
+    final zone = Zone(170, 190, 98, 107,
+        placement: IndicatorPlacement.pane, drawsOnMain: true);
+    c.addIndicator(zone);
+    c.setScale('main', c.panes.panes.first.scale.manual(90, 110));
+    await tester.pump();
+    expect(zone.asked, isNotNull);
+    final box = tester.renderObject<RenderBox>(find.byType(TradingChart));
+    final scene = ChartScene.compute(c, box.size);
+    expect(scene.panes.first.guests, [c.indexOfIndicator('zone')]);
+    expect(scene.panes.last.guests, isEmpty);
+    final p = Offset(scene.xOf(173), scene.main.price.priceToY(106));
+    expect(await twice(tester, p), ['zone']);
+    c.setIndicatorHidden('zone', true);
+    await tester.pump();
+    expect(await twice(tester, p), isEmpty);
+  });
+
   testWidgets('drawings; a double click that ends one opens nothing',
       (tester) async {
     await pump(tester);

@@ -64,6 +64,18 @@ void main() {
     expect(hit(c, 12, 0, 0), isFalse);
   });
 
+  test('turned text: its box turns around its place', () {
+    // 18 x 12, a quarter to the right: it runs down from its place.
+    const t = TextShape((x: 50, y: 50), 'abc', size: 10, turn: math.pi / 2);
+    expect(hit(t, 50, 66, 0), isTrue);
+    expect(hit(t, 45, 60, 0), isTrue);
+    expect(hit(t, 66, 50, 0), isFalse);
+    expect(hit(t, 50, 40, 0), isFalse);
+    final b = textBox(t);
+    expect([b.left, b.top, b.right, b.bottom].map((v) => v.round()),
+        [44, 50, 56, 68]);
+  });
+
   test('bounds', () {
     expect(shapeBounds(const []), isNull);
     expect(

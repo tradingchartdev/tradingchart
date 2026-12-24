@@ -78,7 +78,7 @@ enum HitKind { series, indicator, compared }
   final under = indicator(true);
   if (under != null) return under;
   // Last: a zone must not hide the thinner things in it.
-  for (final k in pane.indicators.reversed) {
+  for (final k in [...pane.indicators, ...pane.guests].reversed) {
     if (hitTest(scene.shapesOf(c, pane, k), (x: at.dx, y: at.dy), tolerance)) {
       return (kind: HitKind.indicator, id: c.indicatorAt(k).id);
     }

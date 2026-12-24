@@ -19,6 +19,7 @@ final class PaneSpace {
     this.formatPrice = _twoDecimals,
     this.pip,
     this.paneFixed = false,
+    this.guest = false,
   }) : interval = interval != null && interval > 0 ? interval : defaultInterval;
 
   static String _twoDecimals(double price) => price.toStringAsFixed(2);
@@ -47,6 +48,10 @@ final class PaneSpace {
   /// the top (price), instead of a time and a price.
   final bool paneFixed;
 
+  /// The main pane, for an indicator that also draws there
+  /// (`Indicator.drawsOnMain`).
+  final bool guest;
+
   /// The pane's edges in pixels.
   double get top => scale.top;
   double get bottom => scale.bottom;
@@ -62,7 +67,8 @@ final class PaneSpace {
           interval: interval,
           formatPrice: formatPrice,
           pip: pip,
-          paneFixed: fixed);
+          paneFixed: fixed,
+          guest: guest);
 
   double indexOf(double time) =>
       bars.isEmpty ? time / interval : bars.indexAt(time, interval);
