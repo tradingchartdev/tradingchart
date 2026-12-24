@@ -32,7 +32,8 @@ void main() {
       double width = 340,
       Size size = wide,
       double textScale = 1,
-      ChartTheme theme = ChartTheme.dark}) async {
+      ChartTheme theme = ChartTheme.dark,
+      WatchlistMark? mark}) async {
     opened = [];
     errors = [];
     adds = 0;
@@ -61,6 +62,7 @@ void main() {
                       set(() => state = state.opened(s.id));
                     },
                     onAdd: () => adds++,
+                    mark: mark,
                     onError: (e, _) => errors.add(e)),
               );
             }),
@@ -140,6 +142,27 @@ void main() {
       final n = change ? findsOneWidget : findsNothing;
       expect(inRow('AAA', '+0.10000'), n);
       expect(find.text('Change'), n);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('a mark behind the short name, also when that is cut',
+      (tester) async {
+    const mark = ValueKey('mark');
+    for (final width in [340.0, 200.0]) {
+      await open(tester,
+          width: width,
+          mark: (s) => s.id == 'BBB'
+              ? (name: 'B' * 30, mark: const SizedBox.expand(key: mark))
+              : null);
+      expect(inRow('BBB', 'B' * 30), findsOneWidget);
+      expect(find.byKey(mark), findsOneWidget);
+      expect(tester.getSize(find.byKey(mark)), const Size(14, 14));
+      expect(
+          tester.getRect(find.byKey(mark)).right,
+          lessThanOrEqualTo(tester
+              .getRect(find.descendant(of: row('BBB'), matching: prices))
+              .left));
       expect(tester.takeException(), isNull);
     }
   });
