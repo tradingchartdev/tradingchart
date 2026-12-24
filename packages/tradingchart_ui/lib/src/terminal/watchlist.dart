@@ -1040,6 +1040,16 @@ class _PricesState extends State<_Prices> {
         style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
   }
 
+  /// With a sign, but none for a change that rounds to nothing.
+  static String _signed(double v, int digits) {
+    final text = v.abs().toStringAsFixed(digits);
+    return !text.contains(RegExp('[1-9]'))
+        ? text
+        : v < 0
+            ? '-$text'
+            : '+$text';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
