@@ -230,6 +230,16 @@ abstract class Indicator {
           int from, int to) =>
       const [];
 
+  /// Whether there is something to press at [at], such as a button among the
+  /// [shapes]: a tap there is only for this indicator, and the mouse shows a
+  /// hand. Asked at each move of the mouse.
+  bool tapsAt(PaneSpace space, BarData bars, Pt at) => false;
+
+  /// The user tapped or clicked at [at] in its pane: where [tapsAt] says so, or
+  /// anywhere on the chart that no indicator claims. Tell through [changes]
+  /// when it looks different now.
+  void tapped(PaneSpace space, BarData bars, Pt at) {}
+
   /// How [shapes] look where a shape has no colour, line type or size of its
   /// own.
   DrawingStyle get shapeStyle => const DrawingStyle();

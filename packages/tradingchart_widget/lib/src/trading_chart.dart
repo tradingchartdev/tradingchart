@@ -465,7 +465,9 @@ class TradingChartState extends State<TradingChart>
         ? SystemMouseCursors.resizeRow
         : f.axisAt(e.localPosition) != null
             ? SystemMouseCursors.resizeUpDown
-            : MouseCursor.defer;
+            : _buttonAt(e.localPosition) != null
+                ? SystemMouseCursors.click
+                : MouseCursor.defer;
     if (cursor != _cursor) setState(() => _cursor = cursor);
   }
 
@@ -749,6 +751,10 @@ class TradingChartState extends State<TradingChart>
       _lastTapPos = e.localPosition;
     }
     final drawing = _c.activeTool != null;
+    if (!drawing && _tapIndicators(e.localPosition)) {
+      _lastTapMs = -1000;
+      return;
+    }
     final used = _input.tap(e, _scene, isDouble: isDouble);
     if (drawing) {
       // The second click of a double one that ends a drawing opens nothing.
@@ -767,6 +773,37 @@ class TradingChartState extends State<TradingChart>
       final own = widget.onPaneDoubleTap;
       own == null || j == null ? _c.scrollToLast() : own(_c.panes.panes[j].id);
     }
+  }
+
+  /// The indicators of the pane at [at], the topmost first, with their place.
+  Iterable<(Indicator, PaneSpace)> _indicatorsAt(Offset at) sync* {
+    if (_c.indicatorCount == 0 || _c.bars.isEmpty) return;
+    final scene = _scene, j = scene.frame.paneAt(at);
+    if (j == null) return;
+    final pane = scene.panes[j];
+    for (final k in pane.indicators.reversed.toList()) {
+      yield (
+        _c.indicatorAt(k),
+        scene.space(_c, pane, null, pane.scaleOf(k)),
+      );
+    }
+  }
+
+  /// The indicator that has something to press at [at]; none while drawing.
+  (Indicator, PaneSpace)? _buttonAt(Offset at) => _c.activeTool != null
+      ? null
+      : _indicatorsAt(at)
+          .where((x) => x.$1.tapsAt(x.$2, _c.bars, (x: at.dx, y: at.dy)))
+          .firstOrNull;
+
+  /// Tells the indicators of a tap; true when it was only for one of them.
+  bool _tapIndicators(Offset at) {
+    final button = _buttonAt(at);
+    for (final (x, space)
+        in button == null ? _indicatorsAt(at).toList() : [button]) {
+      x.tapped(space, _c.bars, (x: at.dx, y: at.dy));
+    }
+    return button != null;
   }
 
   /// Of what is drawn there; false when there is nothing to open.
