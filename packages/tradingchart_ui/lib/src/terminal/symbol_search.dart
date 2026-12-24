@@ -12,6 +12,9 @@ import '../ui_theme.dart';
 
 typedef LogoBuilder = Widget Function(SymbolInfo symbol);
 
+/// A small picture for [SymbolInfo.exchange]; null: none.
+typedef ExchangeLogoBuilder = Widget? Function(SymbolInfo symbol);
+
 /// Lets the user find a symbol. Completes with it, or with null. With
 /// [onToggle] a tap calls it instead and the search stays open; [isAdded]
 /// then tells which ones have a check mark. [initial]: what was typed so far.
@@ -22,6 +25,7 @@ Future<SymbolInfo?> showSymbolSearch(BuildContext context,
         String initial = '',
         List<SymbolInfo> recent = const [],
         LogoBuilder? logoBuilder,
+        ExchangeLogoBuilder? exchangeLogoBuilder,
         bool Function(String id)? isAdded,
         ValueChanged<SymbolInfo>? onToggle,
         String? Function()? notice,
@@ -35,6 +39,7 @@ Future<SymbolInfo?> showSymbolSearch(BuildContext context,
             initial: initial,
             recent: recent,
             logoBuilder: logoBuilder,
+            exchangeLogoBuilder: exchangeLogoBuilder,
             isAdded: isAdded,
             onToggle: onToggle,
             notice: notice,
@@ -59,6 +64,7 @@ class SymbolSearch extends StatefulWidget {
       this.initial = '',
       this.recent = const [],
       this.logoBuilder,
+      this.exchangeLogoBuilder,
       this.isAdded,
       this.onToggle,
       this.notice,
@@ -69,6 +75,7 @@ class SymbolSearch extends StatefulWidget {
   final String initial;
   final List<SymbolInfo> recent;
   final LogoBuilder? logoBuilder;
+  final ExchangeLogoBuilder? exchangeLogoBuilder;
   final bool Function(String id)? isAdded;
   final ValueChanged<SymbolInfo>? onToggle;
 
@@ -197,9 +204,12 @@ class _SymbolSearchState extends State<SymbolSearch> {
   Widget build(BuildContext context) {
     final c = UiColors.of(context);
     final phone = uiIsPhone(context);
-    final extent = MediaQuery.textScalerOf(context).scale(phone ? 52 : 40);
     final rows = _rows;
     final symbols = rows.whereType<SymbolInfo>().toList();
+    // With exchanges a row has two lines.
+    final two = symbols.any((s) => s.exchange.isNotEmpty);
+    final extent = MediaQuery.textScalerOf(context)
+        .scale((phone ? 52 : 40) + (two ? 10 : 0));
     final marked = _marked < symbols.length ? symbols[_marked] : null;
     final list = _failed
         ? _Message(
@@ -224,6 +234,7 @@ class _SymbolSearchState extends State<SymbolSearch> {
                           marked: !phone && identical(s, marked),
                           checked: widget.isAdded?.call(s.id),
                           logoBuilder: widget.logoBuilder,
+                          exchangeLogoBuilder: widget.exchangeLogoBuilder,
                           onTap: () => _choose(s)),
                       final heading => Container(
                           alignment: Alignment.bottomLeft,
@@ -314,6 +325,7 @@ class SymbolRow extends StatelessWidget {
       this.marked = false,
       this.checked,
       this.logoBuilder,
+      this.exchangeLogoBuilder,
       required this.onTap});
 
   final SymbolInfo symbol;
@@ -324,6 +336,7 @@ class SymbolRow extends StatelessWidget {
   /// Null: no check mark.
   final bool? checked;
   final LogoBuilder? logoBuilder;
+  final ExchangeLogoBuilder? exchangeLogoBuilder;
   final VoidCallback onTap;
 
   @override
@@ -332,7 +345,9 @@ class SymbolRow extends StatelessWidget {
     return Semantics(
       button: true,
       checked: checked,
-      label: '${symbol.name} ${symbol.description}',
+      label: [symbol.name, symbol.exchange, symbol.description]
+          .where((s) => s.isNotEmpty)
+          .join(' '),
       onTap: onTap,
       excludeSemantics: true,
       child: UiPressable(
@@ -343,30 +358,10 @@ class SymbolRow extends StatelessWidget {
           child: Row(children: [
             SymbolLogo(symbol, builder: logoBuilder),
             const SizedBox(width: 10),
-            Expanded(
-              child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(
-                        text: symbol.name,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
-                    TextSpan(
-                        text: '   ${symbol.description}',
-                        style: TextStyle(color: c.faint)),
-                  ]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ),
-            if (symbol.category.isNotEmpty) ...[
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
-                child: Text(uiTr(context, symbol.category),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: c.faint)),
-              ),
-            ],
+            if (symbol.exchange.isEmpty)
+              ..._oneLine(context)
+            else
+              _twoLines(context),
             if (checked != null) ...[
               const SizedBox(width: 10),
               UiIcon(checked! ? UiIcons.check : UiIcons.plus,
@@ -375,6 +370,66 @@ class SymbolRow extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+
+  List<Widget> _oneLine(BuildContext context) {
+    final c = UiColors.of(context);
+    return [
+      Expanded(
+        child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: symbol.name,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600)),
+              TextSpan(
+                  text: '   ${symbol.description}',
+                  style: TextStyle(color: c.faint)),
+            ]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
+      ),
+      if (symbol.category.isNotEmpty) ...[
+        const SizedBox(width: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 110),
+          child: Text(uiTr(context, symbol.category),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: c.faint)),
+        ),
+      ],
+    ];
+  }
+
+  /// The name and its exchange, with the description and category below.
+  Widget _twoLines(BuildContext context) {
+    final small = TextStyle(fontSize: 12, color: UiColors.of(context).faint);
+    const big = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+    Widget text(String s, TextStyle style) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    Widget right(Widget child) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 140), child: child);
+    final logo = exchangeLogoBuilder?.call(symbol);
+    return Expanded(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(children: [
+          Expanded(child: text(symbol.name, big)),
+          const SizedBox(width: 10),
+          right(text(symbol.exchange, big)),
+          if (logo != null) ...[
+            const SizedBox(width: 6),
+            SizedBox.square(dimension: 16, child: ClipOval(child: logo)),
+          ],
+        ]),
+        const SizedBox(height: 3),
+        Row(children: [
+          Expanded(child: text(symbol.description, small)),
+          const SizedBox(width: 10),
+          right(text(uiTr(context, symbol.category), small)),
+        ]),
+      ]),
     );
   }
 }

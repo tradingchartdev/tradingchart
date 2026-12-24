@@ -269,6 +269,49 @@ void main() {
     expect(find.byType(SymbolRow).hitTestable(), findsWidgets);
   });
 
+  testWidgets('one symbol of several exchanges', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final found = [
+      for (final x in ['Alpha', 'A very long name of an exchange'])
+        SymbolInfo(
+            id: '$x:EURUSD',
+            name: 'EURUSD',
+            description: 'Euro / US dollar',
+            category: 'Forex',
+            exchange: x),
+      SymbolInfo(id: 'GOLD', description: 'Gold ounce', category: 'Metals'),
+    ];
+    for (final (name, size, scale) in [
+      ('wide', wide, 1.0),
+      ('phone', phone, 1.0),
+      ('big', phone, 2.0),
+    ]) {
+      source = SearchSource(auto: true)..symbols = found;
+      await tester.pumpWidget(const SizedBox());
+      await pumpUi(
+          tester,
+          SymbolSearch(
+              source: source,
+              isAdded: (id) => id.startsWith('Alpha'),
+              onToggle: (_) {},
+              exchangeLogoBuilder: (s) => s.exchange == 'Alpha'
+                  ? const ColoredBox(color: Color(0xFFE5484D))
+                  : null),
+          size: size,
+          textScale: scale);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Alpha'), findsOneWidget);
+      expect(find.bySemanticsLabel('EURUSD Alpha Euro / US dollar'),
+          findsOneWidget);
+      if (scale == 1) {
+        await expectLater(find.byType(WidgetsApp),
+            matchesGoldenFile('goldens/search_exchanges_$name.png'));
+      }
+    }
+    semantics.dispose();
+  });
+
   testWidgets('goldens', (tester) async {
     for (final (name, size) in [('wide', wide), ('phone', phone)]) {
       await open(tester, size: size, recent: ['GOLD'], added: {'EURUSD'});

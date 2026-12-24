@@ -1,3 +1,7 @@
+## 0.7.11
+
+- Symbol search: a symbol with an `exchange` has a row of two lines, with the exchange on the right. `TradingTerminal.exchangeLogoBuilder` puts a small picture beside it.
+
 ## 0.7.10
 
 - Chart settings: the Symbol tab changes only the chart type that is shown, so bars can be white while candles stay in colour. Candles have body, borders and wick, each with a switch and colours; bars have HLC and thin bars; lines have a colour and a width.

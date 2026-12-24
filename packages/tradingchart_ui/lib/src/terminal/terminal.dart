@@ -82,6 +82,7 @@ class TradingTerminal extends StatefulWidget {
     this.timeZoneOffset = Duration.zero,
     this.clock = DateTime.now,
     this.logoBuilder,
+    this.exchangeLogoBuilder,
     this.chartOverlay,
     this.drawingMenu,
     this.indicatorMenu,
@@ -130,6 +131,10 @@ class TradingTerminal extends StatefulWidget {
 
   /// Pictures for symbols. Default: their first letter.
   final LogoBuilder? logoBuilder;
+
+  /// Small pictures beside [SymbolInfo.exchange] in the symbol search.
+  /// Default: none.
+  final ExchangeLogoBuilder? exchangeLogoBuilder;
 
   /// The app's own things over every chart, such as buttons or a logo, clear
   /// of its axes. Where it is empty the chart gets the touches: place them
@@ -911,6 +916,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         initial: typed,
         recent: _recent,
         logoBuilder: widget.logoBuilder,
+        exchangeLogoBuilder: widget.exchangeLogoBuilder,
         onError: _report);
     _finding = false;
     if (mounted && s != null) _pick(s);
@@ -925,6 +931,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         title: 'Compare',
         recent: _recent,
         logoBuilder: widget.logoBuilder,
+        exchangeLogoBuilder: widget.exchangeLogoBuilder,
         isAdded: (id) => c.comparison.series.any((s) => s.id == id),
         onToggle: (s) {
           final now = c.comparison;
@@ -948,6 +955,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
       source: widget.source,
       recent: _recent,
       logoBuilder: widget.logoBuilder,
+      exchangeLogoBuilder: widget.exchangeLogoBuilder,
       isAdded: (id) => _state!.list.ids.contains(id),
       onToggle: _toggle,
       onError: _report);
