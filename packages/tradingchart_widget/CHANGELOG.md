@@ -1,6 +1,7 @@
 ## 0.3.11
 
 - Draws each chart type in its own style (`ChartTheme.styles`): body, borders and wicks of candles on or off with their own colours, colours by the previous close, HLC bars and thick bars.
+- `TradingChart.onIndicatorEdit`: an edit button in the title of indicators that users of your app write themselves.
 
 ## 0.3.10
 

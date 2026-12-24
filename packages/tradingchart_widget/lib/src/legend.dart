@@ -244,6 +244,7 @@ class IndicatorLegend extends StatelessWidget {
     required this.onHide,
     required this.onRemove,
     this.onSettings,
+    this.onEdit,
     this.showValues = true,
   });
 
@@ -256,6 +257,7 @@ class IndicatorLegend extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onRemove;
   final VoidCallback? onSettings;
+  final VoidCallback? onEdit;
   final bool showValues;
 
   /// What plot [p] shows at bar [i], or null.
@@ -293,6 +295,13 @@ class IndicatorLegend extends StatelessWidget {
         const SizedBox(width: 4),
         LegendButton(hidden ? '○' : '◉', theme: theme, onTap: onHide),
         if (settings != null) LegendButton('⚙', theme: theme, onTap: settings),
+        if (onEdit case final edit?)
+          Semantics(
+              label: 'Edit',
+              excludeSemantics: true,
+              button: true,
+              onTap: edit,
+              child: LegendButton('{ }', theme: theme, onTap: edit)),
         LegendButton('✕', theme: theme, onTap: onRemove),
       ]),
     );

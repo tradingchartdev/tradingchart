@@ -174,8 +174,9 @@ final class ShapePainter {
         _pen(canvas, s.color ?? style.lineColor, width ?? style.lineWidth);
       }
       switch (s) {
-        case FillShape(:final points):
+        case FillShape(:final points, :final over):
           if (points.length < 3) continue;
+          if (over) _flush(canvas);
           _fill.color = Color(s.color ?? style.fillColor);
           final near =
               _isFar(points) ? clipArea(points, plot.inflate(10)) : points;

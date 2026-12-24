@@ -32,6 +32,7 @@ class TradingChart extends StatefulWidget {
     this.priceFormatter,
     this.timeFormatter,
     this.onIndicatorSettings,
+    this.onIndicatorEdit,
     this.onIndicatorMenu,
     this.onComparedSettings,
     this.onComparedRetry,
@@ -71,6 +72,10 @@ class TradingChart extends StatefulWidget {
   /// Called when the user taps an indicator's settings button. Without it the
   /// button is hidden.
   final void Function(String id)? onIndicatorSettings;
+
+  /// What the edit button in the title of an indicator does, for one that
+  /// users of the app write themselves. Null: it has no such button.
+  final VoidCallback? Function(Indicator indicator)? onIndicatorEdit;
 
   /// Called on a right click on an indicator or its title, and on a long press
   /// on the title, with the place on the screen. Without it a right click on
@@ -1011,6 +1016,7 @@ class TradingChartState extends State<TradingChart>
       onHide: () => _c.setIndicatorHidden(id, !hidden),
       onRemove: () => _c.removeIndicator(id),
       onSettings: settings == null ? null : () => settings(id),
+      onEdit: widget.onIndicatorEdit?.call(ind),
       showValues: _c.theme.showIndicatorValues,
     );
     if (menu == null) return row;

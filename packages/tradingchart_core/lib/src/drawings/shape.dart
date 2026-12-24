@@ -103,9 +103,12 @@ final class TextShape extends Shape {
 
 /// A filled area, no outline.
 final class FillShape extends Shape {
-  const FillShape(this.points, {super.color});
+  const FillShape(this.points, {this.over = false, super.color});
 
   final List<Pt> points;
+
+  /// Of an indicator: drawn over the bars, in its turn among the other shapes.
+  final bool over;
 }
 
 /// Points along an ellipse from angle [start], [sweep] radians long, about

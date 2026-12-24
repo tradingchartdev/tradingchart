@@ -85,6 +85,7 @@ class TradingTerminal extends StatefulWidget {
     this.chartOverlay,
     this.drawingMenu,
     this.indicatorMenu,
+    this.onIndicatorEdit,
     this.watchlistDrawer,
     this.watchlistFooter,
     this.onError,
@@ -140,6 +141,9 @@ class TradingTerminal extends StatefulWidget {
 
   /// The app's own items at the top of an indicator's menu. Default: none.
   final ChartIndicatorMenuBuilder? indicatorMenu;
+
+  /// As [TradingChart.onIndicatorEdit], for every chart.
+  final VoidCallback? Function(Indicator indicator)? onIndicatorEdit;
 
   /// The app's own part under the watchlist, such as news or a calendar. The
   /// user drags its height, so it should scroll by itself, as a [ListView].
@@ -1045,6 +1049,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             onComparedRetry: c.feed.retry,
             onSettings: _settings,
             drawingMenu: _drawingMenu(c),
+            onIndicatorEdit: widget.onIndicatorEdit,
             indicatorMenu: switch (widget.indicatorMenu) {
               final own? => (context, indicator) =>
                   own(context, c.controller, c.loader.symbol, indicator),

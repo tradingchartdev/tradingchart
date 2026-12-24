@@ -1,6 +1,7 @@
 ## 0.3.10
 
 - `ChartTheme.styles` and `SeriesStyle`: each chart type can have colours, a line width and options of its own. `styleOf`, `withStyle` and `forType` read and change them. Without a style, a type looks as before.
+- `FillShape.over`: an area that an indicator draws over the bars.
 
 ## 0.3.9
 

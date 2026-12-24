@@ -27,6 +27,7 @@ class ChartArea extends StatefulWidget {
     this.onSettings,
     this.drawingMenu,
     this.indicatorMenu,
+    this.onIndicatorEdit,
     this.clock = DateTime.now,
   });
 
@@ -57,6 +58,7 @@ class ChartArea extends StatefulWidget {
   final VoidCallback? onSettings;
   final DrawingMenuBuilder? drawingMenu;
   final IndicatorMenuBuilder? indicatorMenu;
+  final VoidCallback? Function(Indicator indicator)? onIndicatorEdit;
   final DateTime Function() clock;
 
   @override
@@ -134,6 +136,7 @@ class _ChartAreaState extends State<ChartArea> {
             clock: widget.clock,
             onIndicatorSettings: (id) => showIndicatorSettings(context,
                 controller: _c, id: id, registry: widget.registry),
+            onIndicatorEdit: widget.onIndicatorEdit,
             onIndicatorMenu: (at, id) => showIndicatorMenu(context,
                 controller: _c,
                 id: id,

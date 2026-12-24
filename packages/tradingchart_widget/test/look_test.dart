@@ -52,6 +52,37 @@ int _label(ByteData d) => [
         if (_at(d, 798, y) == _up || _at(d, 798, y) == _down) y
     ].length;
 
+/// Fills its whole pane.
+final class _Cover extends Indicator {
+  _Cover(this.over);
+  final bool over;
+  @override
+  String get id => 'cover';
+  @override
+  String get title => '';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+  @override
+  List<PlotSpec> get plots => const [];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {}
+  @override
+  List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
+          int from, int to) =>
+      [
+        const Segment((x: 0, y: 200), (x: 700, y: 200),
+            color: _up, width: 9, dash: LineDash.solid),
+        FillShape([
+          (x: 0, y: 0),
+          (x: space.width, y: 0),
+          (x: space.width, y: 400),
+          (x: 0, y: 400)
+        ], color: 0xFF445566, over: over),
+      ];
+  @override
+  Map<String, Object?> toJson() => {'type': 'cover'};
+}
+
 void main() {
   late TradingChartController c;
 
@@ -74,6 +105,22 @@ void main() {
     await tester.pump();
     expect(_lines(await _pixels(tester)), inInclusiveRange(1, 2),
         reason: 'the border above the times');
+  });
+
+  testWidgets('an area of an indicator is behind the bars, or over them',
+      (tester) async {
+    for (final over in [false, true]) {
+      await show(tester, _theme.copyWith(showOhlc: false, showChange: false));
+      c.addIndicator(_Cover(over));
+      await tester.pump();
+      final d = await _pixels(tester);
+      final seen = [
+        for (var y = 60; y < 380; y++)
+          for (var x = 0; x < 700; x++)
+            if (_at(d, x, y) case _up || _down) x
+      ].length;
+      expect(seen, over ? 0 : greaterThan(6000), reason: 'over: $over');
+    }
   });
 
   testWidgets('price line off: only its label on the axis', (tester) async {

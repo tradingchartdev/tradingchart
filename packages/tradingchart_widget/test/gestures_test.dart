@@ -324,6 +324,22 @@ void main() {
     expect(await moves(16, PointerDeviceKind.touch), isFalse);
   });
 
+  testWidgets('only an indicator with something to edit has the button',
+      (tester) async {
+    final c = TradingChartController()
+      ..setBars(sampleBars(100))
+      ..addIndicator(Osc());
+    addTearDown(c.dispose);
+    final edited = <String>[];
+    await tester.pumpWidget(host(TradingChart(
+        controller: c,
+        onIndicatorEdit: (i) => i is Osc ? () => edited.add(i.id) : null)));
+    await tester.tap(find.text('{ }'));
+    expect(edited, ['osc']);
+    await tester.pumpWidget(host(TradingChart(controller: c)));
+    expect(find.text('{ }'), findsNothing);
+  });
+
   testWidgets('legend buttons hide, remove, open settings and move panes',
       (tester) async {
     final c = TradingChartController()..setBars(sampleBars(100));
