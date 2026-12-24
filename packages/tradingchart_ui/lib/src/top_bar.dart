@@ -183,7 +183,7 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
         onTap: plain(_c.canUndo ? _c.undo : null)
       ),
       if (widget.onCompare case final f?)
-        (label: 'Compare', icon: UiIcons.plus, onTap: plain(f)),
+        (label: 'Compare', icon: UiIcons.compare, onTap: plain(f)),
       if (widget.onReplay case final f?)
         (label: 'Replay', icon: UiIcons.replay, onTap: plain(f)),
       (
@@ -240,11 +240,15 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
       },
       child: Row(mainAxisSize: MainAxisSize.min, children: children));
 
-  /// What the label of the indicators adds to their icon.
-  double _labelWidth(BuildContext context, double side) {
+  /// Those that have their name beside the icon when there is room, the first
+  /// ones before the others.
+  static const _named = ['Indicators', 'Compare'];
+
+  /// What the name of [tool] adds to its icon.
+  double _labelWidth(BuildContext context, String tool, double side) {
     final painter = TextPainter(
         text: TextSpan(
-            text: uiTr(context, 'Indicators'),
+            text: uiTr(context, tool),
             style: DefaultTextStyle.of(context).style),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context))
@@ -275,12 +279,16 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
           : tools.take(((room - side) / side).floor().clamp(0, tools.length)))
         t.label: t
     };
-    final label =
-        all && room >= tools.length * side + _labelWidth(context, side);
+    final named = <String>{};
+    var left = room - tools.length * side;
+    for (final name in _named.where((n) => all && shown.containsKey(n))) {
+      if ((left -= _labelWidth(context, name, side)) < 0) break;
+      named.add(name);
+    }
     List<Widget> buttons(Iterable<String> names) => [
           for (final name in names)
             if (shown[name] case final t?)
-              _button(t, showLabel: label && name == 'Indicators'),
+              _button(t, showLabel: named.contains(name)),
         ];
     return Row(children: [
       Expanded(

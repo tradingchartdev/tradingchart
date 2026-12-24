@@ -263,6 +263,21 @@ void main() {
     }
   });
 
+  testWidgets('names beside the icons when there is room, Indicators first',
+      (tester) async {
+    final seen = <String>{};
+    for (var width = 1000.0; width >= 500; width -= 20) {
+      await bar(tester, width);
+      await tester.pumpAndSettle();
+      seen.add([
+        for (final name in ['Indicators', 'Compare'])
+          if (find.text(name).evaluate().isNotEmpty) name
+      ].join(' '));
+      expect(tester.takeException(), isNull);
+    }
+    expect(seen, ['Indicators Compare', 'Indicators', '']);
+  });
+
   testWidgets('phones: what does not fit is in the menu', (tester) async {
     final shown = <double, int>{};
     for (final (width, title, scale) in const [
