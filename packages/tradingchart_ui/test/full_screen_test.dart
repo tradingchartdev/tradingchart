@@ -22,25 +22,51 @@ void main() {
       tester.getRect(find.byType(TradingChart).at(i)).topRight +
       const Offset(-70, 60);
 
-  testDesktop('a double click on the chart, and three ways back',
+  /// The button in the corner of pane [i].
+  Finder corner([int i = 0]) => find.byType(LegendCorners).at(i);
+
+  testDesktop('a double click hides the other panes, the tools stay',
       (tester) async {
     await t.open(tester, null, symbol: 'AAA');
-    final before = tester.getRect(find.byType(TradingChart));
     final c = t.chart(tester, 0);
+    await twice(tester, empty(tester, 0));
+    expect(c.maximizedPane, isNull, reason: 'there is only one');
+    c.addIndicator(Rsi(14));
+    await tester.pump();
+    final box = tester.getRect(find.byType(TradingChart));
+    final rsi = Offset(box.right - 70, box.bottom - 30);
+    for (final (at, pane) in [
+      (empty(tester, 0), PaneLayout.mainId),
+      (rsi, c.panes.panes.last.id),
+    ]) {
+      await twice(tester, at);
+      expect(c.maximizedPane, pane);
+      expect(c.fullScreen, isFalse);
+      expect(tester.getRect(find.byType(TradingChart)), box);
+      expect(find.byType(DrawingToolbar), findsOneWidget);
+      expect(corner(), findsOneWidget);
+      await twice(tester, at);
+      expect(c.maximizedPane, isNull);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testDesktop('the button in the corner, and three ways back', (tester) async {
+    await t.open(tester, null, symbol: 'AAA');
+    final before = tester.getRect(find.byType(TradingChart));
     for (final back in [
       () => twice(tester, empty(tester, 0)),
       () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
-      () => tester.tap(button('Leave full screen')),
+      () => tester.tap(corner()),
     ]) {
-      await twice(tester, empty(tester, 0));
-      expect(c.maximizedPane, PaneLayout.mainId);
+      await tester.tap(corner());
+      await tester.pump();
       expect(tester.getRect(find.byType(TradingChart)), Offset.zero & wide);
       expect(find.byType(DrawingToolbar), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
       await back();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(c.maximizedPane, isNull);
       expect(tester.getRect(find.byType(TradingChart)), before);
-      expect(button('Leave full screen'), findsNothing);
     }
     expect(tester.takeException(), isNull);
   });
@@ -49,10 +75,9 @@ void main() {
     await t.open(tester, 'c1,1', symbol: 'AAA');
     final c = t.chart(tester, 1)..addIndicator(Rsi(14));
     await tester.pump();
-    final box = tester.getRect(find.byType(TradingChart).at(1));
-    final id = c.panes.panes.last.id;
-    await twice(tester, Offset(box.right - 70, box.bottom - 30));
-    expect(c.maximizedPane, id);
+    await tester.tap(corner(2));
+    await tester.pump();
+    expect(c.maximizedPane, c.panes.panes.last.id);
     expect(tester.getRect(find.byType(TradingChart)), Offset.zero & wide);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
@@ -60,9 +85,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a double tap on a phone', (tester) async {
+  testWidgets('full screen on a phone', (tester) async {
     await t.open(tester, null, symbol: 'AAA', size: phone);
-    await twice(tester, empty(tester, 0));
+    await tester.tap(corner());
+    await tester.pump();
     expect(tester.getRect(find.byType(TradingChart)), Offset.zero & phone);
     expect(find.byType(ChartBottomBar), findsNothing);
     await tester.binding.handlePopRoute(); // the back button

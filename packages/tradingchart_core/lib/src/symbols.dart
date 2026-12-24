@@ -201,6 +201,13 @@ abstract interface class SymbolSource {
   Stream<Map<String, SymbolQuote>> quotes(Set<String> ids);
 }
 
+/// A [SymbolSource] that keeps bars on the device can also be this. A chart
+/// then shows them at once, and asks for the newest ones as always.
+abstract interface class SavedBarsSource {
+  /// What [SymbolSource.bars] gave last for the newest page; empty: nothing.
+  Future<List<Bar>> savedBars(SymbolInfo s, Timeframe t);
+}
+
 /// A [SymbolSource] with a fixed list of [symbols].
 abstract class ListSymbolSource implements SymbolSource {
   List<SymbolInfo> get symbols;

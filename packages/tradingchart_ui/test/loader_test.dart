@@ -4,6 +4,13 @@ import 'package:tradingchart_ui/tradingchart_ui.dart';
 
 import 'terminal_helpers.dart';
 
+class SavingSource extends TestSource implements SavedBarsSource {
+  SavingSource(this.saved) : super(timeframesText: ['1'], page: 10000);
+  final List<Bar> saved;
+  @override
+  Future<List<Bar>> savedBars(SymbolInfo s, Timeframe t) async => saved;
+}
+
 void main() {
   final m1 = Timeframe.minutes(1), h1 = Timeframe.minutes(60);
   late TestSource source;
@@ -46,6 +53,81 @@ void main() {
     expect(errors, isEmpty);
     expect(c.bars.length, 3);
     end();
+  });
+
+  group('bars on the device', () {
+    testWidgets('show at once; the newest page goes over them', (tester) async {
+      final all = run(30);
+      make(SavingSource(all.sublist(0, 20)));
+      loader.open(sym('AAA'), m1);
+      await settle(tester);
+      expect((loader.status, c.bars.length), (LoadStatus.ready, 20));
+      // A price must not close the gap before the bars do.
+      source.tick(all.last.time, 777);
+      expect(c.bars.length, 20);
+      c.viewport.value = const ChartViewport(barSpacing: 8, rightIndex: 12);
+      source.calls.single.answer.complete(all.sublist(10));
+      await settle(tester);
+      expect(bars().sublist(0, 29), all.sublist(0, 29));
+      expect(c.bars.close(29), 777);
+      expect(c.viewport.value.rightIndex, 12, reason: 'the user moved it');
+      loader.loadOlder();
+      await settle(tester);
+      expect(source.calls.last.before, all.first.time);
+      end();
+    });
+
+    testWidgets('too old ones go away; none is as always', (tester) async {
+      final all = run(30);
+      make(SavingSource(all.sublist(0, 5)));
+      loader.open(sym('AAA'), m1);
+      await settle(tester);
+      source.calls.single.answer.complete(all.sublist(10));
+      await settle(tester);
+      expect(bars(), all.sublist(10));
+      end();
+      make(SavingSource(const []));
+      loader.open(sym('AAA'), m1);
+      await settle(tester);
+      expect(loader.status, LoadStatus.loading);
+      source.calls.single.answer.complete(all);
+      await settle(tester);
+      expect(bars(), all);
+      end();
+    });
+
+    testWidgets('stay when the source fails, and it is asked again',
+        (tester) async {
+      final all = run(30);
+      make(SavingSource(all.sublist(0, 20))..barsError = 'down');
+      loader.open(sym('AAA'), m1);
+      await settle(tester);
+      expect((loader.status, c.bars.length), (LoadStatus.ready, 20));
+      expect(errors, ['down']);
+      (source..barsError = null).data = (_, __) => all;
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(bars(), all);
+      end();
+    });
+
+    testWidgets('build bigger timeframes', (tester) async {
+      final all = run(1200);
+      make(SavingSource(all.sublist(0, 1000))..data = (_, __) => all);
+      loader.open(sym('AAA'), Timeframe.minutes(2));
+      await settle(tester);
+      expect(bars(), joinBars(all, m1, Timeframe.minutes(2)));
+      end();
+    });
+
+    testWidgets('of an earlier symbol are dropped', (tester) async {
+      make(SavingSource(run(20)));
+      loader.open(sym('AAA'), m1);
+      loader.open(sym('BBB'), m1);
+      await settle(tester);
+      expect(source.calls.map((c) => c.id), ['BBB']);
+      end();
+    });
   });
 
   testWidgets('the chart has the pip of its symbol', (tester) async {

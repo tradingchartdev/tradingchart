@@ -130,6 +130,12 @@ class ChartLoader extends ChangeNotifier {
 
   Future<void> _load(int run) async {
     try {
+      // Without an await for the others: they are asked at once.
+      if (source case final SavedBarsSource s when await _showSaved(s, run)) {
+        if (run != _run) return;
+        if (!_built || controller.loadedBars.length >= _firstBars) return;
+      }
+      if (run != _run) return;
       for (var page = 1; !_ended; page++) {
         await _older(run);
         if (run != _run) return;
@@ -153,9 +159,56 @@ class ChartLoader extends ChangeNotifier {
     }
   }
 
+  /// Shows what the device has and puts the newest page over it. Prices wait
+  /// until then. False: it has nothing, or this is no longer asked for.
+  Future<bool> _showSaved(SavedBarsSource source, int run) async {
+    var saved = const <Bar>[];
+    try {
+      saved = _inOrder(await source.savedBars(_symbol!, _from));
+    } catch (e, stack) {
+      if (run == _run) onError(e, stack);
+    }
+    if (run != _run || saved.isEmpty) return false;
+    _put(saved);
+    if (controller.loadedBars.isEmpty) {
+      _rest = [];
+      _oldest = null;
+      return false;
+    }
+    _set(LoadStatus.ready);
+    try {
+      final fresh = await _page(null);
+      if (run != _run) return false;
+      if (fresh.isNotEmpty) {
+        final from = fresh.first.time;
+        final view = controller.viewport.value;
+        final moved = view.rightIndex < controller.bars.length - 1;
+        // Saved ones that do not reach the new ones would leave a gap.
+        final joins = saved.last.time >= from;
+        _rest = [];
+        _put([
+          if (joins)
+            for (final b in saved)
+              if (b.time < from) b,
+          ...fresh,
+        ], again: true);
+        if (moved && joins) controller.viewport.value = view;
+      }
+      _release();
+    } catch (e, stack) {
+      if (run != _run) return false;
+      onError(e, stack);
+      _fills = 1;
+      _again = Timer(const Duration(seconds: 5), refresh);
+    }
+    return true;
+  }
+
   /// The source's bars before [before], in order, once each. Empty: no more.
-  Future<List<Bar>> _page(int? before) async {
-    final page = await source.bars(_symbol!, _from, before: before);
+  Future<List<Bar>> _page(int? before) async =>
+      _inOrder(await source.bars(_symbol!, _from, before: before), before);
+
+  static List<Bar> _inOrder(List<Bar> page, [int? before]) {
     final byTime = {
       for (final b in page)
         if (before == null || b.time < before) b.time: b
@@ -173,12 +226,17 @@ class ChartLoader extends ChangeNotifier {
       _rest = [];
       return;
     }
+    _put(page);
+  }
+
+  /// [page] in front of what is there, or in its place.
+  void _put(List<Bar> page, {bool again = false}) {
     if (!_built) {
-      _prepend(page);
+      _prepend(page, again: again);
     } else {
       final all = [...page, ..._rest];
       final joined = joinBars(all, _from, _timeframe!);
-      _prepend(joined);
+      _prepend(joined, again: again);
       _rest = joined.isEmpty
           ? all
           : [
@@ -189,9 +247,9 @@ class ChartLoader extends ChangeNotifier {
     _oldest = page.first.time;
   }
 
-  void _prepend(List<Bar> bars) {
+  void _prepend(List<Bar> bars, {bool again = false}) {
     if (bars.isEmpty) return;
-    if (controller.loadedBars.isEmpty) {
+    if (again || controller.loadedBars.isEmpty) {
       controller.setBars(bars);
       _syncInterval();
     } else {

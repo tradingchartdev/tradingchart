@@ -996,7 +996,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   Widget _body(BuildContext context) {
     final state = _state!, many = _cells.length > 1;
-    final full = _active.controller.maximizedPane != null;
+    final full = _active.controller.fullScreen;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync.laidOut();
     });

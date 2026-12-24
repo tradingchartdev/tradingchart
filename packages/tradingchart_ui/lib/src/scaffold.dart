@@ -272,7 +272,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
       );
 
   /// One pane has the whole screen: no bars and panels.
-  bool get _full => _c.maximizedPane != null;
+  bool get _full => _c.fullScreen;
 
   Widget _screen(BuildContext context) {
     final bottom = _bottom(context);

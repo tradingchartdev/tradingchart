@@ -3,7 +3,8 @@
 - Indicator settings: a key with a capital first or a space, such as `RSI Length`, is shown as it is.
 - Watchlist: the digits that the last move of a price changed keep its colour, in place of a short flash.
 - Undo and redo in the bars also work for indicators that were added or removed.
-- A double click or tap on an empty place of the chart, or of an indicator's pane, shows only that pane, without the bars and panels. Another one, Escape or the button in the corner brings everything back.
+- A double click or tap on an empty place of the chart, or of an indicator's pane, hides the other panes. A button in the corner of each pane shows it full screen, without the bars and panels. Another double click, Escape or the button brings everything back.
+- `TradingTerminal` shows the bars of a `SavedBarsSource` at once and puts the newest ones over them when they come.
 
 ## 0.7.8
 

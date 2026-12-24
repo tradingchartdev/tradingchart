@@ -1,6 +1,7 @@
 ## 0.3.9
 
 - `IndicatorRegistry`: a type can have variants, such as `mine:a` and `mine:b`. The factory of `mine` makes them, and each has its own last look and templates.
+- `SavedBarsSource`: a symbol source can give bars that it keeps on the device.
 
 ## 0.3.8
 

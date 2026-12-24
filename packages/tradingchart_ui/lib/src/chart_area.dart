@@ -2,14 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
-import 'basics.dart';
 import 'compare_settings.dart';
 import 'context_menu.dart';
 import 'drawing_settings.dart';
-import 'icons.dart';
 import 'indicator_settings.dart';
-import 'ui_select.dart';
-import 'ui_theme.dart';
 
 /// A chart with its menus and settings, for a [TradingChartScaffold] that
 /// shows several. Needs a [UiTheme] above it.
@@ -147,8 +143,14 @@ class _ChartAreaState extends State<ChartArea> {
             onComparedSettings: (id) =>
                 showCompareSettings(context, controller: _c, id: id),
             onSeriesSettings: widget.onSettings,
-            onPaneDoubleTap: (id) =>
-                _c.maximizePane(_c.maximizedPane == null ? id : null),
+            onPaneDoubleTap: (id) {
+              if (_c.maximizedPane != null) {
+                _c.maximizePane(null);
+              } else if (_c.panes.panes.length > 1) {
+                _c.maximizePane(id);
+              }
+            },
+            onFullScreen: (id) => _c.maximizePane(id, fullScreen: true),
             onDrawingSettings: (id) => showDrawingSettings(context,
                 controller: _c, id: id, timeZoneOffset: widget.timeZoneOffset),
             onComparedRetry: widget.onComparedRetry,
@@ -166,19 +168,5 @@ class _ChartAreaState extends State<ChartArea> {
           ),
         ),
         if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
-        Positioned(
-          top: 4,
-          right: TradingChart.axisInsets.right + 4,
-          child: UiSelect(
-            listenable: _c,
-            select: () => _c.maximizedPane != null,
-            builder: (context, full) => full
-                ? UiButton(
-                    label: uiTr(context, 'Leave full screen'),
-                    icon: UiIcons.restore,
-                    onTap: () => _c.maximizePane(null))
-                : const SizedBox(),
-          ),
-        ),
       ]);
 }
