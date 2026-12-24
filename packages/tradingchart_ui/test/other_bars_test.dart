@@ -42,6 +42,24 @@ class Follows extends Indicator {
   Map<String, Object?> toJson() => {'type': id};
 }
 
+/// Finds out what it needs only while it computes.
+class Finds extends Follows {
+  Finds(super.symbol);
+  bool _knows = false;
+
+  @override
+  String get id => 'finds_$symbol';
+  @override
+  List<BarsKey> otherBars(BarsKey chart) =>
+      _knows ? super.otherBars(chart) : const [];
+  @override
+  void computeWith(BarData bars, int fromIndex, List<Float64List> out,
+      BarsKey? chart, List<BarData> others) {
+    super.computeWith(bars, fromIndex, out, chart, others);
+    if (bars.length > 0) _knows = true;
+  }
+}
+
 void main() {
   final m1 = Timeframe.minutes(1), m5 = Timeframe.minutes(5);
   late TestSource source;
@@ -81,6 +99,18 @@ void main() {
       timeframesText: ['1', '5', '1D'],
       data: (id, t) => run(n,
           price: 10.0 * id.codeUnitAt(0), step: t.duration.inMilliseconds));
+
+  testWidgets('bars that an indicator names after it has computed',
+      (tester) async {
+    make(answering());
+    c.addIndicator(Finds('BBB'));
+    main.open(sym('AAA'), m1);
+    await settle(tester);
+    expect(at(0, 99), closeTo(660, 2));
+    expect(calls('BBB'), hasLength(1));
+    expect(errors, isEmpty);
+    end();
+  });
 
   testWidgets('the bars an indicator names, live, and gone with it',
       (tester) async {

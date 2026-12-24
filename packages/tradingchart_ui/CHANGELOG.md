@@ -2,6 +2,7 @@
 
 - Chart settings: the Symbol tab changes only the chart type that is shown, so bars can be white while candles stay in colour. Candles have body, borders and wick, each with a switch and colours; bars have HLC and thin bars; lines have a colour and a width.
 - `onIndicatorEdit` of `TradingTerminal`, `TradingChartScaffold` and `ChartArea`, as in `TradingChart`.
+- `TradingTerminal` also loads bars that an indicator adds to its `otherBars` while it computes.
 
 ## 0.7.9
 
