@@ -1,3 +1,7 @@
+## 0.3.10
+
+- `undo` and `redo` also bring back or take away indicators, in one line with the drawings. A removed one gets its pane, place and settings back.
+
 ## 0.3.9
 
 - `TradingChartController.shows` (symbol and timeframe) and `setOtherBars`: they give indicators the bars of other symbols or timeframes that they name. `TradingTerminal` does this by itself.

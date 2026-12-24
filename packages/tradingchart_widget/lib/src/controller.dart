@@ -26,6 +26,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
           pricePrecision, 'pricePrecision', 'must be 0..12');
     }
     if (volume) addIndicator(Volume());
+    forgetIndicators();
   }
 
   final int pricePrecision;
@@ -369,14 +370,53 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final a = _activate(indicator);
     _active.add(a);
     _recompute(a);
+    final held = _hold(indicator.id);
+    record(UndoStep(() => _takeOut(held), () => _putBack(held), held));
     notifyListeners();
   }
 
   /// Removes indicator [id]; its pane closes if it was the last one there.
+  /// [undo] brings it back.
   void removeIndicator(String id) {
     if (indexOfIndicator(id) < 0) return;
-    _active.removeAt(indexOfIndicator(id)).close();
+    final held = _hold(id);
+    record(UndoStep(() => _putBack(held), () => _takeOut(held), held));
+    _takeOut(held);
+  }
+
+  _Held _hold(String id) => _Held(indicatorAt(indexOfIndicator(id)));
+
+  void _takeOut(_Held held) {
+    final id = held.indicator.id, k = indexOfIndicator(id);
+    if (k < 0) return;
+    held
+      ..place = k
+      ..paneAt = _panes.panes.indexWhere((p) => p.indicatorIds.contains(id))
+      ..pane = _panes.paneOf(id);
+    _active.removeAt(k).close();
     _replacePanes(_panes.without(id));
+    notifyListeners();
+  }
+
+  void _putBack(_Held held) {
+    final id = held.indicator.id, was = held.pane;
+    if (was == null || indexOfIndicator(id) >= 0) return;
+    final panes = [..._panes.panes];
+    final at = panes.indexWhere((p) => p.id == was.id);
+    final hidden = was.hidden.contains(id);
+    if (at < 0) {
+      panes.insert(math.min(held.paneAt, panes.length),
+          was.copyWith(indicatorIds: [id], hidden: {if (hidden) id}));
+    } else {
+      final p = panes[at], ids = [...p.indicatorIds];
+      ids.insert(math.min(was.indicatorIds.indexOf(id), ids.length), id);
+      panes[at] =
+          p.copyWith(indicatorIds: ids, hidden: {...p.hidden, if (hidden) id});
+    }
+    _panes = PaneLayout(panes);
+    final a = _activate(held.indicator);
+    _active.insert(math.min(held.place, _active.length), a);
+    _recompute(a);
     notifyListeners();
   }
 
@@ -395,6 +435,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     _active[k].close();
     _active[k] = a;
     _panes = _panes.renamed(id, next.id);
+    for (final h in held.whereType<_Held>().toSet()) {
+      if (h.indicator.id == id) h.rename(next);
+    }
     notifyListeners();
   }
 
@@ -700,6 +743,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       ]);
     _active.forEach(_recompute);
     _replacePanes(t.panes);
+    forgetIndicators();
     _keepChoice();
     _theme = t.theme;
     _chartType = t.chartType;
@@ -816,4 +860,21 @@ class _Active {
   StreamSubscription<void>? changes;
 
   void close() => changes?.cancel();
+}
+
+/// An indicator that undo or redo can put back, and where it was.
+final class _Held {
+  _Held(this.indicator);
+  Indicator indicator;
+  int place = 0, paneAt = 0;
+  Pane? pane;
+
+  void rename(Indicator next) {
+    final p = pane, id = indicator.id;
+    String swap(String x) => x == id ? next.id : x;
+    pane = p?.copyWith(
+        indicatorIds: [for (final x in p.indicatorIds) swap(x)],
+        hidden: {for (final x in p.hidden) swap(x)});
+    indicator = next;
+  }
 }
