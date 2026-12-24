@@ -1,7 +1,7 @@
 ## 0.3.10
 
 - `undo` and `redo` also bring back or take away indicators, in one line with the drawings. A removed one gets its pane, place and settings back.
-- `TradingChartController.maximizePane` and `maximizedPane`: one pane takes the whole chart. `TradingChart.onPaneDoubleTap` hears of a double click on an empty place; without it, that still goes to the last bar.
+- `TradingChartController.maximizePane` and `maximizedPane`: one pane takes the whole chart. `TradingChart.onPaneDoubleTap` hears of a double click on an empty place; without it, that still goes to the last bar. `TradingChart.onFullScreen` puts a button in the corner of each pane, for `maximizePane` with `fullScreen`.
 
 ## 0.3.9
 

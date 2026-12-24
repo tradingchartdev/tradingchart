@@ -106,6 +106,63 @@ class LegendButton extends StatelessWidget {
       );
 }
 
+/// Four corners that point out, to make a pane bigger, or in.
+class LegendCorners extends StatelessWidget {
+  const LegendCorners(
+      {super.key, required this.out, required this.theme, required this.onTap});
+
+  final bool out;
+  final ChartTheme theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: out ? 'Full screen' : 'Show all panes',
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: CustomPaint(
+                size: Size.square(theme.textSize),
+                painter: _Corners(out, Color(theme.text))),
+          ),
+        ),
+      );
+}
+
+class _Corners extends CustomPainter {
+  const _Corners(this.out, this.color);
+
+  final bool out;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 12, path = Path();
+    // The tip of each corner, and where its two ends are.
+    final tip = (out ? 1 : 4) * u, end = (out ? 4 : 1) * u, w = 12 * u;
+    for (final (x, ex) in [(tip, end), (w - tip, w - end)]) {
+      for (final (y, ey) in [(tip, end), (w - tip, w - end)]) {
+        path
+          ..moveTo(ex, y)
+          ..lineTo(x, y)
+          ..lineTo(x, ey);
+      }
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2 * u);
+  }
+
+  @override
+  bool shouldRepaint(_Corners old) => old.out != out || old.color != color;
+}
+
 /// Shows whether a pane's scale is locked; a tap changes it.
 class LegendPadlock extends StatelessWidget {
   const LegendPadlock(

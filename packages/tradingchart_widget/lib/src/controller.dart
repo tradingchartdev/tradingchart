@@ -240,19 +240,25 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   String? _maximized;
+  bool _fullScreen = false;
 
   /// The pane that takes the whole chart, or null. It is not saved, and a new
   /// pane ends it.
   String? get maximizedPane => _maximized;
 
+  /// Whether [maximizedPane] should have the whole screen, without the app's
+  /// bars and panels.
+  bool get fullScreen => _fullScreen && _maximized != null;
+
   /// Shows only pane [paneId]; null shows all of them again. Throws
   /// [ArgumentError] for an unknown id.
-  void maximizePane(String? paneId) {
+  void maximizePane(String? paneId, {bool fullScreen = false}) {
     if (paneId != null && !_panes.panes.any((p) => p.id == paneId)) {
       throw ArgumentError('unknown pane "$paneId"');
     }
-    if (paneId == _maximized) return;
+    if (paneId == _maximized && fullScreen == _fullScreen) return;
     _maximized = paneId;
+    _fullScreen = fullScreen;
     notifyListeners();
   }
 

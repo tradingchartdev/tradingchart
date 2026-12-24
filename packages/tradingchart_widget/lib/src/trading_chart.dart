@@ -41,6 +41,7 @@ class TradingChart extends StatefulWidget {
     this.onContextMenu,
     this.onSeriesSettings,
     this.onPaneDoubleTap,
+    this.onFullScreen,
     this.onDrawingSettings,
     this.onPickBar,
     this.autofocus = false,
@@ -109,6 +110,10 @@ class TradingChart extends StatefulWidget {
   /// Called on a double click or tap on an empty place of a pane, for
   /// [TradingChartController.maximizePane]. Null: it goes to the last bar.
   final void Function(String paneId)? onPaneDoubleTap;
+
+  /// Puts a button in the corner of every pane that calls it, for
+  /// [TradingChartController.maximizePane] with `fullScreen`. Null: none.
+  final void Function(String paneId)? onFullScreen;
 
   /// Called on a double click or tap on a drawing.
   final void Function(String id)? onDrawingSettings;
@@ -899,19 +904,30 @@ class TradingChartState extends State<TradingChart>
                       ],
                     ),
                   ));
-                  if (layout.length > 1 && _c.maximizedPane == null) {
+                  final all = _c.maximizedPane == null;
+                  final full = widget.onFullScreen;
+                  if (layout.length > 1 || !all || full != null) {
+                    final gap = all && full == null ? 4.0 : 0.0;
                     children.add(Positioned(
-                      right: ChartFrame.priceAxisWidth + 4,
-                      top: rect.top + 4,
+                      right: ChartFrame.priceAxisWidth + gap,
+                      top: rect.top + gap,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (j > 0)
+                        if (all && j > 0)
                           LegendButton('↑',
                               theme: t,
                               onTap: () => _c.movePane(pane.id, j - 1)),
-                        if (j < layout.length - 1)
+                        if (all && j < layout.length - 1)
                           LegendButton('↓',
                               theme: t,
                               onTap: () => _c.movePane(pane.id, j + 1)),
+                        if (!all)
+                          LegendCorners(
+                              out: false,
+                              theme: t,
+                              onTap: () => _c.maximizePane(null))
+                        else if (full != null)
+                          LegendCorners(
+                              out: true, theme: t, onTap: () => full(pane.id)),
                       ]),
                     ));
                   }
