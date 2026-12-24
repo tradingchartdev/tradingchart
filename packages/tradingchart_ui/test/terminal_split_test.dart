@@ -582,7 +582,9 @@ void main() {
       (tester) async {
     t.save('c1,1', five);
     final chosen = <(String?, String)>[];
+    final edited = <String>[];
     await t.open(tester, null,
+        onIndicatorEdit: (i) => i is Rsi ? () => edited.add(i.id) : null,
         indicatorMenu: (context, c, symbol, i) => [
               UiMenuItem('My tool', onTap: () => chosen.add((symbol?.id, i.id)))
             ]);
@@ -590,6 +592,8 @@ void main() {
     c.addIndicator(rsi);
     await settle(tester);
     final title = find.text(rsi.title);
+    await tester.tap(find.text('{ }'));
+    expect(edited, [rsi.id]);
     List<String> menu() => [
           for (final r in tester.widgetList<UiRow>(find.descendant(
               of: find.byType(UiMenu), matching: find.byType(UiRow))))

@@ -44,6 +44,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.overlay,
     this.drawingMenu,
     this.indicatorMenu,
+    this.onIndicatorEdit,
     this.bodyBuilder,
     this.families = toolFamilies,
     this.indicators,
@@ -123,6 +124,9 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// The same for the menu of an indicator.
   final IndicatorMenuBuilder? indicatorMenu;
+
+  /// As [TradingChart.onIndicatorEdit].
+  final VoidCallback? Function(Indicator indicator)? onIndicatorEdit;
 
   /// In place of the chart, such as several [ChartArea]s. What is meant for
   /// the chart alone ([overlay], [onNeedHistory], [clock] and so on) goes to
@@ -374,6 +378,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 overlay: widget.overlay,
                 drawingMenu: widget.drawingMenu,
                 indicatorMenu: widget.indicatorMenu,
+                onIndicatorEdit: widget.onIndicatorEdit,
                 timeZoneOffset: widget.timeZoneOffset,
                 onNeedHistory: widget.onNeedHistory,
                 priceFormatter: widget.priceFormatter,

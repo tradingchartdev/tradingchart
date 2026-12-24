@@ -82,6 +82,7 @@ class SplitTester {
       ChartOverlayBuilder? chartOverlay,
       ChartDrawingMenuBuilder? drawingMenu,
       ChartIndicatorMenuBuilder? indicatorMenu,
+      VoidCallback? Function(Indicator)? onIndicatorEdit,
       Widget? watchlistDrawer,
       Widget? watchlistFooter,
       Size size = wide}) async {
@@ -105,6 +106,7 @@ class SplitTester {
           chartOverlay: chartOverlay,
           drawingMenu: drawingMenu,
           indicatorMenu: indicatorMenu,
+          onIndicatorEdit: onIndicatorEdit,
           watchlistDrawer: watchlistDrawer,
           watchlistFooter: watchlistFooter,
           initialSymbol: symbol,

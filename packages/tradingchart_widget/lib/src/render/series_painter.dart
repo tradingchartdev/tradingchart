@@ -49,7 +49,7 @@ class SeriesPainter extends CustomPainter {
       };
       // Areas go behind everything, or they would tint the bars.
       for (final k in pane.indicators) {
-        _shapesOf(canvas, pane, k, shapes[k]!.whereType<FillShape>());
+        _shapesOf(canvas, pane, k, shapes[k]!.where(_behind));
       }
       for (final k in pane.indicators) {
         if (pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
@@ -64,7 +64,7 @@ class SeriesPainter extends CustomPainter {
         if (!pane.own.containsKey(k)) _indicator(canvas, scene, pane, k, t);
       }
       for (final k in pane.indicators) {
-        _shapesOf(canvas, pane, k, shapes[k]!.where((s) => s is! FillShape));
+        _shapesOf(canvas, pane, k, shapes[k]!.where((s) => !_behind(s)));
       }
       final space = scene.space(controller, pane, formatPrice);
       final drawings = drawingsIn(controller, scene, pane);
@@ -255,6 +255,8 @@ class SeriesPainter extends CustomPainter {
       _dashes(canvas, _buffer, l.color, l.width, l.dash);
     }
   }
+
+  static bool _behind(Shape s) => s is FillShape && !s.over;
 
   void _shapesOf(Canvas canvas, PaneScene pane, int k, Iterable<Shape> shapes) {
     if (shapes.isEmpty) return;
