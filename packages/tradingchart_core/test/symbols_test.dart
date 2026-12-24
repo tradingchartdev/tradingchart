@@ -50,6 +50,13 @@ void main() {
     expect(source.categories, ['Other', 'Metals', 'Forex']);
   });
 
+  test('exchange', () {
+    final s = SymbolInfo(id: 'X:A', name: 'A', exchange: 'X');
+    expect(SymbolInfo.fromJson(s.toJson()), s);
+    expect(s, isNot(SymbolInfo(id: 'X:A', name: 'A')));
+    expect(SymbolInfo(id: 'A').toJson(), isNot(contains('exchange')));
+  });
+
   test('groups', () {
     SymbolInfo s(Map<String, String> groups) =>
         SymbolInfo(id: 'A', groups: groups);

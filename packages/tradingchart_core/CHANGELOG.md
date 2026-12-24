@@ -1,3 +1,7 @@
+## 0.3.11
+
+- `SymbolInfo.exchange`: where the prices of a symbol come from.
+
 ## 0.3.10
 
 - `ChartTheme.styles` and `SeriesStyle`: each chart type can have colours, a line width and options of its own. `styleOf`, `withStyle` and `forType` read and change them. Without a style, a type looks as before.

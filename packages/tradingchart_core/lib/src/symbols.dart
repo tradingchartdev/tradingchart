@@ -11,6 +11,7 @@ final class SymbolInfo {
     String? name,
     this.description = '',
     this.category = '',
+    this.exchange = '',
     this.precision = 2,
     this.pip,
     this.groups = const {},
@@ -41,6 +42,7 @@ final class SymbolInfo {
           name: text('name', id),
           description: text('description', ''),
           category: text('category', ''),
+          exchange: text('exchange', ''),
           precision: readOptInt(json, 'precision') ?? 2,
           pip: json['pip'] == null
               ? null
@@ -66,6 +68,10 @@ final class SymbolInfo {
   /// One of [SymbolSource.categories], or empty.
   final String category;
 
+  /// Where its prices come from, or empty. The symbol search shows it: two
+  /// symbols of different exchanges may have the same [name].
+  final String exchange;
+
   /// Decimals of its prices.
   final int precision;
 
@@ -82,6 +88,7 @@ final class SymbolInfo {
         'name': name,
         'description': description,
         'category': category,
+        if (exchange.isNotEmpty) 'exchange': exchange,
         'precision': precision,
         if (pip != null) 'pip': pip,
         if (groups.isNotEmpty) 'groups': groups,
@@ -94,6 +101,7 @@ final class SymbolInfo {
       other.name == name &&
       other.description == description &&
       other.category == category &&
+      other.exchange == exchange &&
       other.precision == precision &&
       other.pip == pip &&
       other.groups.length == groups.length &&
@@ -105,6 +113,7 @@ final class SymbolInfo {
       name,
       description,
       category,
+      exchange,
       precision,
       pip,
       Object.hashAllUnordered(
