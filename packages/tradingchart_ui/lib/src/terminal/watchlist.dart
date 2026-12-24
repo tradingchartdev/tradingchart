@@ -165,6 +165,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     _sortTimer?.cancel();
     _scroll.dispose();
     _focus.dispose();
+    _swiped.dispose();
     super.dispose();
   }
 
@@ -506,15 +507,22 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                 translated: true,
                 onTap: _hasRoom(l, e) ? () => _moveToList(e, i) : null),
     ];
-    showUiPanel<void>(context,
-        anchor: _pressedAt & Size.zero,
-        width: 300,
-        builder: (_) => UiMenu(items: items, more: [
-              if (e is WatchSymbol)
-                FlagPicker(
-                    current: _state.flags[e.id],
-                    onPicked: (color) => _flag(e.id, color)),
-            ]));
+    showUiPanel<void>(context, anchor: _pressedAt & Size.zero, width: 300,
+        builder: (_) {
+      final flags = [
+        if (e is WatchSymbol)
+          FlagPicker(
+              current: _state.flags[e.id],
+              onPicked: (color) => _flag(e.id, color)),
+      ];
+      // By touch a swipe removes: the menu is for the flags first.
+      return uiIsTouch
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              ...flags,
+              Flexible(child: UiMenu(items: items)),
+            ])
+          : UiMenu(items: items, more: flags);
+    });
   }
 
   void _listMenu(BuildContext context) {
@@ -765,38 +773,50 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             math.max(_pressMoved, (e.position - _pressedAt).distance),
         // One stop for the Tab key, not one for each row.
         child: ExcludeFocus(
-          child: ReorderableList(
-            controller: _scroll,
-            padding: EdgeInsets.zero,
-            itemExtent: _extent(context),
-            itemCount: rows.length,
-            // onReorderItem needs Flutter 3.41; we support 3.29.
-            // ignore: deprecated_member_use
-            onReorder: _move,
-            onReorderEnd: (_) {
-              if (_pressMoved < kTouchSlop) _heldMenu(context);
+          child: NotificationListener<ScrollStartNotification>(
+            onNotification: (_) {
+              _swiped.value = null;
+              return false;
             },
-            proxyDecorator: (child, _, __) =>
-                themed(ColoredBox(color: panel, child: child)),
-            itemBuilder: (_, i) {
-              final e = rows[i];
-              return _DragRow(
-                key: ValueKey(switch (e) {
-                  WatchSymbol(:final id) => 'watch $id',
-                  WatchSection(:final name) => 'section $name',
-                }),
-                index: i,
-                enabled: _sort == null && _ownSections,
-                onHeld: (touch) => _held = touch ? e : null,
-                child: _row(context, e, i, numbers,
-                    marked: _focus.hasPrimaryFocus && i == marked),
-              );
-            },
+            child: ReorderableList(
+              controller: _scroll,
+              padding: EdgeInsets.zero,
+              itemExtent: _extent(context),
+              itemCount: rows.length,
+              // onReorderItem needs Flutter 3.41; we support 3.29.
+              // ignore: deprecated_member_use
+              onReorder: _move,
+              onReorderEnd: (_) {
+                if (_pressMoved < kTouchSlop) _heldMenu(context);
+              },
+              proxyDecorator: (child, _, __) =>
+                  themed(ColoredBox(color: panel, child: child)),
+              itemBuilder: (_, i) {
+                final e = rows[i];
+                return _DragRow(
+                  key: ValueKey(_keyOf(e)),
+                  index: i,
+                  enabled: _sort == null && _ownSections,
+                  onHeld: (touch) => _held = touch ? e : null,
+                  child: _SwipeRow(
+                    id: _keyOf(e),
+                    open: _swiped,
+                    enabled: uiIsTouch && (e is WatchSymbol || _ownSections),
+                    onRemove: () => _replace(e),
+                    child: _row(context, e, i, numbers,
+                        marked: _focus.hasPrimaryFocus && i == marked),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// The row whose button to remove it is open.
+  final _swiped = ValueNotifier<String?>(null);
 
   /// The entry of the last press, if it was by touch.
   WatchEntry? _held;
@@ -839,16 +859,51 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                 WatchSymbol(:final id) => _symbol(context, id, numbers),
               },
             );
-            return e is WatchSymbol
-                ? _flagged(context, e.id, row, active: active)
-                : row;
+            final removable = e is WatchSymbol || _ownSections;
+            return Stack(fit: StackFit.passthrough, children: [
+              e is WatchSymbol
+                  ? _flagged(context, e.id, row, active: active)
+                  : row,
+              if (removable && active && !uiIsTouch) ...[
+                // Instead of the last number, not over a part of it.
+                if (e is WatchSymbol && numbers.isNotEmpty)
+                  Positioned(
+                    right: 0,
+                    top: marked ? 1 : 0,
+                    bottom: marked ? 1 : 0,
+                    width: numbers.values.last + 12,
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                          color: open
+                              ? Color.alphaBlend(
+                                  c.accent.withValues(alpha: 0.18), c.panel)
+                              : c.hover),
+                    ),
+                  ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 32,
+                  child: _RemoveButton(
+                      key: ValueKey('remove ${_keyOf(e)}'),
+                      onTap: () => _replace(e)),
+                ),
+              ],
+            ]);
           },
         ),
       ),
     );
   }
 
-  /// [row] with its flag. With a mouse the place of the flag is a button.
+  static String _keyOf(WatchEntry e) => switch (e) {
+        WatchSymbol(:final id) => 'watch $id',
+        WatchSection(:final name) => 'section $name',
+      };
+
+  /// [row] with its flag. With a mouse the place of the flag is a button, and a
+  /// faint flag shows where it is.
   Widget _flagged(BuildContext context, String id, Widget row,
       {required bool active}) {
     final color = _state.flags[id];
@@ -856,9 +911,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         alignment: Alignment.centerLeft,
         child: color != null
             ? FlagMark(Color(color))
-            : active && !uiIsTouch
-                ? FlagMark(UiColors.of(context).border)
-                : null);
+            : uiIsTouch
+                ? null
+                : FlagMark(UiColors.of(context)
+                    .faint
+                    .withValues(alpha: active ? 0.9 : 0.35)));
     return Stack(fit: StackFit.passthrough, children: [
       row,
       Positioned(
@@ -925,6 +982,134 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         if (s != null)
           _Prices(quote: _quote(id), precision: s.precision, widths: numbers),
       ]),
+    );
+  }
+}
+
+/// The cross at the end of a row that the mouse is on.
+class _RemoveButton extends StatelessWidget {
+  const _RemoveButton({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    // The menu of the row has it for screen readers.
+    return ExcludeSemantics(
+      child: UiPressable(
+        onTap: onTap,
+        builder: (_, active) => Center(
+            child: UiIcon(UiIcons.close,
+                size: 14, color: active ? c.text : c.faint)),
+      ),
+    );
+  }
+}
+
+/// By touch: a swipe to the left opens a button that removes the row. One is
+/// open at a time.
+class _SwipeRow extends StatefulWidget {
+  const _SwipeRow(
+      {required this.id,
+      required this.open,
+      required this.enabled,
+      required this.onRemove,
+      required this.child});
+
+  final String id;
+  final ValueNotifier<String?> open;
+  final bool enabled;
+  final VoidCallback onRemove;
+  final Widget child;
+
+  @override
+  State<_SwipeRow> createState() => _SwipeRowState();
+}
+
+class _SwipeRowState extends State<_SwipeRow>
+    with SingleTickerProviderStateMixin {
+  static const _width = 76.0;
+
+  late final _out = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 180));
+
+  @override
+  void initState() {
+    super.initState();
+    widget.open.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    widget.open.removeListener(_follow);
+    _out.dispose();
+    super.dispose();
+  }
+
+  void _follow() =>
+      widget.open.value == widget.id ? _out.forward() : _out.reverse();
+
+  void _end(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final open = v.abs() > 300 ? v < 0 : _out.value > 0.5;
+    if (open) {
+      widget.open.value = widget.id;
+    } else if (widget.open.value == widget.id) {
+      widget.open.value = null;
+    }
+    // Also when it was so before: the finger left it in between.
+    _follow();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    final red = Color(UiColors.of(context).theme.downColor);
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onHorizontalDragUpdate: (d) => _out.value -= d.delta.dx / _width,
+      onHorizontalDragEnd: _end,
+      onHorizontalDragCancel: _follow,
+      child: AnimatedBuilder(
+        animation: _out,
+        child: widget.child,
+        builder: (_, child) => Stack(fit: StackFit.passthrough, children: [
+          Transform.translate(
+              offset: Offset(-_width * _out.value, 0), child: child),
+          if (_out.value > 0) ...[
+            // A tap beside the button only closes it.
+            Positioned.fill(
+              child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.open.value = null),
+            ),
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: _width * _out.value,
+              child: Semantics(
+                button: true,
+                label: uiTr(context, 'Remove'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    widget.open.value = null;
+                    widget.onRemove();
+                  },
+                  child: ColoredBox(
+                    color: red,
+                    child: const Center(
+                        child: UiIcon(UiIcons.trash,
+                            size: 20, color: Color(0xFFFFFFFF))),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }

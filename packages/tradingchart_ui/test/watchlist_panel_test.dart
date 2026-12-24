@@ -261,6 +261,62 @@ void main() {
     expect(opened, isEmpty);
   });
 
+  testWidgets('a swipe opens a button to remove the row, one at a time',
+      (tester) async {
+    await open(tester, size: phone, width: 300);
+    final remove = find.bySemanticsLabel('Remove');
+    Future<void> swipe(String id, double by) async {
+      await tester.drag(row(id), Offset(by, 0));
+      await tester.pumpAndSettle();
+    }
+
+    await swipe('AAA', -30);
+    expect(remove, findsNothing, reason: 'too short');
+    await swipe('AAA', -120);
+    expect(tester.getRect(remove).right, 300);
+    await swipe('BBB', -120);
+    expect(remove, findsOneWidget);
+    expect(tester.getCenter(remove).dy, tester.getCenter(row('BBB')).dy);
+
+    // A tap on the row closes it and opens nothing.
+    await tester.tap(row('BBB'));
+    await tester.pumpAndSettle();
+    expect(remove, findsNothing);
+    expect(opened, isEmpty);
+
+    await swipe('BBB', -120);
+    await swipe('BBB', 120);
+    expect(remove, findsNothing);
+    await swipe('BBB', -120);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(entries(), [w('AAA'), w('CCC')]);
+    expect(remove, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with a mouse: a cross removes, a faint flag is always there',
+      (tester) async {
+    await open(tester, entries: [w('AAA'), sec('S'), w('BBB')]);
+    expect(find.byWidgetPredicate((x) => '${x.runtimeType}' == 'FlagMark'),
+        findsNWidgets(2));
+    final cross = find.byKey(const ValueKey('remove watch BBB'));
+    expect(cross, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(row('BBB')));
+    addTearDown(mouse.removePointer);
+    await tester.pumpAndSettle();
+    expect(cross, findsOneWidget);
+    await tester.drag(row('BBB'), const Offset(-120, 0),
+        kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Remove'), findsNothing, reason: 'no swipe');
+    await tester.tapAt(tester.getCenter(cross), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(entries(), [w('AAA'), sec('S')]);
+    expect(opened, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('dragging around folded sections', (tester) async {
     await open(tester,
         from: TerminalState(watchlists: [

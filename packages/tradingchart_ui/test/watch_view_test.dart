@@ -228,7 +228,8 @@ void main() {
 
   testWidgets('flags', (tester) async {
     await open(tester);
-    expect(find.byType(FlagMark), findsNothing);
+    // A faint one in each row, to find the place.
+    expect(find.byType(FlagMark), findsNWidgets(3));
     // On computers a click at the left edge.
     await tap(tester, find.byKey(const ValueKey('flag BBB')));
     await tap(tester, button('Blue flag'));
@@ -239,7 +240,7 @@ void main() {
     await tap(tester, button('Red flag'));
     expect(state.flags.keys, ['BBB', 'CCC']);
     // One in each row and one to sort by.
-    expect(find.byType(FlagMark), findsNWidgets(3));
+    expect(find.byType(FlagMark), findsNWidgets(4));
     await tester.tapAt(tester.getCenter(find.byType(FlagMark).first));
     await tester.pumpAndSettle();
     expect(rows(tester), ['CCC', 'BBB', 'AAA']);
