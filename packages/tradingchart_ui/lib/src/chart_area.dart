@@ -26,6 +26,7 @@ class ChartArea extends StatefulWidget {
     this.onPickBar,
     this.onSettings,
     this.drawingMenu,
+    this.chartMenu,
     this.indicatorMenu,
     this.onIndicatorEdit,
     this.clock = DateTime.now,
@@ -57,6 +58,7 @@ class ChartArea extends StatefulWidget {
   /// As in TradingChartScaffold.
   final VoidCallback? onSettings;
   final DrawingMenuBuilder? drawingMenu;
+  final ChartMenuBuilder? chartMenu;
   final IndicatorMenuBuilder? indicatorMenu;
   final VoidCallback? Function(Indicator indicator)? onIndicatorEdit;
   final DateTime Function() clock;
@@ -158,16 +160,20 @@ class _ChartAreaState extends State<ChartArea> {
                 controller: _c, id: id, timeZoneOffset: widget.timeZoneOffset),
             onComparedRetry: widget.onComparedRetry,
             onPickBar: widget.onPickBar,
-            onContextMenu: (at, id) => showChartMenu(context,
-                controller: _c,
-                at: at,
-                drawingId: id,
-                paneId: _c.paneAt(
-                    (this.context.findRenderObject()! as RenderBox)
-                        .globalToLocal(at)),
-                timeZoneOffset: widget.timeZoneOffset,
-                drawingMenu: widget.drawingMenu,
-                onSettings: widget.onSettings),
+            onContextMenu: (at, id) {
+              final local = (this.context.findRenderObject()! as RenderBox)
+                  .globalToLocal(at);
+              showChartMenu(context,
+                  controller: _c,
+                  at: at,
+                  drawingId: id,
+                  paneId: _c.paneAt(local),
+                  price: _c.yToPrice(local.dy),
+                  timeZoneOffset: widget.timeZoneOffset,
+                  drawingMenu: widget.drawingMenu,
+                  chartMenu: widget.chartMenu,
+                  onSettings: widget.onSettings);
+            },
           ),
         ),
         if (widget.overlay case final overlay?) Positioned.fill(child: overlay),

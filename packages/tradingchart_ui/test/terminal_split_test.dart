@@ -578,6 +578,26 @@ void main() {
     expect(chosen, [('BBB', c, id), ('BBB', c, id)]);
   });
 
+  testDesktop('the menu of a chart, with the items of the app', (tester) async {
+    t.save('c1,1', five);
+    final chosen = <(String?, double?)>[];
+    await t.open(tester, null,
+        chartMenu: (context, c, symbol, price) => [
+              UiMenuItem('My item',
+                  onTap: () => chosen.add((symbol?.id, price)))
+            ]);
+    final c = t.chart(tester, 1), at = t.middle(tester, 1);
+    await tester.tapAt(at,
+        buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tester.widget<UiRow>(find.byType(UiRow).first).label, 'My item');
+    await tester.tap(find.text('My item'));
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(find.byType(TradingChart).at(1)).dy;
+    expect(chosen, [('BBB', c.yToPrice(at.dy - top))]);
+    expect(chosen.single.$2, isNotNull);
+  });
+
   testDesktop('the menu of an indicator, with the items of the app',
       (tester) async {
     t.save('c1,1', five);

@@ -44,6 +44,11 @@ enum _Column {
 typedef WatchlistMark = ({String name, Widget mark})? Function(
     SymbolInfo symbol);
 
+/// The app's own items for the menu of [symbol] in the watchlist; [quote] is its
+/// newest price, null until there is one.
+typedef WatchlistMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context, SymbolInfo symbol, SymbolQuote? quote);
+
 /// Colours of new sections, one after the other.
 const _sectionColors = [
   0xFF2962FF,
@@ -67,6 +72,7 @@ class WatchlistPanel extends StatefulWidget {
       this.onSearch,
       this.logoBuilder,
       this.mark,
+      this.menu,
       required this.onError});
 
   final SymbolSource source;
@@ -85,6 +91,7 @@ class WatchlistPanel extends StatefulWidget {
   final VoidCallback? onSearch;
   final LogoBuilder? logoBuilder;
   final WatchlistMark? mark;
+  final WatchlistMenuBuilder? menu;
   final void Function(Object error, StackTrace stack) onError;
 
   @override
@@ -497,7 +504,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   void _entryMenu(BuildContext context, WatchEntry e) {
     if (e is WatchSection && !_ownSections) return;
+    final known = e is WatchSymbol ? _known[e.id] : null;
     final items = [
+      if (known != null)
+        ...?widget.menu?.call(context, known, _quotes[known.id]?.value),
       if (e is WatchSection)
         UiMenuItem('Rename',
             icon: UiIcons.pencil,

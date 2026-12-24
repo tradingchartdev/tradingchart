@@ -1,4 +1,6 @@
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
+
+import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'controller.dart';
 import 'render/scene.dart';
@@ -32,5 +34,30 @@ extension ScaleLock on TradingChartController {
     final frame = ChartScene.last(this)?.frame;
     final i = frame?.paneAt(local) ?? frame?.axisAt(local);
     return i == null ? null : panes.panes[i].id;
+  }
+
+  /// How far [price] is from the top of the chart; null when it does not show,
+  /// also while another pane hides the prices.
+  double? priceToY(double price) {
+    final p = _prices;
+    if (p == null) return null;
+    final y = p.scale.priceToY(price);
+    return y >= p.box.top && y < p.box.bottom ? y : null;
+  }
+
+  /// The price at [y] from the top of the chart; null outside the prices.
+  double? yToPrice(double y) {
+    final p = _prices;
+    if (p == null || y < p.box.top || y >= p.box.bottom) return null;
+    final price = p.scale.yToPrice(y);
+    return price.isFinite ? price : null;
+  }
+
+  ({Rect box, PriceScale scale})? get _prices {
+    final scene = ChartScene.last(this);
+    final i = scene?.panes.indexWhere((p) => p.isMain) ?? -1;
+    return i < 0
+        ? null
+        : (box: scene!.frame.panes[i], scale: scene.panes[i].price);
   }
 }

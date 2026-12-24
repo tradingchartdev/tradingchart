@@ -182,6 +182,24 @@ void main() {
     await expectLater(chart, matchesGoldenFile('goldens/marked_crosshair.png'));
   });
 
+  testWidgets('from a price to its place and back', (tester) async {
+    final fresh = TradingChartController();
+    addTearDown(fresh.dispose);
+    expect((fresh.priceToY(1), fresh.yToPrice(1)), (null, null)); // not shown
+    final c = await pump(tester, sampleBars(120), size: const Size(600, 300));
+    c.addIndicator(Osc());
+    await tester.pump();
+    c.crosshair.value = const Offset(200, 80);
+    final price = c.crosshairPrice!;
+    expect(c.yToPrice(80), price);
+    expect(c.priceToY(price), closeTo(80, 1e-6));
+    expect(c.yToPrice(260), isNull); // another pane
+    expect(c.priceToY(price * 100), isNull);
+    c.maximizePane(c.panes.panes.last.id);
+    await tester.pump();
+    expect(c.priceToY(price), isNull);
+  });
+
   testWidgets('a marked price', (tester) async {
     final c = await pump(tester, sampleBars(120), size: const Size(600, 300));
     c.addIndicator(Osc());

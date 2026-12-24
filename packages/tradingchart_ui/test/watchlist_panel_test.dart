@@ -33,7 +33,8 @@ void main() {
       Size size = wide,
       double textScale = 1,
       ChartTheme theme = ChartTheme.dark,
-      WatchlistMark? mark}) async {
+      WatchlistMark? mark,
+      WatchlistMenuBuilder? ownMenu}) async {
     opened = [];
     errors = [];
     adds = 0;
@@ -63,6 +64,7 @@ void main() {
                     },
                     onAdd: () => adds++,
                     mark: mark,
+                    menu: ownMenu,
                     onError: (e, _) => errors.add(e)),
               );
             }),
@@ -165,6 +167,22 @@ void main() {
               .left));
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('the items of the app in the menu of a symbol', (tester) async {
+    final chosen = <(String, double?)>[];
+    await open(tester,
+        entries: [w('AAA'), w('GONE')],
+        ownMenu: (_, s, quote) => [
+              UiMenuItem('Mine', onTap: () => chosen.add((s.id, quote?.price)))
+            ]);
+    send({'AAA': q(1.5)});
+    await tester.pump();
+    await menu(tester, row('AAA'));
+    await pick(tester, 'Mine');
+    expect(chosen, [('AAA', 1.5)]);
+    await menu(tester, row('GONE'));
+    expect(find.text('Mine'), findsNothing);
   });
 
   testWidgets('no sign for a change that rounds to nothing', (tester) async {

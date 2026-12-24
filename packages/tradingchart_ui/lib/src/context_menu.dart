@@ -16,6 +16,11 @@ import 'visible_on.dart';
 typedef DrawingMenuBuilder = List<UiMenuItem> Function(
     BuildContext context, Drawing d);
 
+/// The app's own items for the menu of the chart, at its top. [price] is that at
+/// the place of the click; null outside the prices.
+typedef ChartMenuBuilder = List<UiMenuItem> Function(
+    BuildContext context, double? price);
+
 /// The app's own items for the menu of [indicator], at its top.
 typedef IndicatorMenuBuilder = List<UiMenuItem> Function(
     BuildContext context, Indicator indicator);
@@ -23,14 +28,17 @@ typedef IndicatorMenuBuilder = List<UiMenuItem> Function(
 /// The right click menu at [at] on the screen, for [TradingChart.onContextMenu]:
 /// of drawing [drawingId], which gets selected, or of the chart. [onSettings]
 /// opens the chart's settings; null: no such item. [paneId] is the pane there
-/// ([ScaleLock.paneAt]), whose scale can be locked.
+/// ([ScaleLock.paneAt]), whose scale can be locked. [price] is that there, for
+/// [chartMenu].
 void showChartMenu(BuildContext context,
     {required TradingChartController controller,
     required Offset at,
     String? drawingId,
     String? paneId,
+    double? price,
     Duration timeZoneOffset = Duration.zero,
     DrawingMenuBuilder? drawingMenu,
+    ChartMenuBuilder? chartMenu,
     VoidCallback? onSettings}) {
   final c = controller;
   void show(Widget Function(BuildContext) menu) => showUiPanel<void>(context,
@@ -48,12 +56,16 @@ void showChartMenu(BuildContext context,
   final empty = c.drawings.value.drawings.isEmpty;
   final epoch = c.drawingsEpoch;
   final pane = c.panes.panes.where((p) => p.id == paneId).firstOrNull;
+  final mine = chartMenu?.call(context, price) ?? const [];
   show((_) => UiCloseWhen(
       listenable: c,
       gone: () => c.drawingsEpoch != epoch,
       child: UiMenu(items: [
+        ...mine,
         UiMenuItem('Scroll to the last bar',
-            icon: UiIcons.right, onTap: c.scrollToLast),
+            icon: UiIcons.right,
+            section: mine.isNotEmpty,
+            onTap: c.scrollToLast),
         UiMenuItem('Reset the price scale', icon: UiIcons.scale, onTap: () {
           for (final p in c.panes.panes) {
             if (!p.scale.locked) c.setScale(p.id, p.scale.automatic);
