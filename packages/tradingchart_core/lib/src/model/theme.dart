@@ -1,5 +1,7 @@
 import '../drawings/drawing.dart';
 import '../json.dart';
+import 'chart_type.dart';
+import 'series_style.dart';
 
 /// Colours (ARGB ints), text size, line styles and switches of a chart.
 /// Immutable.
@@ -39,6 +41,7 @@ final class ChartTheme {
     this.periodColor = _periodColor,
     this.periodWidth = 1,
     this.periodDash = LineDash.dashed,
+    this.styles = const {},
   });
 
   /// Shows on dark and light charts.
@@ -143,6 +146,40 @@ final class ChartTheme {
   final double periodWidth;
   final LineDash periodDash;
 
+  /// What chart types have of their own. Those that are not here look as the
+  /// colours above say.
+  final Map<ChartType, SeriesStyle> styles;
+
+  SeriesStyle styleOf(ChartType type) => styles[type] ?? const SeriesStyle();
+
+  ChartTheme withStyle(ChartType type, SeriesStyle style) =>
+      copyWith(styles: {...styles, type: style});
+
+  /// This theme with the colours that bars of [type] have. Fills follow their
+  /// lines, each with its own opacity.
+  ChartTheme forType(ChartType type) {
+    final s = styles[type];
+    if (s == null) return this;
+    int? tint(int? color, int keep) =>
+        color == null ? null : (keep & 0xFF000000) | (color & 0x00FFFFFF);
+    return copyWith(
+      upColor: s.upColor,
+      downColor: s.downColor,
+      upWickColor: s.upWickColor,
+      downWickColor: s.downWickColor,
+      lineColor: s.lineColor,
+      lineWidth: s.lineWidth,
+      areaTopColor: tint(s.lineColor, areaTopColor),
+      areaBottomColor: tint(s.lineColor, areaBottomColor),
+      baselineUpLineColor: s.upColor,
+      baselineDownLineColor: s.downColor,
+      baselineUpFillColor: tint(s.upColor, baselineUpFillColor),
+      baselineDownFillColor: tint(s.downColor, baselineDownFillColor),
+      hlcUpFillColor: tint(s.upColor, hlcUpFillColor),
+      hlcDownFillColor: tint(s.downColor, hlcDownFillColor),
+    );
+  }
+
   ChartTheme copyWith({
     int? background,
     int? grid,
@@ -178,6 +215,7 @@ final class ChartTheme {
     int? periodColor,
     double? periodWidth,
     LineDash? periodDash,
+    Map<ChartType, SeriesStyle>? styles,
   }) =>
       ChartTheme(
         background: background ?? this.background,
@@ -216,6 +254,7 @@ final class ChartTheme {
         periodColor: periodColor ?? this.periodColor,
         periodWidth: periodWidth ?? this.periodWidth,
         periodDash: periodDash ?? this.periodDash,
+        styles: styles ?? this.styles,
       );
 
   /// Switches and the line of the periods are left out at their defaults.
@@ -254,7 +293,15 @@ final class ChartTheme {
         if (periodColor != _periodColor) 'periodColor': periodColor,
         if (periodWidth != 1) 'periodWidth': periodWidth,
         if (periodDash != LineDash.dashed) 'periodDash': periodDash.name,
+        if (_ownStyles.isNotEmpty)
+          'styles': {
+            for (final MapEntry(:key, :value) in _ownStyles)
+              key.name: value.toJson()
+          },
       };
+
+  Iterable<MapEntry<ChartType, SeriesStyle>> get _ownStyles =>
+      styles.entries.where((e) => e.value != const SeriesStyle());
 
   /// Throws [FormatException] for missing keys, bad colours or sizes. Keys
   /// added in v0.2 may be missing (v0.1 themes): they then come from [light]
@@ -330,6 +377,18 @@ final class ChartTheme {
       periodDash: j['periodDash'] == null
           ? LineDash.dashed
           : readEnum(j, 'periodDash', LineDash.values),
+      styles: j['styles'] == null
+          ? const {}
+          : {
+              // Types that only a newer version knows are left out.
+              for (final MapEntry(:key, :value)
+                  in readField<Map<String, Object?>>(j, 'styles').entries)
+                for (final type in ChartType.values)
+                  if (type.name == key)
+                    type: value is Map<String, Object?>
+                        ? SeriesStyle.fromJson(value)
+                        : throw FormatException('bad style of "$key"')
+            },
     );
   }
 
@@ -368,6 +427,7 @@ final class ChartTheme {
         periodColor,
         periodWidth,
         periodDash,
+        for (final type in ChartType.values) styleOf(type),
       ];
 
   @override

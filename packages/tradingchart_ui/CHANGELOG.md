@@ -1,3 +1,7 @@
+## 0.7.10
+
+- Chart settings: the Symbol tab changes only the chart type that is shown, so bars can be white while candles stay in colour. Candles have body, borders and wick, each with a switch and colours; bars have HLC and thin bars; lines have a colour and a width.
+
 ## 0.7.9
 
 - Indicator settings: a key with a capital first or a space, such as `RSI Length`, is shown as it is.

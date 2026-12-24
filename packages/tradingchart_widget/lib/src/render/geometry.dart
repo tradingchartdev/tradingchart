@@ -82,21 +82,28 @@ final class SeriesGeometry {
   final downBodies = FloatBuffer();
   final upWicks = FloatBuffer();
   final downWicks = FloatBuffer();
+  final upBorders = FloatBuffer();
+  final downBorders = FloatBuffer();
 
   /// [ChartType.bars]: a high-low line, open tick left, close tick right,
   /// coloured by close vs open. [ChartType.hollowCandles]: coloured by close
   /// vs previous close, hollow when close > open. Anything else: candles.
+  /// [style] can colour bars and candles by the previous close too, and leave
+  /// parts out.
   void build(BarData bars, ChartScene scene,
-      {ChartType type = ChartType.candles}) {
+      {ChartType type = ChartType.candles,
+      SeriesStyle style = const SeriesStyle()}) {
     upBodies.clear();
     downBodies.clear();
     upWicks.clear();
     downWicks.clear();
+    upBorders.clear();
+    downBorders.clear();
     final range = scene.range;
     if (range == null) return;
     final s = scene.main.price;
     if (scene.viewport.barSpacing < 2) {
-      _compressed(bars, scene, s, range.first, range.last);
+      _compressed(bars, scene, s, range.first, range.last, style);
       return;
     }
     final half = barHalfWidth(scene);
@@ -109,10 +116,10 @@ final class SeriesGeometry {
       final bottom = math.max(math.max(yo, yc), top + 1);
       switch (type) {
         case ChartType.bars:
-          (c >= o ? upWicks : downWicks)
-            ..line(x, yh, x, yl)
-            ..line(x - half, yo, x, yo)
-            ..line(x, yc, x + half, yc);
+          final w = style.rises(bars, i) ? upWicks : downWicks;
+          w.line(x, yh, x, yl);
+          if (!style.hlc) w.line(x - half, yo, x, yo);
+          w.line(x, yc, x + half, yc);
         case ChartType.hollowCandles:
           final up = c >= (i > 0 ? bars.close(i - 1) : o);
           final w = up ? upWicks : downWicks;
@@ -120,25 +127,44 @@ final class SeriesGeometry {
             ..line(x, math.min(yh, yl), x, top)
             ..line(x, bottom, x, math.max(yh, yl));
           if (c > o) {
-            w
-              ..line(x - half, top, x + half, top)
-              ..line(x + half, top, x + half, bottom)
-              ..line(x + half, bottom, x - half, bottom)
-              ..line(x - half, bottom, x - half, top);
+            _outline(w, x, half, top, bottom);
           } else {
             (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
           }
         default:
-          final up = c >= o;
-          (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
-          (up ? upWicks : downWicks).line(x, yh, x, yl);
+          final up = style.rises(bars, i);
+          if (style.body) {
+            (up ? upBodies : downBodies).rect(x - half, top, x + half, bottom);
+          }
+          if (style.borders) {
+            _outline(up ? upBorders : downBorders, x, half, top, bottom);
+          }
+          if (!style.wick) continue;
+          final w = up ? upWicks : downWicks;
+          if (style.body) {
+            w.line(x, yh, x, yl);
+          } else {
+            // Not through an empty body.
+            w
+              ..line(x, math.min(yh, yl), x, top)
+              ..line(x, bottom, x, math.max(yh, yl));
+          }
       }
     }
   }
 
+  static void _outline(
+          FloatBuffer b, double x, double half, double top, double bottom) =>
+      b
+        ..line(x - half, top, x + half, top)
+        ..line(x + half, top, x + half, bottom)
+        ..line(x + half, bottom, x - half, bottom)
+        ..line(x - half, bottom, x - half, top);
+
   /// Several bars per pixel: one high-low line per pixel column.
-  void _compressed(
-      BarData bars, ChartScene scene, PriceScale s, int first, int last) {
+  void _compressed(BarData bars, ChartScene scene, PriceScale s, int first,
+      int last, SeriesStyle style) {
+    var before = first > 0 ? bars.close(first - 1) : bars.open(first);
     var col = scene.xOf(first).floor();
     var open = bars.open(first), close = bars.close(first);
     var high = bars.high(first), low = bars.low(first);
@@ -147,7 +173,9 @@ final class SeriesGeometry {
       final x = col + 0.5;
       final yh = s.priceToY(high);
       final yl = math.max(s.priceToY(low), yh + 1);
-      (close >= open ? upWicks : downWicks).line(x, yh, x, yl);
+      final up = close >= (style.byPreviousClose ? before : open);
+      (up ? upWicks : downWicks).line(x, yh, x, yl);
+      before = close;
     }
 
     for (var i = first + 1; i <= last; i++) {

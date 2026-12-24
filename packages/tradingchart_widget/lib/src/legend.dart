@@ -24,6 +24,7 @@ class DefaultLegend extends StatelessWidget {
     required this.theme,
     required this.formatPrice,
     this.previousClose,
+    this.byPreviousClose = false,
   });
 
   final Bar? bar;
@@ -32,6 +33,9 @@ class DefaultLegend extends StatelessWidget {
 
   /// Close of the bar before, for the change. Null: no change is shown.
   final double? previousClose;
+
+  /// Whether the colour says how the bar closed against the bar before.
+  final bool byPreviousClose;
 
   /// The change with its sign, or null when there is none to show.
   String? _change(double close) {
@@ -52,6 +56,8 @@ class DefaultLegend extends StatelessWidget {
     if (b == null) return const SizedBox.shrink();
     final change = theme.showChange ? _change(b.close) : null;
     if (!theme.showOhlc && change == null) return const SizedBox.shrink();
+    final rises =
+        b.close >= (byPreviousClose ? previousClose ?? b.open : b.open);
     return Text(
       [
         if (theme.showOhlc)
@@ -60,7 +66,7 @@ class DefaultLegend extends StatelessWidget {
         if (change != null) change,
       ].join('  '),
       style: TextStyle(
-        color: Color(b.close >= b.open ? theme.upColor : theme.downColor),
+        color: Color(rises ? theme.upColor : theme.downColor),
         fontSize: theme.textSize,
       ),
     );

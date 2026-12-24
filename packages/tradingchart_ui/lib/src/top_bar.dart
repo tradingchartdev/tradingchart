@@ -4,6 +4,7 @@ import 'package:tradingchart_indicators/tradingchart_indicators.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
+import 'chart_types.dart';
 import 'drawing_toolbar.dart';
 import 'icons.dart';
 import 'indicator_picker.dart';
@@ -116,21 +117,6 @@ typedef _Tool = ({
 });
 
 class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
-  static const _types = <ChartType, (String, UiIconData)>{
-    ChartType.bars: ('Bars', UiIcons.bars),
-    ChartType.candles: ('Candles', UiIcons.candles),
-    ChartType.hollowCandles: ('Hollow candles', UiIcons.candles),
-    ChartType.line: ('Line', UiIcons.line),
-    ChartType.lineWithMarkers: ('Line with markers', UiIcons.markers),
-    ChartType.stepLine: ('Step line', UiIcons.steps),
-    ChartType.area: ('Area', UiIcons.area),
-    ChartType.hlcArea: ('HLC area', UiIcons.area),
-    ChartType.baseline: ('Baseline', UiIcons.baseline),
-    ChartType.columns: ('Columns', UiIcons.columns),
-    ChartType.highLow: ('High-low', UiIcons.highLow),
-    ChartType.heikinAshi: ('Heikin Ashi', UiIcons.candles),
-  };
-
   static const _scales = {
     ScaleMode.linear: 'Linear',
     ScaleMode.log: 'Logarithmic',
@@ -163,7 +149,7 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
   }
 
   void _chartType(BuildContext context) => showUiMenu(context, items: [
-        for (final MapEntry(key: t, value: (name, icon)) in _types.entries)
+        for (final MapEntry(key: t, value: (name, icon)) in chartTypes.entries)
           UiMenuItem(name,
               icon: icon,
               checked: t == _c.chartType,
@@ -186,7 +172,11 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
             badges: widget.indicatorBadges,
             registry: widget.registry)
       ),
-      (label: 'Chart type', icon: _types[_c.chartType]!.$2, onTap: _chartType),
+      (
+        label: 'Chart type',
+        icon: chartTypes[_c.chartType]!.$2,
+        onTap: _chartType
+      ),
       (
         label: 'Undo',
         icon: UiIcons.undo,
@@ -483,7 +473,7 @@ class _ChartBottomBarState extends _ChartTopBarState<ChartBottomBar> {
   }
 
   Widget _type(BuildContext context) {
-    final types = [..._ChartTopBarState._types.entries];
+    final types = [...chartTypes.entries];
     return Builder(
         builder: (context) => UiButton(
             label: 'Chart type',

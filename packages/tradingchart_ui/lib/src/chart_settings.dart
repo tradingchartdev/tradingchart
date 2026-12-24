@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import 'basics.dart';
+import 'chart_types.dart';
 import 'color_picker.dart';
 import 'fields.dart';
 import 'panel.dart';
@@ -101,7 +102,7 @@ class _SettingsState extends State<_Settings> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ...switch (_tab) {
-                  0 => _symbol(t),
+                  0 => _symbol(context, t),
                   1 => _canvas(t),
                   2 => _scales(context, t),
                   _ => _legend(t),
@@ -124,19 +125,120 @@ class _SettingsState extends State<_Settings> {
           child:
               UiColorButton(label: label, color: color, onChanged: onChanged));
 
-  List<Widget> _symbol(ChartTheme t) => [
-        _color('Up body', t.upColor, (c) => _set(_withUp(_t, c))),
-        _color('Down body', t.downColor, (c) => _set(_withDown(_t, c))),
-        _color(
-            'Up wick', t.upWickColor, (c) => _set(_t.copyWith(upWickColor: c))),
-        _color('Down wick', t.downWickColor,
-            (c) => _set(_t.copyWith(downWickColor: c))),
-        _color('Line', t.lineColor, (c) => _set(_withLine(_t, c))),
-        UiField('Line width',
-            child: UiWidthPicker(
-                value: t.lineWidth,
-                onChanged: (v) => _set(_t.copyWith(lineWidth: v)))),
+  /// Each chart type has a style of its own.
+  ChartType get _type => widget.controller.chartType;
+
+  void _style(SeriesStyle Function(SeriesStyle s) change) =>
+      _set(_t.withStyle(_type, change(_t.styleOf(_type))));
+
+  List<Widget> _symbol(BuildContext context, ChartTheme theme) {
+    final t = theme.forType(_type), s = theme.styleOf(_type);
+
+    /// A part with its colours for up and down, and a switch when [on] is given.
+    Widget pair(String name, int up, int down,
+        SeriesStyle Function(SeriesStyle s, int? up, int? down) change,
+        {bool? on, SeriesStyle Function(SeriesStyle s, bool v)? turn}) {
+      final colors = [
+        UiColorButton(
+            label: 'Up ${name.toLowerCase()}',
+            color: up,
+            onChanged: (c) => _style((s) => change(s, c, null))),
+        const SizedBox(width: 4),
+        UiColorButton(
+            label: 'Down ${name.toLowerCase()}',
+            color: down,
+            onChanged: (c) => _style((s) => change(s, null, c))),
       ];
+      return Row(children: [
+        Expanded(
+            child: on == null
+                ? Text(uiTr(context, name))
+                : UiToggle(
+                    label: name,
+                    value: on,
+                    onChanged: (v) => _style((s) => turn!(s, v)))),
+        const SizedBox(width: 12),
+        ...colors,
+      ]);
+    }
+
+    SeriesStyle upDown(SeriesStyle s, int? up, int? down) =>
+        s.copyWith(upColor: up, downColor: down);
+    SeriesStyle wicks(SeriesStyle s, int? up, int? down) =>
+        s.copyWith(upWickColor: up, downWickColor: down);
+    final byPrevious = UiToggle(
+        label: 'Colour by previous close',
+        value: s.byPreviousClose,
+        onChanged: (v) => _style((s) => s.copyWith(byPreviousClose: v)));
+    final line = _color(
+        'Line', t.lineColor, (c) => _style((s) => s.copyWith(lineColor: c)));
+    final width = UiField('Line width',
+        child: UiWidthPicker(
+            value: t.lineWidth,
+            onChanged: (v) => _style((s) => s.copyWith(lineWidth: v))));
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(uiTr(context, chartTypes[_type]!.$1),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      ...switch (_type) {
+        ChartType.candles || ChartType.heikinAshi => [
+            byPrevious,
+            pair('Body', t.upColor, t.downColor, upDown,
+                on: s.body, turn: (s, v) => s.copyWith(body: v)),
+            pair(
+                'Borders',
+                s.upBorderColor ?? t.upColor,
+                s.downBorderColor ?? t.downColor,
+                // A colour is chosen to be seen.
+                (s, up, down) => s.copyWith(
+                    borders: true, upBorderColor: up, downBorderColor: down),
+                on: s.borders,
+                turn: (s, v) => s.copyWith(borders: v)),
+            pair('Wick', t.upWickColor, t.downWickColor, wicks,
+                on: s.wick, turn: (s, v) => s.copyWith(wick: v)),
+          ],
+        ChartType.hollowCandles => [
+            pair('Body', t.upColor, t.downColor, upDown),
+            pair('Wick', t.upWickColor, t.downWickColor, wicks),
+          ],
+        ChartType.bars => [
+            byPrevious,
+            UiToggle(
+                label: 'HLC bars',
+                value: s.hlc,
+                onChanged: (v) => _style((s) => s.copyWith(hlc: v))),
+            UiToggle(
+                label: 'Thin bars',
+                value: s.thin,
+                onChanged: (v) => _style((s) => s.copyWith(thin: v))),
+            pair('Colour', t.upColor, t.downColor, upDown),
+          ],
+        ChartType.columns => [
+            pair('Colour', t.upColor, t.downColor, upDown),
+          ],
+        ChartType.baseline => [
+            // The theme can have lines here unlike its bars.
+            pair('Colour', t.baselineUpLineColor, t.baselineDownLineColor,
+                upDown),
+            width,
+          ],
+        ChartType.hlcArea => [
+            pair('Colour', t.upColor, t.downColor, upDown),
+            line,
+            width,
+          ],
+        ChartType.highLow => [line],
+        ChartType.line ||
+        ChartType.lineWithMarkers ||
+        ChartType.stepLine ||
+        ChartType.area =>
+          [line, width],
+      },
+    ];
+  }
 
   List<Widget> _canvas(ChartTheme t) => [
         // Nothing lies behind the chart.
@@ -216,24 +318,3 @@ class _SettingsState extends State<_Settings> {
             onChanged: (v) => _set(_t.copyWith(showIndicatorValues: v))),
       ];
 }
-
-// The fills of the area types follow their lines, each with its own opacity.
-
-int _tint(int color, int keep) => (keep & 0xFF000000) | (color & 0x00FFFFFF);
-
-ChartTheme _withLine(ChartTheme t, int c) => t.copyWith(
-    lineColor: c,
-    areaTopColor: _tint(c, t.areaTopColor),
-    areaBottomColor: _tint(c, t.areaBottomColor));
-
-ChartTheme _withUp(ChartTheme t, int c) => t.copyWith(
-    upColor: c,
-    baselineUpLineColor: c,
-    baselineUpFillColor: _tint(c, t.baselineUpFillColor),
-    hlcUpFillColor: _tint(c, t.hlcUpFillColor));
-
-ChartTheme _withDown(ChartTheme t, int c) => t.copyWith(
-    downColor: c,
-    baselineDownLineColor: c,
-    baselineDownFillColor: _tint(c, t.baselineDownFillColor),
-    hlcDownFillColor: _tint(c, t.hlcDownFillColor));

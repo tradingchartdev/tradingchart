@@ -34,6 +34,7 @@ export 'src/symbols.dart';
 export 'src/timeframe.dart';
 export 'src/model/chart_type.dart';
 export 'src/model/pane_layout.dart';
+export 'src/model/series_style.dart';
 export 'src/model/template.dart';
 export 'src/model/theme.dart';
 export 'src/model/watchlist.dart';
