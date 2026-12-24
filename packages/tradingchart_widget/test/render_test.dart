@@ -130,6 +130,30 @@ void main() {
     expect(find.text('Vol'), findsOneWidget);
   });
 
+  testWidgets('the legend has values of lines that an indicator draws itself',
+      (tester) async {
+    for (final (color, shown) in [
+      (0xFF112233, const Color(0xFF112233)),
+      (0x00FFFFFF, Color(ChartTheme.dark.text)),
+      (0, null),
+    ]) {
+      await tester.pumpWidget(host(IndicatorLegend(
+        indicator: _Line(color),
+        values: [
+          Float64List.fromList([7])
+        ],
+        index: 0,
+        hidden: false,
+        theme: ChartTheme.dark,
+        format: (v) => '$v',
+        onHide: () {},
+        onRemove: () {},
+      )));
+      final it = tester.widgetList<Text>(find.text('7.0'));
+      expect(it.map((t) => t.style!.color), [if (shown != null) shown]);
+    }
+  });
+
   for (final (name, s) in [
     ('log', const PriceScaleSettings(mode: ScaleMode.log)),
     ('percent', const PriceScaleSettings(mode: ScaleMode.percent)),
@@ -430,4 +454,19 @@ void main() {
     expect(zone.asked!.bars, lessThan(120));
     expect(zone.asked!.to, lessThan(c.bars.length));
   });
+}
+
+final class _Line extends Indicator {
+  _Line(this.color);
+  final int color;
+  @override
+  String get id => 'line';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+  @override
+  List<PlotSpec> get plots => [LinePlot(name: 'Line', color: color)];
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {}
+  @override
+  Map<String, Object?> toJson() => {'type': 'line'};
 }

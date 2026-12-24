@@ -155,6 +155,31 @@ final class FakeIndicator extends Indicator {
   Map<String, Object?> toJson() => {'type': id};
 }
 
+/// The highest close so far only stands at its own bar: a new one takes the
+/// last one away again.
+final class TopMark extends Indicator {
+  @override
+  String get id => 'top';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.pane;
+  @override
+  List<PlotSpec> get plots => const [LinePlot(name: 'top', color: 0xFFFF0000)];
+  @override
+  bool get rewrites => true;
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    out[0].fillRange(0, bars.length, double.nan);
+    var top = 0;
+    for (var i = 1; i < bars.length; i++) {
+      if (bars.close(i) > bars.close(top)) top = i;
+    }
+    if (!bars.isEmpty) out[0][top] = bars.close(top);
+  }
+
+  @override
+  Map<String, Object?> toJson() => {'type': id};
+}
+
 /// One plot, but a fill that points at plot 3: invalid.
 final class BadFill extends Indicator {
   @override

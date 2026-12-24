@@ -254,7 +254,9 @@ class IndicatorLegend extends StatelessWidget {
 
   /// What plot [p] shows at bar [i], or null.
   double? _valueAt(int p, int i) {
-    final from = i - indicator.plots[p].shift;
+    final plot = indicator.plots[p];
+    if (plot is LinePlot && plot.color == 0) return null;
+    final from = i - plot.shift;
     if (from < 0 || from >= values[p].length) return null;
     final v = values[p][from];
     return v.isFinite ? v : null;
@@ -277,8 +279,9 @@ class IndicatorLegend extends StatelessWidget {
                 child: Text(format(v),
                     style: style.copyWith(
                         color: switch (indicator.plots[p]) {
-                      LinePlot(:final color) => Color(color),
-                      HistogramPlot() => Color(theme.text),
+                      LinePlot(:final color) when color >>> 24 > 0 =>
+                        Color(color),
+                      _ => Color(theme.text),
                     })),
               ),
         const SizedBox(width: 4),
