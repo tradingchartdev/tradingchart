@@ -899,13 +899,6 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             ]));
   }
 
-  /// Whether the last digit of a price is a tenth of a pip.
-  static bool _raises(SymbolInfo s) => switch (s.pip) {
-        final pip? when s.precision > 0 =>
-          (pip * math.pow(10, s.precision) - 10).abs() < 1e-6,
-        _ => false,
-      };
-
   Widget _symbol(
       BuildContext context, String id, Map<_Column, double> numbers) {
     final s = _known[id];
@@ -930,11 +923,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               style: const TextStyle(fontWeight: FontWeight.w500)),
         ),
         if (s != null)
-          _Prices(
-              quote: _quote(id),
-              precision: s.precision,
-              raised: _raises(s),
-              widths: numbers),
+          _Prices(quote: _quote(id), precision: s.precision, widths: numbers),
       ]),
     );
   }
@@ -979,16 +968,10 @@ class _DragRow extends StatelessWidget {
 /// last move changed have its colour.
 class _Prices extends StatefulWidget {
   const _Prices(
-      {required this.quote,
-      required this.precision,
-      required this.raised,
-      required this.widths});
+      {required this.quote, required this.precision, required this.widths});
 
   final ValueListenable<SymbolQuote?> quote;
   final int precision;
-
-  /// Whether the last digit is small and high.
-  final bool raised;
 
   /// The columns there is room for.
   final Map<_Column, double> widths;
@@ -1045,47 +1028,16 @@ class _PricesState extends State<_Prices> {
   Widget _digits(double price, Color plain, Color moved) {
     final text = _text(price);
     final from = math.min(_moved ?? text.length, text.length);
-    final end = widget.raised ? text.length - 1 : text.length;
-    const style = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
-    final main = Text.rich(
+    return Text.rich(
         TextSpan(children: [
           TextSpan(
-              text: text.substring(0, math.min(from, end)),
-              style: TextStyle(color: plain)),
-          if (from < end)
+              text: text.substring(0, from), style: TextStyle(color: plain)),
+          if (from < text.length)
             TextSpan(
-                text: text.substring(from, end),
-                style: TextStyle(color: moved)),
+                text: text.substring(from), style: TextStyle(color: moved)),
         ]),
         maxLines: 1,
-        style: style);
-    if (!widget.raised) return main;
-    return Semantics(
-      label: text,
-      excludeSemantics: true,
-      child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            main,
-            Text(text.substring(end),
-                style: style.copyWith(
-                    fontSize:
-                        (DefaultTextStyle.of(context).style.fontSize ?? 13) *
-                            0.7,
-                    color: from < text.length ? moved : plain)),
-          ]),
-    );
-  }
-
-  /// With a sign, but none for a change that rounds to nothing.
-  static String _signed(double v, int digits) {
-    final text = v.abs().toStringAsFixed(digits);
-    return !text.contains(RegExp('[1-9]'))
-        ? text
-        : v < 0
-            ? '-$text'
-            : '+$text';
+        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
   }
 
   @override

@@ -1,7 +1,7 @@
 ## 0.7.9
 
 - Indicator settings: a key with a capital first or a space, such as `RSI Length`, is shown as it is.
-- Watchlist: the digits that the last move of a price changed keep its colour, in place of a short flash. A tenth of a pip is small and high.
+- Watchlist: the digits that the last move of a price changed keep its colour, in place of a short flash.
 
 ## 0.7.8
 

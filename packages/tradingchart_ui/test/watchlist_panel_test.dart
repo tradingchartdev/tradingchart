@@ -195,22 +195,6 @@ void main() {
     expect(await parts(9.99), {'9.99': down});
   });
 
-  testWidgets('a tenth of a pip is small and high', (tester) async {
-    source.symbols = [
-      SymbolInfo(id: 'AAA', precision: 5, pip: 0.0001),
-      SymbolInfo(id: 'BBB', precision: 2, pip: 0.01),
-    ];
-    await open(tester, entries: [w('AAA'), w('BBB')]);
-    send({'AAA': q(1.06858), 'BBB': q(1.25)});
-    await tester.pump();
-    expect(find.text('1.25'), findsOneWidget);
-    final main = tester.getRect(find.text('1.0685')),
-        last = tester.getRect(find.text('8'));
-    expect(last.left, main.right);
-    expect(last.height, lessThan(main.height));
-    expect(find.bySemanticsLabel(RegExp(r'1\.06858')), findsOneWidget);
-  });
-
   testWidgets('a price builds its own row only', (tester) async {
     await open(tester);
     send({'AAA': q(1), 'BBB': q(1), 'CCC': q(1)});
