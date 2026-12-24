@@ -99,6 +99,15 @@ extension DrawingCopies on TradingChartController {
   }
 }
 
+/// A change that can be undone. [held]: the indicator it is about; null for
+/// drawings, whose steps are of no use for another symbol.
+@internal
+final class UndoStep {
+  const UndoStep(this.undo, this.redo, [this.held]);
+  final VoidCallback undo, redo;
+  final Object? held;
+}
+
 /// The controller's drawings: the set, selection, the tool being placed,
 /// undo and redo.
 ///
@@ -121,7 +130,8 @@ mixin DrawingControls on ChangeNotifier {
   void Function(Drawing d)? onDrawingPlaced;
 
   final _drawings = ValueNotifier(const DrawingSet());
-  final _history = DrawingHistory();
+  static const _steps = 100;
+  final _undo = <UndoStep>[], _redo = <UndoStep>[];
   final _edits = ValueNotifier(0);
   final _selection = ValueNotifier<String?>(null);
   final _placing = ValueNotifier<Drawing?>(null);
@@ -154,8 +164,33 @@ mixin DrawingControls on ChangeNotifier {
 
   String? get activeTool => _activeTool;
 
-  bool get canUndo => _history.canUndo;
-  bool get canRedo => _history.canRedo;
+  /// Whether a change of the drawings, or an indicator that was added or
+  /// removed, can be undone.
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  /// Adds [step], which was just done, to what can be undone.
+  @internal
+  void record(UndoStep step) {
+    _undo.add(step);
+    if (_undo.length > _steps) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  /// The indicators that undo and redo know.
+  @internal
+  Iterable<Object> get held => [..._undo, ..._redo].map((s) => s.held).nonNulls;
+
+  @internal
+  void forgetIndicators() => _forget((s) => s.held != null);
+
+  void _forget(bool Function(UndoStep s) which) {
+    _undo.removeWhere(which);
+    _redo.removeWhere(which);
+  }
+
+  void _recordDrawings(DrawingSet before, DrawingSet after) =>
+      record(UndoStep(() => _restore(before), () => _restore(after)));
 
   MagnetMode get magnet => _magnet;
   set magnet(MagnetMode value) {
@@ -188,7 +223,7 @@ mixin DrawingControls on ChangeNotifier {
     notifyListeners();
   }
 
-  /// Loads another symbol's drawings: clears undo history and selection and
+  /// Loads another symbol's drawings: clears their undo history and selection and
   /// cancels placing and dragging. Does not fire [drawingEdits]. Throws
   /// [ArgumentError] (changing nothing) for a duplicate id or a drawing that
   /// could not be saved.
@@ -200,7 +235,7 @@ mixin DrawingControls on ChangeNotifier {
     }
     cancelDrawing();
     _dragBase = null;
-    _history.clear();
+    _forget((s) => s.held == null);
     _epoch++;
     _selection.value = null;
     _drawings.value = s;
@@ -257,14 +292,18 @@ mixin DrawingControls on ChangeNotifier {
 
   void undo() {
     endDrag();
-    final s = _history.undo(_drawings.value);
-    if (s != null) _restore(s);
+    if (_undo.isEmpty) return;
+    final step = _undo.removeLast();
+    _redo.add(step);
+    step.undo();
   }
 
   void redo() {
     endDrag();
-    final s = _history.redo(_drawings.value);
-    if (s != null) _restore(s);
+    if (_redo.isEmpty) return;
+    final step = _redo.removeLast();
+    _undo.add(step);
+    step.redo();
   }
 
   /// Throws [ArgumentError] for an unknown id.
@@ -384,7 +423,7 @@ mixin DrawingControls on ChangeNotifier {
     final base = _dragBase;
     _dragBase = null;
     if (base == null || identical(base, _drawings.value)) return;
-    _history.push(base);
+    _recordDrawings(base, _drawings.value);
     _edits.value++;
     notifyListeners();
   }
@@ -418,7 +457,7 @@ mixin DrawingControls on ChangeNotifier {
 
   void _commit(DrawingSet next) {
     endDrag();
-    _history.push(_drawings.value);
+    _recordDrawings(_drawings.value, next);
     _drawings.value = next;
     _edits.value++;
     notifyListeners();

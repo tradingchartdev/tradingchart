@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -336,5 +338,88 @@ void main() {
         fills: const [PlotFill.plots(0, 1, color: 1)]);
     expect(() => c.addIndicator(bad), throwsArgumentError);
     expect(c.indexOfIndicator('fake'), -1);
+  });
+
+  group('undo of indicators', () {
+    late TradingChartController c;
+    setUp(() => c = TradingChartController(volume: false));
+    tearDown(() => c.dispose());
+    List<String> on() =>
+        [for (var k = 0; k < c.indicatorCount; k++) c.indicatorAt(k).id];
+
+    test('a removed one comes back where it was, as it was', () {
+      c
+        ..setBars(sampleBars(5))
+        ..addIndicator(Sma(3), newPane: true)
+        ..addIndicator(Ema(3), pane: c.panes.panes.last.id)
+        ..addIndicator(Sma(2), newPane: true)
+        ..setIndicatorHidden('sma_3_close', true)
+        ..resizePanes({c.panes.panes[1].id: 0.7});
+      final before = jsonEncode(c.template.toJson()), order = on();
+      c.removeIndicator('sma_3_close');
+      c.undo();
+      expect(jsonEncode(c.template.toJson()), before);
+      expect(on(), order);
+      // Its pane closes, and comes back under its own id for its drawings.
+      c
+        ..removeIndicator('ema_3_close')
+        ..removeIndicator('sma_3_close');
+      expect(c.panes.panes, hasLength(2));
+      c
+        ..undo()
+        ..undo();
+      expect(jsonEncode(c.template.toJson()), before);
+      expect(c.plotValues(0).single.last, isNot(isNaN));
+      c
+        ..redo()
+        ..redo();
+      expect(on(), ['sma_2_close']);
+      expect(c.canRedo, isFalse);
+    });
+
+    test('one line with drawings; another symbol keeps those of indicators',
+        () {
+      final d = Drawing(
+          id: 'a',
+          tool: 'horizontalLine',
+          paneId: PaneLayout.mainId,
+          anchors: const [(time: 1, price: 2)]);
+      c
+        ..addIndicator(Sma(3))
+        ..addDrawing(d)
+        ..removeIndicator('sma_3_close')
+        ..undo();
+      expect(on(), ['sma_3_close']);
+      expect(c.drawings.value.drawings, [d]);
+      c.undo();
+      expect(on(), ['sma_3_close']);
+      expect(c.drawings.value.drawings, isEmpty);
+      c
+        ..redo()
+        ..setDrawings(const DrawingSet());
+      c.undo();
+      expect(on(), isEmpty);
+      expect(c.canUndo, isFalse);
+    });
+
+    test('settings that changed since stay; another look starts anew', () {
+      c
+        ..addIndicator(Sma(3))
+        ..replaceIndicator('sma_3_close', Sma(9))
+        ..undo();
+      expect(on(), isEmpty);
+      c.redo();
+      expect(on(), ['sma_9_close']);
+      c
+        ..removeIndicator('sma_9_close')
+        ..addIndicator(Ema(4))
+        ..replaceIndicator('ema_4_close', Sma(9))
+        ..undo()
+        ..undo();
+      expect(on(), ['sma_9_close']);
+      c.applyTemplate(c.template);
+      expect((c.canUndo, c.canRedo), (false, false));
+      expect(TradingChartController().canUndo, isFalse, reason: 'volume');
+    });
   });
 }

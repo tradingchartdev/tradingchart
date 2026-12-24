@@ -507,6 +507,26 @@ void main() {
     expect(find.byType(UiToggle), findsNothing, reason: 'over the prices');
   });
 
+  testWidgets('Undo in the top bar brings a removed indicator back',
+      (tester) async {
+    c.addIndicator(Rsi(7));
+    await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: wide),
+        child: WidgetsApp(
+            color: const Color(0xFF000000),
+            pageRouteBuilder: <T>(RouteSettings s, WidgetBuilder b) =>
+                PageRouteBuilder<T>(
+                    settings: s, pageBuilder: (x, _, __) => b(x)),
+            home: TradingChartScaffold(controller: c))));
+    await tester.pumpAndSettle();
+    c.removeIndicator(Rsi(7).id);
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, button('Undo'));
+    expect((c.indicatorAt(c.indicatorCount - 1) as Rsi).period, 7);
+    await tapAndSettle(tester, button('Redo'));
+    expect(c.indexOfIndicator(Rsi(7).id), -1);
+  });
+
   testWidgets('settings: a key that is a name already stays as it is',
       (tester) async {
     c.addIndicator(Named(14));

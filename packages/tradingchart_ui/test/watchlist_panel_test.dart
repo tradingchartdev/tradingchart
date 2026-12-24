@@ -163,32 +163,36 @@ void main() {
     expect(entries(), [w('AAA')]);
   });
 
-  testWidgets('a price flashes for 400 ms', (tester) async {
+  testWidgets('the digits that a move changed keep its colour', (tester) async {
     await open(tester);
-    Color? color() => tester
-        .renderObject<RenderParagraph>(find.descendant(
-            of: row('AAA'), matching: find.textContaining(RegExp(r'^\d'))))
-        .text
-        .style
-        ?.color;
-    send({'AAA': q(10)});
-    await tester.pump();
-    final plain = color();
-    send({'AAA': q(11)});
-    await tester.pump();
-    expect(color(), Color(ChartTheme.dark.upColor));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(color(), isNot(plain));
-    await tester.pump(const Duration(milliseconds: 201));
-    expect(color(), plain);
-    send({'AAA': q(10)});
-    await tester.pump();
-    expect(color(), Color(ChartTheme.dark.downColor));
-    await tester.pump(const Duration(milliseconds: 401));
+    final up = Color(ChartTheme.dark.upColor),
+        down = Color(ChartTheme.dark.downColor);
+    Future<Map<String, Color?>> parts(double price, [double? before]) async {
+      send({'AAA': q(price, before)});
+      await tester.pump();
+      final text = tester
+          .renderObject<RenderParagraph>(find.descendant(
+              of: row('AAA'), matching: find.textContaining(RegExp(r'^\d'))))
+          .text;
+      final out = <String, Color?>{};
+      text.visitChildren((s) {
+        if (s is TextSpan && (s.text ?? '').isNotEmpty) {
+          out[s.text!] = s.style?.color;
+        }
+        return true;
+      });
+      return out;
+    }
+
+    final plain = (await parts(12.34)).values.single;
+    expect(plain, isNot(anyOf(up, down)));
+    expect(await parts(12.36), {'12.3': plain, '6': up});
+    await tester.pump(const Duration(minutes: 1));
     // The same price, another close before.
-    send({'AAA': q(10, 9)});
-    await tester.pump();
-    expect(color(), plain);
+    expect(await parts(12.36, 9), {'12.3': plain, '6': up});
+    expect(await parts(12.361), {'12.3': plain, '6': up});
+    expect(await parts(11.99), {'1': plain, '1.99': down});
+    expect(await parts(9.99), {'9.99': down});
   });
 
   testWidgets('a price builds its own row only', (tester) async {
