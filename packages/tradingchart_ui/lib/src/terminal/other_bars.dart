@@ -41,7 +41,7 @@ final class OtherBars {
     for (var k = 0; same && k < n; k++) {
       same = identical(controller.indicatorAt(k), _seen[k]);
     }
-    if (!same) return _plan();
+    if (!same || _chart != null && _names(_chart!).any(_isNew)) return _plan();
     final bars = controller.loadedBars;
     final first = bars.isEmpty ? double.nan : bars.time(0);
     if (first == _first || bars.isEmpty) return;
@@ -50,6 +50,10 @@ final class OtherBars {
       _reach(key, line);
     }
   }
+
+  Iterable<BarsKey> _names(BarsKey chart) =>
+      _seen.expand((x) => x.otherBars(chart));
+  bool _isNew(BarsKey key) => !_lines.containsKey(key);
 
   /// After the chart's own request, and once for many changes.
   void _plan() {
@@ -69,10 +73,7 @@ final class OtherBars {
     ];
     _chart = chart;
     _seen = now;
-    final wanted = {
-      if (chart != null)
-        for (final x in now) ...x.otherBars(chart)
-    };
+    final wanted = {if (chart != null) ..._names(chart)};
     for (final key in [..._lines.keys]) {
       if (!wanted.contains(key)) _lines.remove(key)!.close();
     }
@@ -96,6 +97,8 @@ final class OtherBars {
     if (_chart == null) return;
     final keys = x.otherBars(_chart!);
     if (keys.isEmpty) return;
+    // One that it just found comes with the next plan.
+    if (keys.any(_isNew)) return;
     controller.setOtherBars(
         x.id, [for (final key in keys) _lines[key]!.bars.loadedBars],
         from: from);

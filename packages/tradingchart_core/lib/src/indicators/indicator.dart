@@ -194,7 +194,9 @@ abstract class Indicator {
   /// The bars of other symbols or timeframes that this one reads on a chart of
   /// [chart]. `TradingTerminal` loads them from its source, back to where the
   /// chart begins, and keeps them live. Never those of [chart] itself. The
-  /// same for the same [chart].
+  /// same for the same [chart], but it may get longer at its end while the
+  /// indicator computes: until those bars are there, `computeWith` gets fewer
+  /// lists or empty ones.
   List<BarsKey> otherBars(BarsKey chart) => const [];
 
   /// As [compute], for one that also reads what the chart shows (null: its app
