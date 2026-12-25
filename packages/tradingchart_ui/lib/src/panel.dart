@@ -311,9 +311,11 @@ class UiMenuLine extends StatelessWidget {
       color: UiColors.of(context).border);
 }
 
-/// Opens a menu under [context]'s widget, or at [anchor].
+/// Opens a menu under [context]'s widget, or at [anchor]. A long one needs a
+/// [title], see [UiMenu.title].
 Future<void> showUiMenu(BuildContext context,
         {required List<UiMenuItem> items,
+        String? title,
         Rect? anchor,
         bool beside = false,
         double width = 220}) =>
@@ -321,10 +323,15 @@ Future<void> showUiMenu(BuildContext context,
         anchor: anchor ?? uiRectOf(context),
         beside: beside,
         width: width,
-        builder: (_) => UiMenu(items: items));
+        builder: (_) => UiMenu(title: title, items: items));
 
 class UiMenu extends StatelessWidget {
-  const UiMenu({super.key, required this.items, this.more = const []});
+  const UiMenu(
+      {super.key, this.title, required this.items, this.more = const []});
+
+  /// On phones: shown above the menu with a close button, and the menu takes
+  /// half of the screen at most, so a long one leaves room to tap beside it.
+  final String? title;
 
   final List<UiMenuItem> items;
 
@@ -332,7 +339,25 @@ class UiMenu extends StatelessWidget {
   final List<Widget> more;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) {
+    final title = this.title;
+    if (title == null || !uiIsPhone(context)) return _list(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+          maxHeight: math.max(320, MediaQuery.sizeOf(context).height / 2)),
+      child: UiPanelBody(
+        title: title,
+        scrolls: false,
+        // The body keeps clear of the edge of the screen.
+        child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: Builder(builder: _list)),
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) => SingleChildScrollView(
         padding: EdgeInsets.only(
             top: 4,
             bottom: 4 +

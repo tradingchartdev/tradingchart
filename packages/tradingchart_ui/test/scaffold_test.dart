@@ -324,6 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(button('Chart type'), findsNothing);
     await choose(tester, 'More', 'Chart type');
+    await tester.ensureVisible(row('Area'));
     await tester.tap(row('Area'));
     await tester.pumpAndSettle();
     expect(c.chartType, ChartType.area);

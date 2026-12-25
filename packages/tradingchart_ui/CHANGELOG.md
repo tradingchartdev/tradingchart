@@ -1,5 +1,6 @@
 ## Unreleased
 
+- On phones the menus "More" and "Chart type" have a title and a close button, and take half of the screen at most: the list scrolls. `title` of `showUiMenu` does it for a menu of your own.
 - The chart says what it shows: the logo and name of the symbol, the timeframe, and the exchange with its picture. The chart settings have a switch for it, "Symbol". With several charts the exchange stands in their headers.
 - `ChartArea.title`: the same for a chart of your own.
 - `indicatorPages` of `TradingTerminal`, `TradingChartScaffold`, the top bars and `showIndicatorPicker`: tabs in the window of indicators that your app fills itself, such as with indicators from its server. They get what is typed in the search.

@@ -297,6 +297,7 @@ void main() {
     await open(tester, size: phone);
     await tester.tap(button('More'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Layout'));
     await tester.tap(find.text('Layout'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout r1,1')));
