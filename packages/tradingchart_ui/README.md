@@ -147,8 +147,8 @@ compared symbols. The watchlist and a replayed chart's price stream stay live, s
 back to the present.
 
 Your source needs nothing new. To reach a moment far back, the terminal asks it for older pages, up to
-100 for each chart; a moment that needs more says so and leaves everything as it was. A replay is not
-saved: the terminal always opens live.
+100 for each chart; a moment that needs more says so and leaves everything as it was. A running
+replay is saved under the key `replay` and goes on there after a restart.
 
 ### Chart settings and time zone
 
@@ -165,11 +165,11 @@ final controller = TradingChartController()
 TradingTerminal(
   source: source,
   controller: controller,
-  timeZoneOffset: const Duration(hours: 2), // until the user chooses another one
+  offsetAt: deviceClock, // until the user chooses another one
 );
 ```
 
-The time zones are fixed offsets from UTC, without summer time. In a screen of your own, open the same
+The user can choose a city, with its summer time, or a fixed offset from UTC. In a screen of your own, open the same
 dialog with `showChartSettings`.
 
 ### Keeping the user's lists, settings and drawings
