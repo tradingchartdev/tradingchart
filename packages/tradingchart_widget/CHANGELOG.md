@@ -1,3 +1,7 @@
+## Unreleased
+
+- `TradingChartController.setOtherBars`: a price of a longer bar that began before the chart does no longer compute an indicator all over again.
+
 ## 0.3.12
 
 - `TradingChartController.priceToY` and `yToPrice`: where a price is on the chart, for an app that puts its own things over it.

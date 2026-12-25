@@ -186,12 +186,13 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     final k = indexOfIndicator(id);
     if (k < 0) return;
     final a = _active[k]..others = others;
-    // A bar of a longer timeframe counts for all bars after its start.
-    final first = from == null ? 0 : math.max(0, bars.countUntil(from) - 1);
-    if (first == 0) {
+    if (from == null || bars.length < 2) {
       _recompute(a);
     } else {
-      _update(a, first);
+      // A bar of a longer timeframe counts for all bars after its start. When
+      // that is before the chart, the first bar keeps what it had: from 0 on
+      // everything would be computed anew, with every price.
+      _update(a, math.max(1, bars.countUntil(from) - 1));
     }
     notifyListeners();
   }
