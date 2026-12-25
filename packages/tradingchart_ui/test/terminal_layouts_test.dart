@@ -254,6 +254,7 @@ void main() {
       await t.open(tester, null, size: phone);
       await tester.tap(button('More'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Saved layouts'));
       await tester.tap(find.text('Saved layouts'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('New layout'));

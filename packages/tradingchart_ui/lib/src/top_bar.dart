@@ -152,7 +152,8 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
     ]);
   }
 
-  void _chartType(BuildContext context) => showUiMenu(context, items: [
+  void _chartType(BuildContext context) =>
+      showUiMenu(context, title: 'Chart type', items: [
         for (final MapEntry(key: t, value: (name, icon)) in chartTypes.entries)
           UiMenuItem(name,
               icon: icon,
@@ -322,7 +323,7 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
         _button((
           label: 'More',
           icon: UiIcons.more,
-          onTap: (context) => showUiMenu(context, items: [
+          onTap: (context) => showUiMenu(context, title: 'More', items: [
                 for (final t in tools)
                   if (!shown.containsKey(t.label)) _menuItem(context, t),
                 // Not in the bar: the drawing toolbar has it too.
@@ -460,16 +461,20 @@ class _ChartBottomBarState extends _ChartTopBarState<ChartBottomBar> {
           anchor: uiRectOf(context),
           width: 220,
           builder: (_) => AtBottom(
-                child: UiMenu(items: [
-                  for (final t in tools)
-                    _ChartTopBarState._menuItem(context, t),
-                  if (widget.onTitle case final f?
-                      when widget.onInstruments != null)
-                    UiMenuItem('Symbol search', icon: UiIcons.search, onTap: f),
-                  UiMenuItem('Object tree',
-                      icon: UiIcons.tree,
-                      onTap: () => showObjectTree(context, controller: _c)),
-                ], more: widget.actions),
+                child: UiMenu(
+                    title: 'More',
+                    items: [
+                      for (final t in tools)
+                        _ChartTopBarState._menuItem(context, t),
+                      if (widget.onTitle case final f?
+                          when widget.onInstruments != null)
+                        UiMenuItem('Symbol search',
+                            icon: UiIcons.search, onTap: f),
+                      UiMenuItem('Object tree',
+                          icon: UiIcons.tree,
+                          onTap: () => showObjectTree(context, controller: _c)),
+                    ],
+                    more: widget.actions),
               ));
 
   Widget _drawing(BuildContext context) {
