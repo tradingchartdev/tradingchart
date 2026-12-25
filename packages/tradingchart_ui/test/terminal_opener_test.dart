@@ -74,4 +74,36 @@ void main() {
     await settle(tester);
     expect(source.calls, hasLength(asked + 1));
   });
+
+  testDesktop('a panel of the app under the charts', (tester) async {
+    final seen = <String?>[];
+    late Future<void> Function(int) load;
+    late TradingChartController chart;
+    source = TestSource(data: (id, t) => run(500));
+    Widget terminal(double height) => TradingTerminal(
+        source: source,
+        initialSymbol: 'AAA',
+        initialTimeframe: Timeframe.minutes(1),
+        chartPanel: (context, c, symbol, loadUntil) {
+          seen.add(symbol?.id);
+          (chart, load) = (c, loadUntil);
+          return SizedBox(key: const ValueKey('own'), height: height);
+        });
+    await pumpUi(tester, terminal(150));
+    await settle(tester);
+    Rect at(Finder f) => tester.getRect(f);
+    final own = find.byKey(const ValueKey('own'));
+    expect(seen.last, 'AAA');
+    expect(at(own).height, 150);
+    expect(at(own).top, at(find.byType(TradingChart)).bottom);
+    await load(450);
+    expect(chart.bars.length, 500);
+    // Too high: some of the chart stays.
+    await pumpUi(tester, terminal(5000));
+    await settle(tester);
+    expect(at(find.byType(TradingChart)).height, 160);
+    chart.maximizePane(PaneLayout.mainId, fullScreen: true);
+    await settle(tester);
+    expect(own, findsNothing);
+  });
 }

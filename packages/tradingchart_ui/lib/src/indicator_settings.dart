@@ -196,6 +196,12 @@ class _IndicatorSettingsState extends State<_IndicatorSettings> {
           ])),
       final bool v =>
         UiToggle(label: name, value: v, onChanged: (v) => _set(key, v)),
+      final String v when _choices(key, v)?.isEmpty ?? false => UiField(name,
+          child: SizedBox(
+            width: 150,
+            child: UiValueField(
+                label: name, text: v, apply: (s) => _set(key, s.trim())),
+          )),
       final String v when _choices(key, v) != null =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(uiTr(context, name)),

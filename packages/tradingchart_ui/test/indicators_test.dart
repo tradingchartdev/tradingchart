@@ -17,6 +17,17 @@ final class Named extends Mine {
   Map<String, Object?> toJson() => {'type': 'named', 'RSI Length': length};
 }
 
+/// With a text that the user types.
+final class Worded extends Mine {
+  Worded(this.word);
+  final String word;
+
+  @override
+  Map<String, List<String>> get choices => const {'Word': []};
+  @override
+  Map<String, Object?> toJson() => {'type': 'worded', 'Word': word};
+}
+
 /// An app's own indicator with every kind of setting.
 class Mine extends Indicator {
   Mine({this.mult = 2, this.fast = true, this.bandColor = 0xFF112233}) {
@@ -604,6 +615,27 @@ void main() {
     await tester.pump();
     expect(find.textContaining('must be 1 to 5000'), findsOneWidget);
     expect((c.indicatorAt(0) as Rsi).period, 21);
+  });
+
+  testWidgets('settings: a text to type', (tester) async {
+    await pump(tester);
+    c.addIndicator(Worded('one'));
+    showIndicatorSettings(page,
+        controller: c,
+        id: 'mine',
+        registry: IndicatorRegistry({
+          'worded': (j) => j['Word'] == 'no'
+              ? throw const FormatException('Word: this does not fit')
+              : Worded('${j['Word']}')
+        }));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Word'), ' two words ');
+    await tester.pump();
+    expect((c.indicatorAt(0) as Worded).word, 'two words');
+    await tester.enterText(field('Word'), 'no');
+    await tester.pump();
+    expect(find.text('Word: this does not fit'), findsOneWidget);
+    expect((c.indicatorAt(0) as Worded).word, 'two words');
   });
 
   testWidgets('settings: decimals and choices', (tester) async {

@@ -180,7 +180,8 @@ abstract class Indicator {
       ? ValueFormat.price
       : ValueFormat.compact;
 
-  /// Allowed values of text settings, by JSON key, for settings screens.
+  /// Allowed values of text settings, by JSON key, for settings screens. An
+  /// empty list: any text, that the user types.
   Map<String, List<String>> get choices => const {};
 
   /// Writes values for bars `fromIndex..bars.length - 1` into `out[plot][i]`
