@@ -38,7 +38,7 @@ Future<void> showIndicatorPicker(BuildContext context,
         Map<String, String> badges = const {},
         IndicatorRegistry? registry}) =>
     showUiPanel<void>(context,
-        width: 520,
+        width: 580,
         fullOnPhone: true,
         builder: (_) => IndicatorPicker(
             controller: controller,

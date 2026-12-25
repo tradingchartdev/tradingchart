@@ -167,6 +167,27 @@ void main() {
     expect((on, tab), (true, 1));
   });
 
+  testWidgets('a mouse reaches tabs that do not fit', (tester) async {
+    int? tab;
+    await pumpUi(
+        tester,
+        Center(
+          child: SizedBox(
+            width: 200,
+            child: UiTabs(
+                labels: [for (var i = 0; i < 6; i++) 'Tab number $i'],
+                index: 0,
+                onChanged: (i) => tab = i),
+          ),
+        ));
+    await tester.drag(find.byType(UiTabs), const Offset(-900, 0),
+        kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tab, null);
+    await tester.tap(button('Tab number 5'), kind: PointerDeviceKind.mouse);
+    expect(tab, 5);
+  });
+
   for (final (name, theme) in [
     ('dark', ChartTheme.dark),
     ('light', ChartTheme.light)
