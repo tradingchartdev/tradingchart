@@ -40,6 +40,7 @@ class ChartTopBar extends StatefulWidget {
     this.dark,
     this.indicators,
     this.indicatorTabs = const [],
+    this.indicatorPages = const [],
     this.indicatorBadges = const {},
     this.registry,
     this.actions = const [],
@@ -90,6 +91,9 @@ class ChartTopBar extends StatefulWidget {
 
   /// More tabs of the indicator picker, after "Indicators".
   final List<IndicatorTab> indicatorTabs;
+
+  /// Tabs that the app fills itself, in the same place.
+  final List<IndicatorPage> indicatorPages;
 
   /// A short mark after a name in the indicator picker, such as NEW or BETA,
   /// by [IndicatorEntry] id.
@@ -169,6 +173,7 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
             prefs: widget.prefs,
             entries: widget.indicators,
             tabs: widget.indicatorTabs,
+            pages: widget.indicatorPages,
             badges: widget.indicatorBadges,
             registry: widget.registry)
       ),
@@ -426,6 +431,7 @@ class ChartBottomBar extends ChartTopBar {
     super.dark,
     super.indicators,
     super.indicatorTabs,
+    super.indicatorPages,
     super.indicatorBadges,
     super.registry,
     super.actions,

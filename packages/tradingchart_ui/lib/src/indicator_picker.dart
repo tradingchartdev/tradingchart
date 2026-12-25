@@ -18,6 +18,15 @@ final List<IndicatorEntry> builtInIndicators = indicatorCatalog;
 /// More indicators, in a tab of their own.
 typedef IndicatorTab = ({String name, List<IndicatorEntry> entries});
 
+/// A tab that the app fills itself, such as with indicators from its server.
+/// [builder] gets what is typed in the search, and the room of the list: its
+/// child scrolls by itself.
+typedef IndicatorPage = ({
+  String name,
+  Widget Function(
+      BuildContext context, TradingChartController chart, String search) builder
+});
+
 /// Opens the [IndicatorPicker]. [registry] is for the app's own indicators, as
 /// in [showIndicatorSettings].
 Future<void> showIndicatorPicker(BuildContext context,
@@ -25,6 +34,7 @@ Future<void> showIndicatorPicker(BuildContext context,
         required ValueNotifier<ChartUiPrefs> prefs,
         List<IndicatorEntry>? entries,
         List<IndicatorTab> tabs = const [],
+        List<IndicatorPage> pages = const [],
         Map<String, String> badges = const {},
         IndicatorRegistry? registry}) =>
     showUiPanel<void>(context,
@@ -35,6 +45,7 @@ Future<void> showIndicatorPicker(BuildContext context,
             prefs: prefs,
             entries: entries,
             tabs: tabs,
+            pages: pages,
             badges: badges,
             registry: registry));
 
@@ -47,6 +58,7 @@ class IndicatorPicker extends StatefulWidget {
       required this.prefs,
       this.entries,
       this.tabs = const [],
+      this.pages = const [],
       this.badges = const {},
       this.registry});
 
@@ -59,6 +71,10 @@ class IndicatorPicker extends StatefulWidget {
   /// More tabs, after "Indicators" with [entries]. They show their entries
   /// without categories; the search and the favourites go over all tabs.
   final List<IndicatorTab> tabs;
+
+  /// Tabs of the app's own, after [tabs]. While one is open the search is for
+  /// it.
+  final List<IndicatorPage> pages;
 
   /// A short mark after a name, such as NEW or BETA, by entry id.
   final Map<String, String> badges;
@@ -91,8 +107,13 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
   String _query = '';
   int _category = 0;
 
-  /// 0: [_entries]; then those of [IndicatorPicker.tabs].
+  /// 0: [_entries]; then those of [IndicatorPicker.tabs] and its pages.
   int _tab = 0;
+
+  /// The open one of [IndicatorPicker.pages].
+  IndicatorPage? get _page => _tab > widget.tabs.length
+      ? widget.pages[_tab - 1 - widget.tabs.length]
+      : null;
 
   List<IndicatorEntry> _found(List<String> favourites) {
     final q = _query.trim().toLowerCase();
@@ -125,30 +146,35 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
   @override
   Widget build(BuildContext context) {
     final phone = uiIsPhone(context);
-    final list = UiSelect(
-      listenable: Listenable.merge([widget.controller, widget.prefs]),
-      select: () =>
-          (widget.controller.panes, widget.prefs.value.favoriteIndicators),
-      builder: (context, state) {
-        final (_, favourites) = state;
-        final found = _found(favourites);
-        if (found.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(uiTr(context, 'Nothing found'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: UiColors.of(context).faint)),
+    final page = _page;
+    final list = page != null
+        ? page.builder(context, widget.controller, _query.trim())
+        : UiSelect(
+            listenable: Listenable.merge([widget.controller, widget.prefs]),
+            select: () => (
+              widget.controller.panes,
+              widget.prefs.value.favoriteIndicators
+            ),
+            builder: (context, state) {
+              final (_, favourites) = state;
+              final found = _found(favourites);
+              if (found.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(uiTr(context, 'Nothing found'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: UiColors.of(context).faint)),
+                );
+              }
+              return ListView(
+                key: const ValueKey('indicators'),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final e in found) _row(e, favourites.contains(e.id)),
+                ],
+              );
+            },
           );
-        }
-        return ListView(
-          key: const ValueKey('indicators'),
-          padding: EdgeInsets.zero,
-          children: [
-            for (final e in found) _row(e, favourites.contains(e.id)),
-          ],
-        );
-      },
-    );
     return UiPanelBody(
       title: 'Indicators',
       scrolls: false,
@@ -198,22 +224,24 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
   }
 
   /// [body] under the row of tabs, if there are more than one.
-  Widget _withTabs(bool phone, Widget body) => widget.tabs.isEmpty
-      ? body
-      : Column(
-          mainAxisSize: phone ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-              UiTabs(
-                  labels: ['Indicators', for (final t in widget.tabs) t.name],
-                  index: _tab,
-                  onChanged: (i) => setState(() => _tab = i)),
-              Container(
-                  height: 1,
-                  margin: const EdgeInsets.symmetric(vertical: 6),
-                  color: UiColors.of(context).border),
-              phone ? Expanded(child: body) : body,
-            ]);
+  Widget _withTabs(bool phone, Widget body) =>
+      widget.tabs.isEmpty && widget.pages.isEmpty
+          ? body
+          : Column(
+              mainAxisSize: phone ? MainAxisSize.max : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                  UiTabs(labels: [
+                    'Indicators',
+                    for (final t in widget.tabs) t.name,
+                    for (final p in widget.pages) p.name,
+                  ], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+                  Container(
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(vertical: 6),
+                      color: UiColors.of(context).border),
+                  phone ? Expanded(child: body) : body,
+                ]);
 
   Widget _row(IndicatorEntry e, bool favourite) {
     final on = widget.controller.indexOfIndicator(_ids[e.id]!) >= 0;
