@@ -340,10 +340,14 @@ class _SettingsState extends State<_Settings> {
                       'Time ${i + 1}',
                       UiValueField(
                           label: 'Time ${i + 1}',
-                          text: timeText(a.time, widget.offset),
+                          text: timeText(
+                              a.time,
+                              offsetOn(
+                                  widget.controller, a.time, widget.offset)),
                           keyboardType: TextInputType.datetime,
                           apply: (s) {
-                            final t = parseTime(s, widget.offset);
+                            final t = parseTimeOn(
+                                widget.controller, s, widget.offset);
                             if (t == null) return false;
                             _anchor(i, (a) => (time: t, price: a.price));
                             return true;

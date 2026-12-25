@@ -49,6 +49,23 @@ double? parseTime(String text, Duration offset) {
   return (t.millisecondsSinceEpoch - offset.inMilliseconds).toDouble();
 }
 
+/// The clock of [chart] at [ms]; [other] when it has none of its own.
+Duration offsetOn(TradingChartController chart, double ms, Duration other) =>
+    switch (chart.offsetAt) {
+      final at? when ms.abs() <= _maxTime =>
+        Duration(milliseconds: at(ms.round())),
+      _ => other,
+    };
+
+/// [parseTime] by the clock of [chart].
+double? parseTimeOn(TradingChartController chart, String text, Duration other) {
+  final near = parseTime(text, other);
+  if (near == null || chart.offsetAt == null) return near;
+  // The clock at about that time, and then at that time.
+  final next = parseTime(text, offsetOn(chart, near, other))!;
+  return parseTime(text, offsetOn(chart, next, other));
+}
+
 /// A label with [child] at the end of the line.
 class UiField extends StatelessWidget {
   const UiField(this.label, {super.key, required this.child});

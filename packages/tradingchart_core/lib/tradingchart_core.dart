@@ -30,6 +30,7 @@ export 'src/indicators/moving_averages.dart';
 export 'src/indicators/volume.dart';
 export 'src/indicators/registry.dart';
 export 'src/json.dart';
+export 'src/place_clock.dart';
 export 'src/symbols.dart';
 export 'src/timeframe.dart';
 export 'src/model/chart_type.dart';

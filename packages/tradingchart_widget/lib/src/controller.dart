@@ -47,6 +47,17 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// The moment this chart shows (UTC ms); null: live.
   int? get replayTime => _replay;
 
+  /// How far the clock that the user reads is ahead of UTC at a time (both ms),
+  /// for places with summer time: `PlaceClock.of('Europe/London')?.offset`.
+  /// Null: `TradingChart.timeZoneOffset` at all times.
+  int Function(int time)? get offsetAt => _offsetAt;
+  int Function(int time)? _offsetAt;
+  set offsetAt(int Function(int time)? value) {
+    if (value == _offsetAt) return;
+    _offsetAt = value;
+    notifyListeners();
+  }
+
   /// Where the bar that starts at a time ends (both UTC ms), for bars that
   /// are not all [interval] long, such as months. Set it before the bars.
   int Function(int start)? barEnd;

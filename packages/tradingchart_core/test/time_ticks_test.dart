@@ -52,6 +52,33 @@ void main() {
     expect(timeTickIndices(s, 0, 5, const TimeStep.ms(2 * 3600000), 0), [2, 4]);
   });
 
+  test('a day begins at midnight of the place, before and after summer time',
+      () {
+    final london = PlaceClock.of('Europe/London')!;
+    // Summer time began on 2026-03-29 at 01:00 UTC.
+    final from = utc(2026, 3, 28);
+    final s = BarSeries()
+      ..setAll([
+        for (var h = 0; h < 72; h++)
+          Bar(time: from + h * 3600000, open: 1, high: 1, low: 1, close: 1),
+      ]);
+    expect(
+        timeTickIndices(s, 0, 71, const TimeStep.ms(86400000), 0,
+            offsetAt: london.offset),
+        [24, 47, 71]);
+    for (final (name, at, before, after) in [
+      ('America/New_York', utc(2026, 3, 8, 7), -5, -4),
+      ('America/New_York', utc(2026, 11, 1, 6), -4, -5),
+      ('Europe/Berlin', utc(2027, 3, 28, 1), 1, 2),
+      ('Australia/Sydney', utc(2026, 10, 3, 16), 10, 11),
+    ]) {
+      final z = PlaceClock.of(name)!;
+      expect(z.offset(at - 1), before * 3600000, reason: name);
+      expect(z.offset(at), after * 3600000, reason: name);
+    }
+    expect(PlaceClock.of('Moon/Crater'), null);
+  });
+
   test('bars of whole days belong to the day they are meant for', () {
     // A server whose day starts at 22:00 UTC, in summer at 21:00; one in New
     // York; one in Tokyo.

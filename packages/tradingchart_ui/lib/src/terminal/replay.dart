@@ -129,6 +129,9 @@ final class Replay extends ChangeNotifier {
     if (_charts[c] == chart) notifyListeners();
   }
 
+  /// At [time] from the start: each chart loads its bars until then.
+  void resume(int time) => _moveTo(time);
+
   void _moveTo(int time, {bool reveal = false}) {
     _time = time;
     for (final c in cells()) {
