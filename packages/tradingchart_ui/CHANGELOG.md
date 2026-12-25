@@ -5,6 +5,7 @@
 - Watchlist: with a mouse a cross at the end of the row removes it, and a faint flag shows where to flag it. By touch a swipe to the left opens a button to remove the row, and a long press shows the flags first.
 - `TradingTerminal.watchlistMark`: a short name and a small round picture for symbols that share their name with others.
 - `TradingTerminal.chartMenu` and `watchlistMenu`: your app's own items in the menu of the chart, with the price at that place, and in the menu of a symbol in the watchlist.
+- `SymbolOpener`, for `TradingTerminal.opener`: your app shows a symbol, such as from a link.
 
 ## 0.7.10
 

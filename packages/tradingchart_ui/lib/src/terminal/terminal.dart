@@ -65,6 +65,20 @@ typedef ChartIndicatorMenuBuilder = List<UiMenuItem> Function(
     SymbolInfo? symbol,
     Indicator indicator);
 
+/// Shows a symbol in a [TradingTerminal] at the wish of the app, such as from a
+/// link or a message. A wish from before the terminal is there waits for it.
+class SymbolOpener extends ChangeNotifier {
+  (String, Timeframe?)? _wish;
+
+  /// Shows the symbol with this [id] in bars of [timeframe]; null: as they are.
+  /// A chart that has it already becomes the active one, else the active one
+  /// changes. Nothing happens when the source does not know the symbol.
+  void open(String id, {Timeframe? timeframe}) {
+    _wish = (id, timeframe);
+    notifyListeners();
+  }
+}
+
 /// A complete trading screen for a [SymbolSource]: up to
 /// [ChartLayout.maxCharts] charts, symbol search, watchlists and timeframes.
 /// It loads the bars, follows live prices and keeps what the user sets up in
@@ -75,6 +89,7 @@ class TradingTerminal extends StatefulWidget {
     required this.source,
     this.storage,
     this.controller,
+    this.opener,
     this.initialSymbol,
     this.initialTimeframe,
     this.initialWatchlists,
@@ -114,6 +129,9 @@ class TradingTerminal extends StatefulWidget {
   /// Default: one of its own. Tools that are registered on it work in all
   /// charts.
   final TradingChartController? controller;
+
+  /// To show a symbol from outside. The app disposes it.
+  final SymbolOpener? opener;
 
   /// Id of the first symbol, while nothing is saved. Default: the first one
   /// of the list, or of the source.
@@ -242,6 +260,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   @override
   void initState() {
     super.initState();
+    widget.opener?.addListener(_openWish);
     _own = _c.theme;
     _start = _c.template;
     _app = AppLifecycleListener(
@@ -312,6 +331,11 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void didUpdateWidget(TradingTerminal old) {
     super.didUpdateWidget(old);
     _onError = widget.onError;
+    if (old.opener != widget.opener) {
+      old.opener?.removeListener(_openWish);
+      widget.opener?.addListener(_openWish);
+      _afterBuild(_openWish);
+    }
     if (old.source == widget.source) return;
     _infos.clear();
     _finding = false;
@@ -344,6 +368,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   @override
   void dispose() {
+    widget.opener?.removeListener(_openWish);
     _saver.flush();
     _app.dispose();
     _replay
@@ -525,6 +550,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     _replay.speed = Duration(milliseconds: state.replaySpeed);
     _sync.switchTo(state.sync, _active);
     _startShown();
+    _openWish();
   }
 
   /// With the charts as they look now.
@@ -878,6 +904,35 @@ class _TradingTerminalState extends State<TradingTerminal> {
     for (final c in cells) {
       if (c.started) _open(c, s);
     }
+  }
+
+  /// What [SymbolOpener] asks for.
+  Future<void> _openWish() async {
+    final opener = widget.opener, wish = opener?._wish;
+    if (_state == null || wish == null) return;
+    opener!._wish = null;
+    final (id, t) = wish;
+    final SymbolInfo? s;
+    try {
+      s = (await widget.source.lookup([id])).firstOrNull;
+    } catch (e, st) {
+      return _report(e, st);
+    }
+    if (!mounted || s == null || opener._wish != null) return;
+    final has = [
+      for (final c in _cells)
+        if (_state!.charts[c.index].symbol == id) c.index
+    ];
+    if (has.isNotEmpty && !has.contains(_state!.active)) {
+      _activate(has.firstWhere((i) => _state!.charts[i].timeframe == t,
+          orElse: () => has.first));
+    }
+    if (t != null &&
+        t != _state!.timeframe &&
+        ChartLoader.offered(widget.source, [t]).isNotEmpty) {
+      _pickTimeframe(t);
+    }
+    _pick(s);
   }
 
   Future<void> _open(ChartCell c, SymbolInfo s) async {
