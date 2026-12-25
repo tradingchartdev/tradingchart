@@ -334,6 +334,9 @@ class Maker {
         if (m[2] != 'next')
           '<li class="${m[1]}"><a href="#${m[2]}">${m[3]!.replaceAll(RegExp('<[^>]+>'), '')}</a></li>',
     ].join();
+    if (_page.path != '/' && contents.isEmpty && html.contains('<h2')) {
+      problems.add('${_page.path}: headings without a contents list');
+    }
     final plain = html
         .replaceAll(RegExp(r'<pre.*?</pre>', dotAll: true), ' ')
         .replaceAll(RegExp(r'<[^>]+>'), ' ')
@@ -345,6 +348,7 @@ class Maker {
   void _visit(md.Element e) {
     if (e.tag == 'h2' || e.tag == 'h3') {
       e.attributes['id'] = e.generatedId ?? '';
+      e.generatedId = null; // or it is written a second time
     }
     if (e.tag == 'pre') {
       // Only shell, yaml, json and plain text: Dart comes from the samples.
@@ -354,9 +358,11 @@ class Maker {
         '',
       );
       e.attributes['class'] = 'code';
+      final text = highlight(_unescape(code.textContent), language);
+      if (text.trim().isEmpty) problems.add('${_page.path}: an empty code box');
       code.children!
         ..clear()
-        ..add(md.Text(highlight(_unescape(code.textContent), language)));
+        ..add(md.Text(text));
       return;
     }
     for (final (i, child) in (e.children ?? <md.Node>[]).indexed) {
