@@ -5,7 +5,7 @@
 - [x] 4 Look: menu left, contents right, light and dark, phones
 - [x] 5 Pages: start, tutorial, guides, samples, lists, packages, help
 - [x] 6 Found by search engines: titles, descriptions, sitemap, sharing pictures
-- [ ] 7 CI, online, checked from outside
+- [x] 7 CI, online, checked from outside
 
 # tradingchart - colours and thickness, as in TradingView
 - [x] 1 Indicators: a width next to each line's colour (`width`, `macdWidth`...), saved, old charts unchanged
