@@ -2,11 +2,49 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../basics.dart';
 import '../icons.dart';
 import '../ui_theme.dart';
 import 'loader.dart';
+import 'symbol_search.dart';
+
+/// What a chart shows: `EURUSD · 1h · Exchange` with the pictures of both.
+class ChartTitle extends StatelessWidget {
+  const ChartTitle(
+      {super.key,
+      required this.symbol,
+      required this.name,
+      required this.timeframe,
+      this.logoBuilder,
+      this.exchangeLogo});
+
+  final SymbolInfo symbol;
+  final String name;
+  final String timeframe;
+  final LogoBuilder? logoBuilder;
+  final Widget? exchangeLogo;
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        ExcludeSemantics(
+            child: SymbolLogo(symbol, builder: logoBuilder, size: 18)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text([name, timeframe, symbol.exchange]
+              .where((s) => s.isNotEmpty)
+              .join(' · ')),
+        ),
+        if (exchangeLogo case final logo?) ...[
+          const SizedBox(width: 5),
+          ExcludeSemantics(
+              child:
+                  SizedBox.square(dimension: 14, child: ClipOval(child: logo))),
+        ],
+      ]);
+}
 
 /// The line over one of several charts: what it shows, and a button to make it
 /// fill the screen.

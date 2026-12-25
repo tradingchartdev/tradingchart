@@ -15,6 +15,7 @@ class ChartArea extends StatefulWidget {
     required this.controller,
     this.registry,
     this.overlay,
+    this.title,
     this.autofocus = true,
     this.timeZoneOffset = Duration.zero,
     this.onNeedHistory,
@@ -41,6 +42,7 @@ class ChartArea extends StatefulWidget {
   final Widget? overlay;
 
   // As in TradingChart.
+  final Widget? title;
   final bool autofocus;
   final Duration timeZoneOffset;
   final Future<void> Function(int oldestTime)? onNeedHistory;
@@ -128,6 +130,7 @@ class _ChartAreaState extends State<ChartArea> {
         Positioned.fill(
           child: TradingChart(
             controller: _c,
+            title: widget.title,
             autofocus: widget.autofocus,
             fontFamily: DefaultTextStyle.of(context).style.fontFamily,
             timeZoneOffset: widget.timeZoneOffset,

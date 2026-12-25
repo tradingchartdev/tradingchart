@@ -34,6 +34,7 @@ final class ChartTheme {
     this.showGrid = true,
     this.showPriceLine = true,
     this.showCountdown = true,
+    this.showTitle = true,
     this.showOhlc = true,
     this.showChange = false,
     this.showIndicatorValues = true,
@@ -130,6 +131,9 @@ final class ChartTheme {
   /// Time left in the last bar, under the last price.
   final bool showCountdown;
 
+  /// The title of the chart, such as its symbol, when the app gives one.
+  final bool showTitle;
+
   /// Open, high, low and close in the legend.
   final bool showOhlc;
 
@@ -208,6 +212,7 @@ final class ChartTheme {
     bool? showGrid,
     bool? showPriceLine,
     bool? showCountdown,
+    bool? showTitle,
     bool? showOhlc,
     bool? showChange,
     bool? showIndicatorValues,
@@ -247,6 +252,7 @@ final class ChartTheme {
         showGrid: showGrid ?? this.showGrid,
         showPriceLine: showPriceLine ?? this.showPriceLine,
         showCountdown: showCountdown ?? this.showCountdown,
+        showTitle: showTitle ?? this.showTitle,
         showOhlc: showOhlc ?? this.showOhlc,
         showChange: showChange ?? this.showChange,
         showIndicatorValues: showIndicatorValues ?? this.showIndicatorValues,
@@ -286,6 +292,7 @@ final class ChartTheme {
         if (!showGrid) 'showGrid': showGrid,
         if (!showPriceLine) 'showPriceLine': showPriceLine,
         if (!showCountdown) 'showCountdown': showCountdown,
+        if (!showTitle) 'showTitle': showTitle,
         if (!showOhlc) 'showOhlc': showOhlc,
         if (showChange) 'showChange': showChange,
         if (!showIndicatorValues) 'showIndicatorValues': showIndicatorValues,
@@ -368,6 +375,7 @@ final class ChartTheme {
       showGrid: flag('showGrid', true),
       showPriceLine: flag('showPriceLine', true),
       showCountdown: flag('showCountdown', true),
+      showTitle: flag('showTitle', true),
       showOhlc: flag('showOhlc', true),
       showChange: flag('showChange', false),
       showIndicatorValues: flag('showIndicatorValues', true),
@@ -420,6 +428,7 @@ final class ChartTheme {
         showGrid,
         showPriceLine,
         showCountdown,
+        showTitle,
         showOhlc,
         showChange,
         showIndicatorValues,

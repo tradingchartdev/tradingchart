@@ -115,6 +115,7 @@ void main() {
       expect(find.text('UTC+05:45'), findsOneWidget);
 
       await tap(tester, button('Legend'));
+      await check(() => tap(tester, toggle('Symbol')), {'showTitle'});
       await check(
           () => tap(tester, toggle('Open, high, low, close')), {'showOhlc'});
       await check(() => tap(tester, toggle('Change')), {'showChange'});

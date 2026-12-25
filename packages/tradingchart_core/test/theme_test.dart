@@ -23,6 +23,12 @@ final switches =
     (t) => t.showCountdown
   ),
   (
+    'showTitle',
+    true,
+    (v) => ChartTheme.dark.copyWith(showTitle: v),
+    (t) => t.showTitle
+  ),
+  (
     'showOhlc',
     true,
     (v) => ChartTheme.dark.copyWith(showOhlc: v),

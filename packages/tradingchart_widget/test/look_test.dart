@@ -325,6 +325,45 @@ void main() {
     expect(find.text('+10.00 (+10.53%)'), findsOneWidget);
   });
 
+  testWidgets('title: before the values, above them on a narrow chart, or off',
+      (tester) async {
+    for (final (width, wide) in [(800.0, true), (400.0, false)]) {
+      final c = TradingChartController(theme: _theme, volume: false);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+              child: SizedBox(
+                  width: width,
+                  height: 400,
+                  child: TradingChart(
+                      controller: c,
+                      clock: () => DateTime.utc(2026),
+                      title: Text('AAA · 1h · ${'Long name ' * 9}'))))));
+      final title = find.textContaining('AAA');
+      expect(title, findsOneWidget, reason: 'also without bars');
+
+      c.setBars(sampleBars(60));
+      await tester.pump();
+      final t = tester.getRect(title);
+      final values = tester.getRect(find.byType(DefaultLegend));
+      final chart = tester.getRect(find.byType(TradingChart));
+      if (wide) {
+        expect(values.left, greaterThanOrEqualTo(t.right));
+      } else {
+        expect(values.top, greaterThanOrEqualTo(t.bottom));
+        expect(values.left, t.left);
+      }
+      expect(t.right, lessThan(chart.right - 64));
+
+      c.theme = _theme.copyWith(showTitle: false);
+      await tester.pump();
+      expect(title, findsNothing);
+      expect(find.byType(DefaultLegend), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('legend parts off: the row takes no height', (tester) async {
     await show(tester, _theme.copyWith(showOhlc: false));
     expect(tester.getSize(find.byType(DefaultLegend)).height, 0);
