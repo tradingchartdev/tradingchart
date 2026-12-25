@@ -258,6 +258,48 @@ void main() {
     end();
   });
 
+  testWidgets('many older bars come in one go', (tester) async {
+    final all = run(1050);
+    for (final t in [m1, Timeframe.minutes(5)]) {
+      make(TestSource(data: (_, __) => all));
+      await loader.open(sym('AAA'), t);
+      final shown = c.bars.length;
+      var changes = 0;
+      c.addListener(() => changes++);
+      await loader.loadUntil(shown + 50);
+      expect(c.bars.length, greaterThanOrEqualTo(shown + 50));
+      expect(c.bars.length, lessThan(shown + 160));
+      expect(changes, 1);
+      final asked = source.calls.length;
+      await loader.loadUntil(10);
+      expect(source.calls, hasLength(asked), reason: 'there are enough');
+      await loader.loadUntil(100000);
+      expect(bars(), joinBars(all, m1, t, complete: true));
+      expect(loader.hasOlder, isFalse);
+      end();
+    }
+  });
+
+  testWidgets('many older bars: an error, another symbol', (tester) async {
+    make(TestSource(data: (_, __) => run(1000)));
+    await loader.open(sym('AAA'), m1);
+    source.barsError = 'no network';
+    await loader.loadUntil(500);
+    expect((errors.length, c.bars.length), (1, 100));
+    source
+      ..barsError = null
+      ..data = null; // the test answers
+    final loading = loader.loadUntil(500);
+    await settle(tester);
+    source.data = (_, __) => run(40, price: 200);
+    await loader.open(sym('BBB'), m1);
+    await loading;
+    source.calls[source.calls.length - 2].answer.complete(run(100));
+    await settle(tester);
+    expect(bars(), run(40, price: 200));
+    end();
+  });
+
   testWidgets('older bars that fail can be asked for again', (tester) async {
     make(TestSource(data: (_, __) => run(250)));
     await loader.open(sym('AAA'), m1);

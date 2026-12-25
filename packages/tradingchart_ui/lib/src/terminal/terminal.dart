@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -58,6 +59,15 @@ typedef TerminalChartMenuBuilder = List<UiMenuItem> Function(
     SymbolInfo? symbol,
     double? price);
 
+/// A panel of the app under the charts, about [chart], the one that the user
+/// works with. [loadUntil] loads older bars until the chart has so many, or
+/// all there are.
+typedef ChartPanelBuilder = Widget Function(
+    BuildContext context,
+    TradingChartController chart,
+    SymbolInfo? symbol,
+    Future<void> Function(int count) loadUntil);
+
 /// As [ChartDrawingMenuBuilder], for the menu of [indicator].
 typedef ChartIndicatorMenuBuilder = List<UiMenuItem> Function(
     BuildContext context,
@@ -111,6 +121,7 @@ class TradingTerminal extends StatefulWidget {
     this.watchlistMark,
     this.watchlistMenu,
     this.chartOverlay,
+    this.chartPanel,
     this.drawingMenu,
     this.chartMenu,
     this.indicatorMenu,
@@ -180,6 +191,11 @@ class TradingTerminal extends StatefulWidget {
   /// of its axes. Where it is empty the chart gets the touches: place them
   /// with a [Stack] or [Align]. The [ChartTopBar] has room in [actions].
   final ChartOverlayBuilder? chartOverlay;
+
+  /// The app's own panel under all charts, as wide as they are and as high as
+  /// it makes itself: some of the charts always stays. Not shown while a chart
+  /// is full screen. Default: none.
+  final ChartPanelBuilder? chartPanel;
 
   /// The app's own items at the top of a drawing's menu. Default: none.
   final ChartDrawingMenuBuilder? drawingMenu;
@@ -1086,28 +1102,47 @@ class _TradingTerminalState extends State<TradingTerminal> {
 
   // Layout.
 
+  /// The height of the charts that a panel under them leaves.
+  static const _leastCharts = 160.0;
+
   Widget _body(BuildContext context) {
     final state = _state!, many = _cells.length > 1;
     final full = _active.controller.fullScreen;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync.laidOut();
     });
-    return Column(key: _inside, children: [
-      if (_turns && !full)
-        ChartTabs(names: [
-          for (final c in _cells)
-            c.loader.symbol?.name ?? state.charts[c.index].symbol ?? ''
-        ], active: state.active, onTap: (i) => _activate(i, focus: true)),
-      Expanded(
-        child: SplitView(
-            layout: state.layout,
-            only: _turns || state.maximized || full ? state.active : null,
-            onLayout: (l) => _set(_state!.copyWith(layout: l)),
-            chartBuilder: (context, i) =>
-                _chart(context, _cells[i], header: many && !_turns && !full)),
-      ),
-      if (_replay.on) ReplayBar(replay: _replay, timeZoneOffset: _offset),
-    ]);
+    final panel = full ? null : widget.chartPanel;
+    return LayoutBuilder(
+        builder: (context, box) => Column(key: _inside, children: [
+              if (_turns && !full)
+                ChartTabs(
+                    names: [
+                      for (final c in _cells)
+                        c.loader.symbol?.name ??
+                            state.charts[c.index].symbol ??
+                            ''
+                    ],
+                    active: state.active,
+                    onTap: (i) => _activate(i, focus: true)),
+              Expanded(
+                child: SplitView(
+                    layout: state.layout,
+                    only:
+                        _turns || state.maximized || full ? state.active : null,
+                    onLayout: (l) => _set(_state!.copyWith(layout: l)),
+                    chartBuilder: (context, i) => _chart(context, _cells[i],
+                        header: many && !_turns && !full)),
+              ),
+              if (_replay.on)
+                ReplayBar(replay: _replay, timeZoneOffset: _offset),
+              if (panel != null)
+                ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxHeight: math.max(0, box.maxHeight - _leastCharts)),
+                    child: Builder(
+                        builder: (context) => panel(context, _active.controller,
+                            _active.loader.symbol, _active.loader.loadUntil))),
+            ]));
   }
 
   Widget _chart(BuildContext context, ChartCell c, {required bool header}) {

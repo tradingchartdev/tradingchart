@@ -290,6 +290,47 @@ class ChartLoader extends ChangeNotifier {
     }
   }
 
+  /// Loads until the chart has [count] bars, or all there are. They come to
+  /// the chart in one go: each page on its own would compute every indicator
+  /// again. Stops at an error, with what it has by then.
+  Future<void> loadUntil(int count) async {
+    final run = _run;
+    await _firstLoad;
+    while (_more != null) {
+      await _more;
+    }
+    if (run != _run || controller.loadedBars.isEmpty) return;
+    late final Future<void> mine;
+    mine =
+        Future.any([_loadUntil(count, run), _switched.future]).whenComplete(() {
+      if (identical(_more, mine)) _more = null;
+    });
+    return _more = mine;
+  }
+
+  Future<void> _loadUntil(int count, int run) async {
+    final each =
+        _timeframe!.duration.inMilliseconds / _from.duration.inMilliseconds;
+    final need = (count - controller.loadedBars.length) * each;
+    final pages = <List<Bar>>[];
+    var got = 0, ended = _ended;
+    try {
+      while (!ended && got < need) {
+        final page = await _page(pages.lastOrNull?.first.time ?? _oldest);
+        if (run != _run) return;
+        if (page.isEmpty) ended = true;
+        if (page.isNotEmpty) pages.add(page);
+        got += page.length;
+      }
+    } catch (e, stack) {
+      if (run != _run) return;
+      onError(e, stack);
+    }
+    if (pages.isNotEmpty) _put([for (final p in pages.reversed) ...p]);
+    // The next one finds the end again, and keeps the bars that wait for it.
+    if (ended && !_ended) await _older(run);
+  }
+
   void _tick(PriceTick tick) {
     if (_status == LoadStatus.failed) return; // there is no chart to go on
     if (_held case final held?) {
