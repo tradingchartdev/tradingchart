@@ -259,6 +259,20 @@ void main() {
     }
   });
 
+  testWidgets('labels: each bar by the clock of its own time', (tester) async {
+    final summer = DateTime.utc(2026, 7, 1, 12).millisecondsSinceEpoch;
+    final winter = DateTime.utc(2026, 12, 1, 12).millisecondsSinceEpoch;
+    final c = await pump(tester, bars(5, hour));
+    c.offsetAt = PlaceClock.of('Europe/London')!.offset;
+    await tester.pump();
+    final cross = [
+      for (final p in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+        if (p.painter case final OverlayPainter o) o.formatTime
+    ].single;
+    expect(cross(summer), '2026-07-01 13:00');
+    expect(cross(winter), '2026-12-01 12:00');
+  });
+
   testWidgets('focus', (tester) async {
     final a = TradingChartController()..setBars(sampleBars(50));
     final b = TradingChartController()..setBars(sampleBars(50));

@@ -289,19 +289,22 @@ class _SettingsState extends State<_Settings> {
                     label: 'Time zone',
                     onTap: () => showUiMenu(context, items: [
                           for (final z in chartTimeZones)
-                            UiMenuItem(z,
+                            UiMenuItem(timeZoneName(z, DateTime.now()),
                                 translated: _isOffset(z),
                                 checked: z == zone,
                                 onTap: () => _setZone(z)),
                         ]),
                     child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                            _isOffset(zone) ? zone : uiTr(context, zone)))),
+                        child: Text(_isOffset(zone)
+                            ? timeZoneName(zone, DateTime.now())
+                            : uiTr(context, zone)))),
               )),
       ];
 
-  static bool _isOffset(String zone) => zone.startsWith('UTC');
+  /// Not a word to translate.
+  static bool _isOffset(String zone) =>
+      zone.startsWith('UTC') || zone.contains('/');
 
   List<Widget> _legend(ChartTheme t) => [
         UiToggle(

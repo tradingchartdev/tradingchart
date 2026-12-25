@@ -115,6 +115,7 @@ class TradingTerminal extends StatefulWidget {
     this.actions = const [],
     this.homeButton,
     this.timeZoneOffset = Duration.zero,
+    this.offsetAt,
     this.clock = DateTime.now,
     this.logoBuilder,
     this.exchangeLogoBuilder,
@@ -171,6 +172,10 @@ class TradingTerminal extends StatefulWidget {
   final List<Widget> actions;
   final Widget? homeButton;
   final Duration timeZoneOffset;
+
+  /// Instead of [timeZoneOffset] where that changes with summer time: how far
+  /// the clock is ahead of UTC at a time (both ms), such as [deviceClock].
+  final int Function(int time)? offsetAt;
   final DateTime Function() clock;
 
   /// Pictures for symbols. Default: their first letter.
@@ -312,8 +317,24 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void _replayChanged() {
     final ms = _replay.speed.inMilliseconds;
     if (ms != _state?.replaySpeed) _set(_state!.copyWith(replaySpeed: ms));
+    _keepReplay();
     final now = (_replay.on, _replay.picking);
     if (now != _replaying) setState(() => _replaying = now);
+  }
+
+  /// The moment of the replay that is saved, and when it was.
+  int? _kept;
+  var _keptAt = DateTime(0);
+
+  /// After a restart the replay goes on where it was. While it plays, not every
+  /// step is saved.
+  void _keepReplay() {
+    final time = _replay.time, now = DateTime.now();
+    if (_replay.picking || time == _kept) return;
+    if (_replay.playing && now.difference(_keptAt).inSeconds < 3) return;
+    _kept = time;
+    _keptAt = now;
+    _saver.save('replay', () => {'time': _kept});
   }
 
   void _toggleReplay() {
@@ -351,6 +372,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void didUpdateWidget(TradingTerminal old) {
     super.didUpdateWidget(old);
     _onError = widget.onError;
+    if (old.offsetAt != widget.offsetAt) _afterBuild(_setClocks);
     if (old.opener != widget.opener) {
       old.opener?.removeListener(_openWish);
       widget.opener?.addListener(_openWish);
@@ -412,6 +434,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         ? _c
         : (TradingChartController(theme: _c.theme)
           ..drawingTools = _c.drawingTools);
+    controller.offsetAt = clockOf(state.timeZone) ?? widget.offsetAt;
     // A chart that was never set up looks like the first one.
     final template =
         state.charts[i].template ?? (i == 0 ? null : _c.template.toJson());
@@ -541,6 +564,8 @@ class _TradingTerminalState extends State<TradingTerminal> {
   Future<void> _read() async {
     final saved = await _load(
         'terminal', (json) => TerminalState.fromJson(json, onError: _report));
+    final moment = await _load('replay',
+        (json) => json is Map<String, Object?> ? json['time'] as int? : null);
     if (!mounted) return;
     final lists = widget.initialWatchlists ?? const [];
     var state = saved ??
@@ -569,6 +594,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     setState(() => _state = state);
     _replay.speed = Duration(milliseconds: state.replaySpeed);
     _sync.switchTo(state.sync, _active);
+    if (moment != null) _replay.resume(_kept = moment);
     _startShown();
     _openWish();
   }
@@ -839,17 +865,26 @@ class _TradingTerminalState extends State<TradingTerminal> {
   Duration get _offset =>
       timeZoneOf(_state!.timeZone, widget.clock()) ?? widget.timeZoneOffset;
 
+  /// Every bar by the clock of its own time.
+  void _setClocks() {
+    final at = clockOf(_state!.timeZone) ?? widget.offsetAt;
+    for (final c in _cells) {
+      c.controller.offsetAt = at;
+    }
+  }
+
   void _settings() {
     final dark = _isDark;
     // From now on the background does not tell any more.
     if (_state!.dark == null) _set(_state!.copyWith(dark: dark));
     _choosing = true;
     showChartSettings(_inside.currentContext!,
-            controller: _active.controller,
-            defaults: _defaultLook(dark),
-            timeZone: _state!.timeZone,
-            onTimeZone: (zone) => _set(_state!.copyWith(timeZone: zone)))
-        .whenComplete(() => _choosing = false);
+        controller: _active.controller,
+        defaults: _defaultLook(dark),
+        timeZone: _state!.timeZone, onTimeZone: (zone) {
+      _set(_state!.copyWith(timeZone: zone));
+      _setClocks();
+    }).whenComplete(() => _choosing = false);
   }
 
   // Symbols.

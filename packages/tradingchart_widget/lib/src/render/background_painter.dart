@@ -66,7 +66,7 @@ class BackgroundPainter extends CustomPainter {
       var lastX = double.negativeInfinity;
       for (final i in timeTickIndices(
           bars, range.first, range.last, step, offset,
-          wholeDays: days)) {
+          wholeDays: days, offsetAt: controller.offsetAt)) {
         final x = scene.xOf(i);
         if (x < 0 || x > width || x - lastX < 60) continue;
         lastX = x;
@@ -76,8 +76,11 @@ class BackgroundPainter extends CustomPainter {
           }
         }
         final time = bars.time(i).toInt();
-        final label = labels.get(
-            formatTimeLabel(days ? tradingDay(time) : time + offset, step));
+        final label = labels.get(formatTimeLabel(
+            days
+                ? tradingDay(time)
+                : time + (controller.offsetAt?.call(time) ?? offset),
+            step));
         label.paint(
             canvas, Offset(x - label.width / 2, scene.frame.timeAxis.top + 4));
       }
@@ -112,7 +115,8 @@ class BackgroundPainter extends CustomPainter {
         range.last,
         periodStep(controller.interval ?? const Duration(minutes: 1)),
         timeZoneOffset.inMilliseconds,
-        wholeDays: controller.hasWholeDays);
+        wholeDays: controller.hasWholeDays,
+        offsetAt: controller.offsetAt);
     // Zoomed out so far that they would only cover the bars.
     if (starts.length * 10 > scene.frame.plotWidth) return;
     final (on, period) = dashPattern(t.periodDash, t.periodWidth);

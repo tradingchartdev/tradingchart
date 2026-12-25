@@ -72,12 +72,14 @@ int timeBucket(int localMs, TimeStep step) {
 
 /// Bars in [first]..[last] that start a new bucket: where labels go. Bars of
 /// [wholeDays] count as their [tradingDay], without [offsetMs].
+/// [offsetAt] takes the place of [offsetMs] where that is not always the same.
 List<int> timeTickIndices(
     BarData bars, int first, int last, TimeStep step, int offsetMs,
-    {bool wholeDays = false}) {
+    {bool wholeDays = false, int Function(int time)? offsetAt}) {
   int bucket(int i) {
     final t = bars.time(i).toInt();
-    return timeBucket(wholeDays ? tradingDay(t) : t + offsetMs, step);
+    return timeBucket(
+        wholeDays ? tradingDay(t) : t + (offsetAt?.call(t) ?? offsetMs), step);
   }
 
   final out = <int>[];

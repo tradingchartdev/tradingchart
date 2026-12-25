@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 /// Where a [TradingTerminal] keeps the user's lists, settings and drawings.
-/// Both hold short texts under the keys `terminal`, `drawings/<id>` and
+/// Both hold short texts under the keys `terminal`, `replay` (the moment of a
+/// running replay, best kept on this device only), `drawings/<id>` and
 /// `paneDrawings/<chart>/<id>`: those in the panes of the charts after the first.
 /// The drawings of a named layout after the first are under `layouts/<n>/`.
 abstract interface class TerminalStorage {

@@ -297,12 +297,26 @@ void main() {
     expect(timeZoneOf('Device', now), now.toLocal().timeZoneOffset);
     expect(timeZoneOf('UTC', now), Duration.zero);
     final offsets = [
-      for (final z in chartTimeZones.skip(3)) timeZoneOf(z, now)!.inMinutes
+      for (final z in chartTimeZones)
+        if (z.startsWith('UTC') && z != 'UTC') timeZoneOf(z, now)!.inMinutes
     ];
     expect(offsets, [...offsets]..sort());
     expect((offsets.first, offsets.last), (-12 * 60, 14 * 60));
     expect(timeZoneOf('UTC+05:45', now)!.inMinutes, 345);
     expect(timeZoneOf('UTC-03:30', now)!.inMinutes, -210);
+    final summer = DateTime.utc(2026, 7, 1);
+    final cities = chartTimeZones.where((z) => z.contains('/')).toList();
+    final standard = [for (final z in cities) timeZoneOf(z, now)!.inMinutes];
+    expect(standard.length, 25);
+    expect(timeZoneOf('Europe/London', now), Duration.zero);
+    expect(timeZoneOf('Europe/London', summer), const Duration(hours: 1));
+    expect(timeZoneName('America/New_York', now), 'New York (UTC-05:00)');
+    expect(timeZoneName('Asia/Kolkata', now), 'Kolkata (UTC+05:30)');
+    expect(timeZoneName('UTC', now), 'UTC');
+    final london = clockOf('Europe/London')!;
+    expect(london(summer.millisecondsSinceEpoch), 3600000);
+    expect(london(now.millisecondsSinceEpoch), 0);
+    expect(clockOf('Default'), null);
     expect(() => timeZoneOf('UTC+05:44', now), throwsArgumentError);
     expect(() => timeZoneOf('', now), throwsArgumentError);
   });
@@ -497,9 +511,24 @@ void main() {
               .controller
               .text,
           '2026-12-01 09:05');
+      await tap(tester, button('Close'));
+      await menu(tester, 'Settings');
+      await tap(tester, button('Scales'));
+      await tap(tester, button('Time zone'));
+      await tap(tester, find.textContaining('London (UTC'));
+      await tap(tester, button('OK'));
+      final london = PlaceClock.of('Europe/London')!.offset;
+      expect((t.chart(tester, 0).offsetAt, t.chart(tester, 1).offsetAt),
+          (london, london));
+      await menu(tester, 'Settings');
+      await tap(tester, button('Scales'));
+      await tap(tester, button('Time zone'));
+      await tap(tester, find.text('UTC+05:45'));
+      await tap(tester, button('OK'));
       await save(tester);
       await t.restart(tester);
       expect(offset(1), nepal);
+      expect(t.chart(tester, 1).offsetAt!(0), nepal.inMilliseconds);
       await menu(tester, 'Settings');
       await tap(tester, button('Scales'));
       await tap(tester, button('Time zone'));

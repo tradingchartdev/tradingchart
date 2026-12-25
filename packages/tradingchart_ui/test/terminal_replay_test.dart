@@ -59,6 +59,13 @@ void main() {
     await settle(tester);
   }
 
+  /// As after a restart of the app.
+  Future<void> reopen(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    t.source = source();
+    await t.open(tester, null);
+  }
+
   /// Starts at [time] of chart 0.
   Future<void> start(WidgetTester tester, int time) async {
     if (find.byType(ReplayBar).evaluate().isEmpty) await tap(tester, 'Replay');
@@ -99,6 +106,49 @@ void main() {
       expect(t.errors, isEmpty);
     });
 
+    testDesktop('goes on where it was after a restart', (tester) async {
+      await t.open(tester, 'c1,1', symbol: 'AAA');
+      // Before the bars that are loaded at first.
+      final time = now - 1000 * minute;
+      await tap(tester, 'Replay');
+      await tap(tester, 'Go to date');
+      await tester.enterText(
+          find.byType(EditableText).last,
+          DateTime.fromMillisecondsSinceEpoch(time, isUtc: true)
+              .toIso8601String()
+              .substring(0, 16));
+      await tester.pump();
+      await tap(tester, 'Go');
+      final shown = lastShown(chart(tester));
+      expect(chart(tester).replayTime, time);
+      await wait(tester, 600);
+      await reopen(tester);
+      await wait(tester, 600);
+      expect(find.byType(ReplayBar), findsOneWidget);
+      expect(chart(tester).replayTime, time);
+      expect((lastShown(chart(tester)), lastShown(chart(tester, 1))),
+          (shown, shown));
+      expect(chart(tester).visibleTimes, isNotNull);
+      await tap(tester, 'Close replay');
+      await wait(tester, 600);
+      await reopen(tester);
+      expect(find.byType(ReplayBar), findsNothing);
+      expect(chart(tester).replayTime, null);
+      expect(t.errors, isEmpty);
+    });
+
+    testDesktop('playing is saved now and then', (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      await start(tester, now - 60 * minute);
+      await wait(tester, 600);
+      await tap(tester, 'Play');
+      await wait(tester, 3000);
+      await tap(tester, 'Pause');
+      final time = chart(tester).replayTime;
+      await wait(tester, 600);
+      expect(t.storage.values['replay'], '{"time":$time}');
+    });
+
     testDesktop('playing pauses while a date is chosen', (tester) async {
       await t.open(tester, null, symbol: 'AAA');
       await start(tester, now - 60 * minute);
@@ -111,8 +161,7 @@ void main() {
       expect(button('Play'), findsOneWidget);
     });
 
-    testDesktop('play, speed, pause; the speed is saved, the moment is not',
-        (tester) async {
+    testDesktop('play, speed, pause; the speed is saved', (tester) async {
       await t.open(tester, null, symbol: 'AAA');
       await start(tester, now - 60 * minute);
       final n = chart(tester).bars.length;
@@ -136,14 +185,13 @@ void main() {
       expect(chart(tester).bars.length, p);
       final saved = t.storage.values['terminal']!;
       expect(jsonDecode(saved), containsPair('replaySpeed', 100));
-      expect(saved, isNot(contains('${chart(tester).replayTime}')));
+      // It is on its own: each step would save all again.
+      final time = chart(tester).replayTime;
+      expect(saved, isNot(contains('$time')));
 
-      t.source = source();
-      await tester.pumpWidget(const SizedBox());
-      await t.open(tester, null);
-      expect(find.byType(ReplayBar), findsNothing);
-      expect(chart(tester).replayTime, null);
-      await start(tester, now - 60 * minute);
+      await reopen(tester);
+      expect(chart(tester).replayTime, time);
+      expect(chart(tester).bars.length, p, reason: 'it does not play');
       expect(find.text('10x'), findsOneWidget);
     });
 

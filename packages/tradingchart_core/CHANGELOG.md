@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `PlaceClock`: the clock of a place such as `Europe/London`, with its summer time, without a database. `timeTickIndices` takes `offsetAt` for it.
 - `ChartTheme.showTitle`: the title of the chart, on or off.
 - `Indicator.colorsBars` and `barColor`: an indicator can colour the bars of the chart.
 - `Indicator.hintAt`: a text beside the mouse, such as what a mark means.

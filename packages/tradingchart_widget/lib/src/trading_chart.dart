@@ -347,7 +347,7 @@ class TradingChartState extends State<TradingChart>
     final formatTime = widget.timeFormatter ??
         (t) => _c.hasWholeDays
             ? formatTimeFull(tradingDay(t)).split(' ').first
-            : formatTimeFull(t + offset);
+            : formatTimeFull(t + (_c.offsetAt?.call(t) ?? offset));
     _background = BackgroundPainter(_c,
         formatPrice: _formatPrice,
         timeZoneOffset: widget.timeZoneOffset,

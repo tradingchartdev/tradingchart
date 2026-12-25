@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:tradingchart_widget/tradingchart_widget.dart';
 
 import '../basics.dart';
 import '../fields.dart';
@@ -72,6 +73,7 @@ class _ReplayBarState extends State<ReplayBar> {
         anchor: uiRectOf(context),
         builder: (_) => _GoToDate(
             initial: _r.time ?? _r.clock().millisecondsSinceEpoch,
+            chart: _r.active().controller,
             timeZoneOffset: widget.timeZoneOffset,
             onGo: _r.goTo));
   }
@@ -106,7 +108,10 @@ class _ReplayBarState extends State<ReplayBar> {
               child: Text(uiTr(context, note),
                   maxLines: 2, overflow: TextOverflow.ellipsis)));
     }
-    final text = timeText(_r.time!.toDouble(), widget.timeZoneOffset);
+    final text = timeText(
+        _r.time!.toDouble(),
+        offsetOn(_r.active().controller, _r.time!.toDouble(),
+            widget.timeZoneOffset));
     return MergeSemantics(
       child: Semantics(
         value: text,
@@ -184,10 +189,12 @@ class _ReplayBarState extends State<ReplayBar> {
 class _GoToDate extends StatefulWidget {
   const _GoToDate(
       {required this.initial,
+      required this.chart,
       required this.timeZoneOffset,
       required this.onGo});
 
   final int initial;
+  final TradingChartController chart;
   final Duration timeZoneOffset;
   final ValueChanged<int> onGo;
 
@@ -196,9 +203,9 @@ class _GoToDate extends StatefulWidget {
 }
 
 class _GoToDateState extends State<_GoToDate> {
-  late final _first =
-      timeText(widget.initial.toDouble(), widget.timeZoneOffset);
-  late double? _time = parseTime(_first, widget.timeZoneOffset);
+  late final _first = timeText(widget.initial.toDouble(),
+      offsetOn(widget.chart, widget.initial.toDouble(), widget.timeZoneOffset));
+  late double? _time = parseTimeOn(widget.chart, _first, widget.timeZoneOffset);
 
   void _go() {
     final time = _time;
@@ -218,8 +225,8 @@ class _GoToDateState extends State<_GoToDate> {
                 autofocus: true,
                 selectAll: true,
                 keyboardType: TextInputType.datetime,
-                onChanged: (s) =>
-                    setState(() => _time = parseTime(s, widget.timeZoneOffset)),
+                onChanged: (s) => setState(() => _time =
+                    parseTimeOn(widget.chart, s, widget.timeZoneOffset)),
                 onSubmitted: (_) => _go()),
           ),
           const SizedBox(width: 8),
