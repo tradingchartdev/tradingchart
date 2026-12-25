@@ -464,6 +464,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('home button: always at the end of the tools, last in the menu',
+      (tester) async {
+    var taps = 0;
+    final home = UiButton(label: 'Home', showLabel: true, onTap: () => taps++);
+    // The second is too low for all tools: they scroll, the button stays.
+    for (final size in [wide, const Size(1000, 520)]) {
+      await pumpUi(
+          tester, TradingChartScaffold(controller: c, homeButton: home),
+          size: size);
+      await tester.pumpAndSettle();
+      final tools = tester.getRect(find.byType(DrawingToolbar));
+      final at = tester.getRect(button('Home'));
+      expect(tools.bottom, size.height);
+      expect(at.bottom, closeTo(size.height - 4, 1));
+      expect(at.left, greaterThanOrEqualTo(tools.left));
+      await tester.tap(button('Home'));
+      expect(tester.takeException(), isNull);
+    }
+    expect(taps, 2);
+    await pumpUi(tester, TradingChartScaffold(controller: c, homeButton: home),
+        size: phone);
+    await tester.pumpAndSettle();
+    expect(button('Home'), findsNothing);
+    await tester.tap(button('More'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(button('Home')).top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Object tree')).bottom));
+    await tester.tap(button('Home'));
+    expect(taps, 3);
+  });
+
   testWidgets('no list, no timeframes', (tester) async {
     await pump(tester, list: false, frames: const []);
     expect(find.text('EURUSD'), findsOneWidget);

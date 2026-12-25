@@ -56,6 +56,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.translate,
     this.fontFamily,
     this.actions = const [],
+    this.homeButton,
     this.timeZoneOffset = Duration.zero,
     this.onNeedHistory,
     this.priceFormatter,
@@ -167,6 +168,10 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// The app's own buttons in the top bar; in the menu of the bottom bar.
   final List<Widget> actions;
+
+  /// A button for your app's own page, such as its logo: always in sight at the
+  /// end of the drawing toolbar; last in the menu of the bottom bar.
+  final Widget? homeButton;
 
   // As in TradingChart.
   final Duration timeZoneOffset;
@@ -331,6 +336,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                               controller: _c,
                               prefs: _prefs,
                               families: widget.families,
+                              footer: widget.homeButton,
                               onObjectTree: () =>
                                   showObjectTree(context, controller: _c)),
                       ]),
@@ -360,7 +366,10 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               indicatorTabs: widget.indicatorTabs,
               indicatorBadges: widget.indicatorBadges,
               registry: widget.registry,
-              actions: widget.actions,
+              actions: [
+                ...widget.actions,
+                if (widget.homeButton case final own?) own,
+              ],
               families: widget.families,
             ),
         ]),
