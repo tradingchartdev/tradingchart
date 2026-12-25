@@ -44,6 +44,7 @@ let pages;
 const openSearch = async () => {
   dialog.showModal();
   pages ??= await (await fetch('/search.json')).json();
+  input.oninput(); // for what was typed while it loaded
 };
 $('.search-button').onclick = openSearch;
 addEventListener('keydown', (e) => {
