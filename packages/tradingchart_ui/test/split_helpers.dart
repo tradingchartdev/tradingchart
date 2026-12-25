@@ -51,6 +51,7 @@ class SplitTester {
   TestSource source = live();
   MemoryStorage storage = MemoryStorage();
   List<Object> errors = [];
+  final replayTimes = <int?>[];
   late StateSetter rebuild;
 
   /// As if a user had set this up before.
@@ -115,6 +116,7 @@ class SplitTester {
           initialTimeframe: Timeframe.minutes(1),
           initialLayout: layout == null ? null : ChartLayout.parse(layout),
           clock: () => DateTime.utc(2026, 12, 1, 3, 20),
+          onReplayTime: replayTimes.add,
           onError: (e, _) => errors.add(e),
         );
       }),

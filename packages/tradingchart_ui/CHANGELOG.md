@@ -2,6 +2,7 @@
 
 - Time zone: 25 cities to choose from. Each bar has the time of its own date, before and after summer time. `TradingTerminal.offsetAt` is the clock of your app, such as `deviceClock`, and `clockOf` the one of a chosen zone.
 - A replay goes on at its moment after a restart. The terminal keeps it in the storage under `replay`.
+- `TradingTerminal.onReplayTime`: your app hears the moment that a replay shows, and when it is over.
 - `TradingTerminal.chartPanel`: a panel of your app under the charts, such as a table about what the chart shows. It gets the active chart and can load many older bars in one go.
 - Indicator settings: a text whose `Indicator.choices` are an empty list has a field to type into.
 - `Indicator.otherBars` with a timeframe shorter than the chart's: loads 10 pages of older bars, not only the newest page.

@@ -137,6 +137,23 @@ void main() {
       expect(t.errors, isEmpty);
     });
 
+    testDesktop('the app hears the moment, but not while one is picked',
+        (tester) async {
+      await t.open(tester, null, symbol: 'AAA');
+      expect(t.replayTimes, [null]);
+      final at = now - 60 * minute;
+      await start(tester, at);
+      await tap(tester, 'Step forward');
+      await tap(tester, 'Pick a bar');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await wait(tester, 600);
+      expect(t.replayTimes, [null, at + minute, at + 2 * minute]);
+      await reopen(tester);
+      expect(t.replayTimes.skip(3), [at + 2 * minute]);
+      await tap(tester, 'Close replay');
+      expect(t.replayTimes.skip(4), [null]);
+    });
+
     testDesktop('playing is saved now and then', (tester) async {
       await t.open(tester, null, symbol: 'AAA');
       await start(tester, now - 60 * minute);

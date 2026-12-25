@@ -129,6 +129,7 @@ class TradingTerminal extends StatefulWidget {
     this.onIndicatorEdit,
     this.watchlistDrawer,
     this.watchlistFooter,
+    this.onReplayTime,
     this.onError,
   });
 
@@ -191,6 +192,11 @@ class TradingTerminal extends StatefulWidget {
   /// The app's own items at the top of a symbol's menu in the watchlist.
   /// Default: none.
   final WatchlistMenuBuilder? watchlistMenu;
+
+  /// Hears the moment that a replay shows (UTC ms) each time it changes, and
+  /// null when it is over. At the start it hears once whether one goes on.
+  /// While the user picks another moment nothing is told.
+  final ValueChanged<int?>? onReplayTime;
 
   /// The app's own things over every chart, such as buttons or a logo, clear
   /// of its axes. Where it is empty the chart gets the touches: place them
@@ -318,9 +324,14 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final ms = _replay.speed.inMilliseconds;
     if (ms != _state?.replaySpeed) _set(_state!.copyWith(replaySpeed: ms));
     _keepReplay();
+    if (!_replay.picking && _replay.time != _told) _tellReplay();
     final now = (_replay.on, _replay.picking);
     if (now != _replaying) setState(() => _replaying = now);
   }
+
+  /// The moment that [TradingTerminal.onReplayTime] knows.
+  int? _told;
+  void _tellReplay() => widget.onReplayTime?.call(_told = _replay.time);
 
   /// The moment of the replay that is saved, and when it was.
   int? _kept;
@@ -594,7 +605,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     setState(() => _state = state);
     _replay.speed = Duration(milliseconds: state.replaySpeed);
     _sync.switchTo(state.sync, _active);
-    if (moment != null) _replay.resume(_kept = moment);
+    moment == null ? _tellReplay() : _replay.resume(_kept = moment);
     _startShown();
     _openWish();
   }
