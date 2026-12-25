@@ -1,3 +1,7 @@
+## Unreleased
+
+- `homeButton` of `TradingTerminal` and `TradingChartScaffold`, `footer` of `DrawingToolbar`: a button for your app's own page, such as its logo. It stays in sight at the end of the drawing toolbar, and is last in the menu of the bottom bar.
+
 ## 0.7.11
 
 - Symbol search: a symbol with an `exchange` has a row of two lines, with the exchange on the right. `TradingTerminal.exchangeLogoBuilder` puts a small picture beside it.

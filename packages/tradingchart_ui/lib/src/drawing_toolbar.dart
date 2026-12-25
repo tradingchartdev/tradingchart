@@ -20,6 +20,7 @@ class DrawingToolbar extends StatelessWidget {
     this.families = toolFamilies,
     this.axis = Axis.vertical,
     this.onObjectTree,
+    this.footer,
   });
 
   final TradingChartController controller;
@@ -31,6 +32,10 @@ class DrawingToolbar extends StatelessWidget {
 
   /// Without it, the object tree button is not shown.
   final VoidCallback? onObjectTree;
+
+  /// The app's own button at the end. The tools scroll, it stays: the toolbar
+  /// then needs a bounded length.
+  final Widget? footer;
 
   bool _known(String type) => controller.drawingTools[type] != null;
 
@@ -209,6 +214,16 @@ class DrawingToolbar extends StatelessWidget {
             ..._switches(context),
           ];
           final side = BorderSide(color: c.border);
+          final tools = SingleChildScrollView(
+            scrollDirection: axis,
+            padding: const EdgeInsets.all(4),
+            child: vertical
+                ? SizedBox(
+                    width: 40,
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min, children: children))
+                : Row(mainAxisSize: MainAxisSize.min, children: children),
+          );
           return DecoratedBox(
             decoration: BoxDecoration(
                 color: c.background,
@@ -218,16 +233,12 @@ class DrawingToolbar extends StatelessWidget {
               top: false,
               right: vertical,
               bottom: !vertical,
-              child: SingleChildScrollView(
-                scrollDirection: axis,
-                padding: const EdgeInsets.all(4),
-                child: vertical
-                    ? SizedBox(
-                        width: 40,
-                        child: Column(
-                            mainAxisSize: MainAxisSize.min, children: children))
-                    : Row(mainAxisSize: MainAxisSize.min, children: children),
-              ),
+              child: footer == null
+                  ? tools
+                  : Flex(direction: axis, children: [
+                      Expanded(child: tools),
+                      Padding(padding: const EdgeInsets.all(4), child: footer),
+                    ]),
             ),
           );
         },

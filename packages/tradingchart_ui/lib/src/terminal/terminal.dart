@@ -102,6 +102,7 @@ class TradingTerminal extends StatefulWidget {
     this.translate,
     this.fontFamily,
     this.actions = const [],
+    this.homeButton,
     this.timeZoneOffset = Duration.zero,
     this.clock = DateTime.now,
     this.logoBuilder,
@@ -155,6 +156,7 @@ class TradingTerminal extends StatefulWidget {
   final String Function(String english)? translate;
   final String? fontFamily;
   final List<Widget> actions;
+  final Widget? homeButton;
   final Duration timeZoneOffset;
   final DateTime Function() clock;
 
@@ -1317,6 +1319,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
           LayoutsButton(name: state.layoutName, onTap: _layoutsMenu),
           ...widget.actions,
         ],
+        homeButton: widget.homeButton,
       ),
     );
   }
