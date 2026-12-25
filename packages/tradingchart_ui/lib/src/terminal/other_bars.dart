@@ -24,7 +24,8 @@ final class OtherBars {
   final Map<String, SymbolInfo> infos;
   final void Function(Object e, StackTrace s) onError;
 
-  /// Older pages to load each time the chart gets older bars.
+  /// Older pages to load each time the chart gets older bars; of bars that are
+  /// shorter than the chart's, which would take too many, only once.
   static const _maxPages = 10;
   static const _again = Duration(seconds: 30);
 
@@ -167,18 +168,18 @@ final class OtherBars {
     }
   }
 
-  /// Loads older bars until [line] starts where the chart does. Shorter bars
-  /// than the chart's would take too many pages.
+  /// Loads older bars until [line] starts where the chart does.
   Future<void> _reach(BarsKey key, _Line line) async {
     final loader = line.loader, chart = _chart;
     if (loader == null || chart == null || line.reaching) return;
-    if (key.timeframe.compareTo(chart.timeframe) < 0) return;
+    final shorter = key.timeframe.compareTo(chart.timeframe) < 0;
     line.reaching = true;
     final bars = line.bars.loadedBars;
     for (var k = 0; k < _maxPages; k++) {
       final own = controller.loadedBars;
       if (line.closed || bars.isEmpty || own.isEmpty || !loader.hasOlder) break;
       if (bars.time(0) <= own.time(0)) break;
+      if (shorter && line.pages++ >= _maxPages) break;
       await loader.loadOlder();
     }
     line.reaching = false;
@@ -209,6 +210,9 @@ final class _Line {
   ChartLoader? loader;
   Timer? again;
   bool closed = false, reaching = false;
+
+  /// Older ones it asked for, when its bars are shorter than the chart's.
+  int pages = 0;
 
   /// What the indicators know.
   double first = double.nan;

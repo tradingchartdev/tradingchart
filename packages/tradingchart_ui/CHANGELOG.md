@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `Indicator.otherBars` with a timeframe shorter than the chart's: loads 10 pages of older bars, not only the newest page.
 - On phones the menus "More" and "Chart type" have a title and a close button, and take half of the screen at most: the list scrolls. `title` of `showUiMenu` does it for a menu of your own.
 - The chart says what it shows: the logo and name of the symbol, the timeframe, and the exchange with its picture. The chart settings have a switch for it, "Symbol". With several charts the exchange stands in their headers.
 - `ChartArea.title`: the same for a chart of your own.

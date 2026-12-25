@@ -168,6 +168,24 @@ void main() {
     end();
   });
 
+  testWidgets('shorter bars: 10 more pages, once', (tester) async {
+    // Both end now.
+    make(TestSource(
+        timeframesText: ['1', '60'],
+        data: (id, t) =>
+            run(t == m1 ? 12000 : 200, step: t.duration.inMilliseconds)));
+    c.addIndicator(Follows('AAA', frame: m1));
+    main.open(sym('AAA'), Timeframe.minutes(60));
+    await settle(tester);
+    Iterable<BarsCall> short() => calls('AAA').where((k) => k.t == m1);
+    expect(short(), hasLength(11));
+    await main.loadOlder();
+    await settle(tester);
+    expect(c.bars.length, 200);
+    expect(short(), hasLength(11));
+    end();
+  });
+
   testWidgets('another symbol or timeframe of the chart', (tester) async {
     make(answering());
     c.addIndicator(Follows('BBB'));
