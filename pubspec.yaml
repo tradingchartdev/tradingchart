@@ -9,3 +9,4 @@ workspace:
   - packages/tradingchart_ui
   - apps/example
   - apps/benchmark
+  - site

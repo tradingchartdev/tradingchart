@@ -1,0 +1,10 @@
+# https://flutter.tradingchart.dev: plain files, no program behind them.
+name = "tradingchart-flutter-site"
+compatibility_date = "2026-01-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "flutter.tradingchart.dev", custom_domain = true }]
+
+[assets]
+directory = "build/site"
+not_found_handling = "404-page"

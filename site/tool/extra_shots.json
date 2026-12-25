@@ -1,0 +1,21 @@
+[
+  {"name": "indicator_picker", "of": "watchlist", "clicks": [[907, 20]]},
+  {"name": "symbol_search", "of": "watchlist", "clicks": [[256, 60]]},
+  {"name": "compare_search", "of": "watchlist", "clicks": [[167, 20]]},
+  {"name": "tool_menu", "of": "watchlist", "clicks": [[1246, 104]]},
+  {"name": "chart_settings", "of": "watchlist", "clicks": [[1259, 20]]},
+  {"name": "layout_menu", "of": "watchlist", "clicks": [[1075, 20]]},
+  {"name": "saved_layouts", "of": "watchlist", "clicks": [[1132, 20]]},
+  {"name": "timeframe_menu", "of": "watchlist", "clicks": [[802, 20]]},
+  {"name": "light_look", "of": "trading_app", "clicks": [[1224, 20]]},
+  {"name": "object_tree", "of": "trading_app", "clicks": [[1256, 589]]},
+  {"name": "replay_pick", "of": "watchlist", "clicks": [[974, 20], [700, 300, "move"]]},
+  {"name": "phone_screen", "of": "trading_app", "w": 390, "h": 780, "dpr": 2, "phone": true},
+  {"name": "phone_menu", "of": "trading_app", "clicks": [[24, 756], [300, 60, "move"]], "w": 390, "h": 780, "dpr": 2, "phone": true},
+  {"name": "phone_chart", "of": "first_chart", "w": 390, "h": 780, "dpr": 2, "phone": true},
+  {"name": "scale_percent", "of": "price_scales", "clicks": [[850, 28]]},
+  {"name": "crosshair", "of": "own_labels", "clicks": [[430, 300, "move"]]},
+  {"name": "fib_drawn", "of": "drawing_tools", "clicks": [[780, 28], [420, 140], [780, 480]]},
+  {"name": "charts_split", "of": "split_charts", "clicks": [[960, 200], [80, 341], [960, 600], [80, 245]]},
+  {"name": "translated_picker", "of": "translation", "clicks": [[907, 20]]}
+]

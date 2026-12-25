@@ -1,0 +1,22 @@
+# The menu, the order of the pages, and what "Next" leads to.
+sections:
+  - title: Home
+    pages: [index]
+  - title: Start here
+    pages: [start/what-is-tradingchart, start/candles-and-bars, start/install, start/first-chart, start/which-package]
+  - title: Tutorial
+    pages: [tutorial/trading-app]
+  - title: The chart
+    pages: [guides/live-prices, guides/load-history, guides/bars-from-a-server, guides/chart-types, guides/price-scales, guides/indicators, guides/panes, guides/drawing-tools, guides/compare-symbols, guides/bar-replay, guides/colors-and-themes, guides/labels-and-crosshair, guides/save-and-load]
+  - title: The trading screen
+    pages: [guides/trading-screen, guides/symbol-source, guides/watchlists, guides/split-charts, guides/own-buttons, guides/translation, guides/phones-and-tablets]
+  - title: Make your own
+    pages: [guides/custom-indicator, guides/custom-drawing-tool]
+  - title: Samples
+    pages: [samples, samples/first-chart, samples/live-prices, samples/load-history, samples/bars-from-json, samples/chart-types, samples/indicators, samples/panes, samples/price-scales, samples/compare-symbols, samples/bar-replay, samples/drawing-tools, samples/draw-with-code, samples/save-chart, samples/chart-colors, samples/own-labels, samples/custom-indicator, samples/custom-tool, samples/chart-scaffold, samples/trading-screen, samples/watchlist, samples/split-charts, samples/own-buttons, samples/open-symbol, samples/translation, samples/trading-app]
+  - title: Lists
+    pages: [lists/indicators, lists/drawing-tools]
+  - title: Packages
+    pages: [packages/overview, packages/ui, packages/widget, packages/indicators, packages/core]
+  - title: Help
+    pages: [help/questions, help/common-mistakes, help/speed]
