@@ -1,3 +1,12 @@
+# tradingchart - the website flutter.tradingchart.dev (folder `site/`)
+- [x] 1 Samples: one small program each in `site/lib/samples/`, tested, and runnable in the browser with `?sample=`
+- [x] 2 Pictures: `site/tool/shots.mjs` takes them from those same samples; every indicator, tool and chart type
+- [x] 3 Builder: `site/tool/build.dart` turns `site/content/*.md` into plain HTML; stops at a wrong link, API name or missing picture
+- [x] 4 Look: menu left, contents right, light and dark, phones
+- [x] 5 Pages: start, tutorial, guides, samples, lists, packages, help
+- [x] 6 Found by search engines: titles, descriptions, sitemap, sharing pictures
+- [ ] 7 CI, online, checked from outside
+
 # tradingchart - colours and thickness, as in TradingView
 - [x] 1 Indicators: a width next to each line's colour (`width`, `macdWidth`...), saved, old charts unchanged
 - [x] 2 Colour table: 10 columns, greys, bright colours, six shades; opacity in %; no colour code box

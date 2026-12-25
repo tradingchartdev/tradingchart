@@ -12,3 +12,5 @@ apps/example/lib/local/
 
 # Our design notes and plans stay local.
 docs/superpowers/
+
+.flutter-plugins-dependencies

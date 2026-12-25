@@ -26,3 +26,5 @@ jobs:
         working-directory: packages/tradingchart_ui
       - run: flutter test
         working-directory: apps/example
+      - run: flutter test
+        working-directory: site
