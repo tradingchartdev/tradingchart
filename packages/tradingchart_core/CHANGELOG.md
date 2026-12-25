@@ -3,6 +3,7 @@
 - `ChartTheme.showTitle`: the title of the chart, on or off.
 - `Indicator.colorsBars` and `barColor`: an indicator can colour the bars of the chart.
 - `Indicator.hintAt`: a text beside the mouse, such as what a mark means.
+- `Segment.along`: the dashes of a line of many segments run on across its points.
 - `FillShape.fade`: an area that changes from one colour to another.
 
 ## 0.3.11

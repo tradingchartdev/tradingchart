@@ -201,7 +201,8 @@ final class ShapePainter {
           _fill.shader = null;
         case Segment(:final a, :final b, :final extendStart, :final extendEnd):
           _segment(a, b, extendStart ? double.negativeInfinity : 0,
-              extendEnd ? double.infinity : 1, plot, s.dash ?? style.dash);
+              extendEnd ? double.infinity : 1, plot, s.dash ?? style.dash,
+              along: s.along);
         case Polyline(:final points):
           _polyline(canvas, points, false, plot, style.dash);
         case Polygon(:final points):
