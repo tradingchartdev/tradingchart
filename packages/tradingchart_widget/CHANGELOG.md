@@ -2,6 +2,7 @@
 
 - `TradingChart.title`: what the chart shows, such as its symbol. It stands before the values of the bar, or above them on a narrow chart.
 - Shows bars in the colours that indicators give them (`Indicator.barColor`), texts beside the mouse or after a tap (`Indicator.hintAt`), and areas that fade (`FillShape.fade`).
+- Lets the user drag what an indicator offers (`Indicator.dragsAt`), and type into its fields (`Indicator.fieldAt`). Tells indicators of the mouse and of keys (`Indicator.pointedAt` and `keyed`).
 - `TradingChartController.setOtherBars`: a price of a longer bar that began before the chart does no longer compute an indicator all over again.
 
 ## 0.3.12

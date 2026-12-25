@@ -5,6 +5,7 @@
 - `Indicator.hintAt`: a text beside the mouse, such as what a mark means.
 - `Segment.along`: the dashes of a line of many segments run on across its points.
 - `FillShape.fade`: an area that changes from one colour to another.
+- An indicator can have things to drag (`Indicator.dragsAt` and `dragged`) and fields to type into (`fieldAt`, `TypedField`), follow the mouse (`pointedAt`), hold the chart still (`holdsChart`) and hear keys (`keyed`).
 
 ## 0.3.11
 
