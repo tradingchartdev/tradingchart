@@ -245,6 +245,18 @@ abstract class Indicator {
   /// when it looks different now.
   void tapped(PaneSpace space, BarData bars, Pt at) {}
 
+  /// The text to show beside [at], such as what a mark means: under the mouse,
+  /// or where a finger tapped. Null: none. Asked at each move of the mouse.
+  String? hintAt(PaneSpace space, BarData bars, Pt at) => null;
+
+  /// True: [barColor] is asked for each bar on the screen.
+  bool get colorsBars => false;
+
+  /// The colour of the chart's bar [i], candle or OHLC, instead of that of its
+  /// style; null leaves it. [values] as in [shapes]. The indicator that was
+  /// added last wins.
+  int? barColor(List<Float64List> values, int i) => null;
+
   /// How [shapes] look where a shape has no colour, line type or size of its
   /// own.
   DrawingStyle get shapeStyle => const DrawingStyle();

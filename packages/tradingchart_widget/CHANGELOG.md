@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Shows bars in the colours that indicators give them (`Indicator.barColor`), texts beside the mouse or after a tap (`Indicator.hintAt`), and areas that fade (`FillShape.fade`).
 - `TradingChartController.setOtherBars`: a price of a longer bar that began before the chart does no longer compute an indicator all over again.
 
 ## 0.3.12

@@ -165,7 +165,7 @@ class SeriesPainter extends CustomPainter {
         }
       case final type:
         final style = theme.styleOf(type);
-        g.build(bars, scene, type: type, style: style);
+        g.build(bars, scene, type: type, style: style, colorOf: _barColors());
         final ohlc = type == ChartType.bars;
         final spacing = scene.viewport.barSpacing;
         // Zoomed out there are only wicks: then they are the bars.
@@ -181,7 +181,30 @@ class SeriesPainter extends CustomPainter {
         _segments(canvas, g.upBorders, style.upBorderColor ?? t.upColor, 1);
         _segments(
             canvas, g.downBorders, style.downBorderColor ?? t.downColor, 1);
+        g.own.forEach((color, b) {
+          _segments(canvas, b.lines, color, width);
+          _vertices(canvas, b.bodies, color);
+        });
     }
+  }
+
+  /// The colours that indicators give the bars; null when none does.
+  int? Function(int i)? _barColors() {
+    final c = controller;
+    final hidden = {for (final p in c.panes.panes) ...p.hidden};
+    final all = [
+      for (var k = c.indicatorCount - 1; k >= 0; k--)
+        if (c.indicatorAt(k) case final x
+            when x.colorsBars && !hidden.contains(x.id))
+          k,
+    ];
+    if (all.isEmpty) return null;
+    return (i) {
+      for (final k in all) {
+        if (c.barColorOf(k, i) case final color?) return color;
+      }
+      return null;
+    };
   }
 
   void _compared(

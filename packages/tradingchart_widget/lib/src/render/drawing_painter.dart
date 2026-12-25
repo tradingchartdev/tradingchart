@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/painting.dart' hide Gradient;
 import 'package:tradingchart_core/tradingchart_core.dart';
 
 import '../controller.dart';
@@ -144,6 +144,20 @@ final class ShapePainter {
   final _lines = FloatBuffer();
   final _labels = LabelCache();
 
+  FillFade? _lastFade;
+  Shader? _lastShade;
+
+  /// Neighbours often have the same.
+  Shader _shade(FillFade f) {
+    if (f != _lastFade) {
+      _lastFade = f;
+      final flat = f.top == f.bottom ? 1 : 0;
+      _lastShade = Gradient.linear(Offset(0, f.top), Offset(0, f.bottom + flat),
+          [Color(f.topColor), Color(f.bottomColor)]);
+    }
+    return _lastShade!;
+  }
+
   /// Around all [paint] calls of a frame: texts not painted in it are
   /// forgotten.
   void beginFrame([String? fontFamily]) =>
@@ -177,11 +191,14 @@ final class ShapePainter {
         case FillShape(:final points, :final over):
           if (points.length < 3) continue;
           if (over) _flush(canvas);
-          _fill.color = Color(s.color ?? style.fillColor);
+          _fill.color =
+              Color(s.fade == null ? s.color ?? style.fillColor : 0xFF000000);
           final near =
               _isFar(points) ? clipArea(points, plot.inflate(10)) : points;
           if (near.isEmpty) continue;
+          if (s.fade case final fade?) _fill.shader = _shade(fade);
           canvas.drawPath(_path(near, true), _fill);
+          _fill.shader = null;
         case Segment(:final a, :final b, :final extendStart, :final extendEnd):
           _segment(a, b, extendStart ? double.negativeInfinity : 0,
               extendEnd ? double.infinity : 1, plot, s.dash ?? style.dash);

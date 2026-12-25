@@ -401,7 +401,10 @@ class TradingChartState extends State<TradingChart>
         child: MouseRegion(
           cursor: _cursor,
           onHover: _hover,
-          onExit: (_) => _c.crosshair.value = null,
+          onExit: (_) {
+            _c.crosshair.value = null;
+            _showHint(null);
+          },
           child: Listener(
             behavior: HitTestBehavior.opaque,
             onPointerDown: _down,
@@ -431,6 +434,7 @@ class TradingChartState extends State<TradingChart>
                     child: _legends(),
                   ),
                 ),
+                if (_hint case final hint?) _hintBox(hint),
               ]),
             ),
           ),
@@ -469,6 +473,50 @@ class TradingChartState extends State<TradingChart>
                 ? SystemMouseCursors.click
                 : MouseCursor.defer;
     if (cursor != _cursor) setState(() => _cursor = cursor);
+    _showHint(e.localPosition);
+  }
+
+  ({String text, Offset at})? _hint;
+
+  /// What an indicator says about the place [at]; null takes it away.
+  void _showHint(Offset? at) {
+    final text = at == null || _c.activeTool != null
+        ? null
+        : _indicatorsAt(at)
+            .map((x) => x.$1.hintAt(x.$2, _c.bars, (x: at.dx, y: at.dy)))
+            .nonNulls
+            .firstOrNull;
+    if (text == null && _hint == null) return;
+    setState(() => _hint = text == null ? null : (text: text, at: at!));
+  }
+
+  /// Beside the pointer, to the side with more room.
+  Widget _hintBox(({String text, Offset at}) hint) {
+    final t = _c.theme, at = hint.at;
+    final right = at.dx < _size.width / 2, below = at.dy < _size.height / 2;
+    return Positioned(
+      left: right ? at.dx + 14 : null,
+      right: right ? null : _size.width - at.dx + 14,
+      top: below ? at.dy + 14 : null,
+      bottom: below ? null : _size.height - at.dy + 14,
+      child: IgnorePointer(
+        child: Container(
+          constraints: BoxConstraints(
+              maxWidth: math.min(300, _size.width / 2),
+              maxHeight: _size.height / 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+              color: Color(t.labelBackground),
+              borderRadius: BorderRadius.circular(6)),
+          child: Text(hint.text,
+              overflow: TextOverflow.fade,
+              style: TextStyle(
+                  color: Color(t.labelText),
+                  fontSize: t.textSize,
+                  fontFamily: widget.fontFamily)),
+        ),
+      ),
+    );
   }
 
   void _resize(double y) {
@@ -511,6 +559,7 @@ class TradingChartState extends State<TradingChart>
 
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
+    _showHint(null);
     if (!_focus.hasFocus) _focus.requestFocus();
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
       final drawing = _input.drawingAt(e.localPosition, _scene, e.kind);
@@ -800,6 +849,7 @@ class TradingChartState extends State<TradingChart>
         in button == null ? _indicatorsAt(at).toList() : [button]) {
       x.tapped(space, _c.bars, (x: at.dx, y: at.dy));
     }
+    _showHint(at);
     return button != null;
   }
 

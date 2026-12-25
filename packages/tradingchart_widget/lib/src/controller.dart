@@ -285,6 +285,10 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     return a.indicator.shapes(space, bars, a.out, from, to);
   }
 
+  /// The colour that indicator [k] gives bar [i].
+  int? barColorOf(int k, int i) =>
+      _active[k].indicator.barColor(_active[k].out, i);
+
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
 
   /// Replaces all bars and scrolls to the last one.
