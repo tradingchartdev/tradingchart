@@ -104,11 +104,17 @@ final class TextShape extends Shape {
   final double turn;
 }
 
-/// A filled area, no outline.
+/// A change of colour from one height (y in pixels) to another; above and
+/// below them it stays.
+typedef FillFade = ({double top, int topColor, double bottom, int bottomColor});
+
+/// A filled area, no outline. With [fade] its colour changes from top to
+/// bottom.
 final class FillShape extends Shape {
-  const FillShape(this.points, {this.over = false, super.color});
+  const FillShape(this.points, {this.over = false, this.fade, super.color});
 
   final List<Pt> points;
+  final FillFade? fade;
 
   /// Of an indicator: drawn over the bars, in its turn among the other shapes.
   final bool over;

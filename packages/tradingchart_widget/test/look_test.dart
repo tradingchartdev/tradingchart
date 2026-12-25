@@ -83,7 +83,122 @@ final class _Cover extends Indicator {
   Map<String, Object?> toJson() => {'type': 'cover'};
 }
 
+/// Colours every second bar, and fades its whole pane from red to blue.
+final class _Paints extends Indicator {
+  _Paints(this.name, {this.color, this.fade});
+  final String name;
+  final int? color;
+  final FillFade? fade;
+  @override
+  String get id => name;
+  @override
+  String get title => '';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+  @override
+  List<PlotSpec> get plots => const [];
+  @override
+  int get hiddenCount => 1;
+  @override
+  bool get colorsBars => color != null;
+  @override
+  int? barColor(List<Float64List> values, int i) =>
+      values[0][i] == 0 ? color : null;
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {
+    for (var i = fromIndex; i < bars.length; i++) {
+      out[0][i] = i % 2;
+    }
+  }
+
+  @override
+  List<Shape> shapes(PaneSpace space, BarData bars, List<Float64List> values,
+          int from, int to) =>
+      [
+        if (fade != null)
+          FillShape([
+            (x: 0, y: 0),
+            (x: space.width, y: 0),
+            (x: space.width, y: 400),
+            (x: 0, y: 400)
+          ], over: true, fade: fade),
+      ];
+  @override
+  Map<String, Object?> toJson() => {'type': name};
+}
+
 void main() {
+  const mine = 0xFF0000FE, last = 0xFFFE00FE;
+
+  Future<ByteData> drawn(WidgetTester tester, TradingChartController c) async {
+    tester.view
+      ..physicalSize = _size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(RepaintBoundary(
+        key: const Key('all'), child: host(TradingChart(controller: c))));
+    return _pixels(tester);
+  }
+
+  int count(ByteData d, int color) {
+    var n = 0;
+    for (var y = 0; y < 400; y++) {
+      for (var x = 0; x < 700; x++) {
+        // Thin lines are smoothed: the colour is at least half there.
+        final seen = _at(d, x, y);
+        if ([
+          0,
+          8,
+          16
+        ].every((k) => ((seen >> k & 255) - (color >> k & 255)).abs() < 110)) {
+          n++;
+        }
+      }
+    }
+    return n;
+  }
+
+  testWidgets('an indicator can colour the bars; the last one wins',
+      (tester) async {
+    for (final type in [
+      ChartType.candles,
+      ChartType.hollowCandles,
+      ChartType.bars
+    ]) {
+      final c = TradingChartController(theme: _theme)
+        ..setBars(sampleBars(200))
+        ..chartType = type;
+      expect(count(await drawn(tester, c), mine), 0);
+      c.addIndicator(_Paints('a', color: mine));
+      final d = await drawn(tester, c);
+      expect(count(d, mine), greaterThan(50), reason: '$type');
+      expect(count(d, _up) + count(d, _down), greaterThan(50));
+      c.addIndicator(_Paints('b', color: last));
+      expect(count(await drawn(tester, c), mine), 0);
+      c.viewport.value = c.viewport.value.zoom(0.05, 700, 700);
+      expect(count(await drawn(tester, c), last), greaterThan(5),
+          reason: 'many bars in one column');
+    }
+  });
+
+  testWidgets('an area can fade from one colour to another', (tester) async {
+    final c = TradingChartController(theme: _theme)
+      ..setBars(sampleBars(200))
+      ..addIndicator(_Paints('a', fade: (
+        top: 100,
+        topColor: 0xFFFF0000,
+        bottom: 300,
+        bottomColor: 0xFF0000FF
+      )));
+    final d = await drawn(tester, c);
+    int red(int y) => _at(d, 20, y) >> 16 & 0xFF;
+    int blue(int y) => _at(d, 20, y) & 0xFF;
+    expect((red(90), blue(90)), (255, 0));
+    expect(red(200), closeTo(128, 4));
+    expect(blue(200), closeTo(128, 4));
+    expect((red(310), blue(310)), (0, 255));
+  });
+
   late TradingChartController c;
 
   Future<void> show(WidgetTester tester, ChartTheme theme,

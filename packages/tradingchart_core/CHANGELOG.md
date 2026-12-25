@@ -1,3 +1,9 @@
+## Unreleased
+
+- `Indicator.colorsBars` and `barColor`: an indicator can colour the bars of the chart.
+- `Indicator.hintAt`: a text beside the mouse, such as what a mark means.
+- `FillShape.fade`: an area that changes from one colour to another.
+
 ## 0.3.11
 
 - `SymbolInfo.exchange`: where the prices of a symbol come from.

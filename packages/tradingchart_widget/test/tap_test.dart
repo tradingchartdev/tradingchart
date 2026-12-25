@@ -32,6 +32,9 @@ final class _Button extends Indicator {
   bool tapsAt(PaneSpace space, BarData bars, Pt at) =>
       button && at.x >= 100 && at.x < 200 && at.y >= 100 && at.y < 140;
   @override
+  String? hintAt(PaneSpace space, BarData bars, Pt at) =>
+      tapsAt(space, bars, at) ? 'About $id' : null;
+  @override
   void tapped(PaneSpace space, BarData bars, Pt at) {
     taps.add(at);
     spaces.add(space);
@@ -80,6 +83,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(doubles, isEmpty);
     expect(below.taps, hasLength(2));
+  });
+
+  testWidgets('a hint shows under the mouse and after a tap', (tester) async {
+    await pump(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(300, 200));
+    await mouse.moveTo(const Offset(150, 120));
+    await tester.pump();
+    expect(find.text('About above'), findsOneWidget);
+    await mouse.moveTo(const Offset(300, 200));
+    await tester.pump();
+    expect(find.text('About above'), findsNothing);
+    await mouse.removePointer();
+    await tester.tapAt(const Offset(150, 120));
+    await tester.pump();
+    expect(find.text('About above'), findsOneWidget);
+    await tester.tapAt(const Offset(300, 200));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('About above'), findsNothing);
   });
 
   testWidgets('elsewhere all hear it, and the chart does its own',
