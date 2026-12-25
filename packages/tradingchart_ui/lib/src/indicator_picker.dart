@@ -72,7 +72,7 @@ class IndicatorPicker extends StatefulWidget {
   /// without categories; the search and the favourites go over all tabs.
   final List<IndicatorTab> tabs;
 
-  /// Tabs of the app's own, after [tabs]. While one is open the search is for
+  /// Tabs of the app's own, before [tabs]. While one is open the search is for
   /// it.
   final List<IndicatorPage> pages;
 
@@ -107,13 +107,12 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
   String _query = '';
   int _category = 0;
 
-  /// 0: [_entries]; then those of [IndicatorPicker.tabs] and its pages.
+  /// 0: [_entries]; then [IndicatorPicker.pages], then its tabs.
   int _tab = 0;
 
   /// The open one of [IndicatorPicker.pages].
-  IndicatorPage? get _page => _tab > widget.tabs.length
-      ? widget.pages[_tab - 1 - widget.tabs.length]
-      : null;
+  IndicatorPage? get _page =>
+      _tab > 0 && _tab <= widget.pages.length ? widget.pages[_tab - 1] : null;
 
   List<IndicatorEntry> _found(List<String> favourites) {
     final q = _query.trim().toLowerCase();
@@ -126,7 +125,7 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
             e
       ];
     }
-    if (_tab > 0) return widget.tabs[_tab - 1].entries;
+    if (_tab > 0) return widget.tabs[_tab - 1 - widget.pages.length].entries;
     final category = _categories[_category];
     return switch (_category) {
       0 => _entries,
@@ -233,8 +232,8 @@ class _IndicatorPickerState extends State<IndicatorPicker> {
               children: [
                   UiTabs(labels: [
                     'Indicators',
-                    for (final t in widget.tabs) t.name,
                     for (final p in widget.pages) p.name,
+                    for (final t in widget.tabs) t.name,
                   ], index: _tab, onChanged: (i) => setState(() => _tab = i)),
                   Container(
                       height: 1,

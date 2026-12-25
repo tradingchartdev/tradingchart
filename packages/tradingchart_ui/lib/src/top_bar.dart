@@ -92,7 +92,7 @@ class ChartTopBar extends StatefulWidget {
   /// More tabs of the indicator picker, after "Indicators".
   final List<IndicatorTab> indicatorTabs;
 
-  /// Tabs that the app fills itself, in the same place.
+  /// Tabs that the app fills itself, before [indicatorTabs].
   final List<IndicatorPage> indicatorPages;
 
   /// A short mark after a name in the indicator picker, such as NEW or BETA,
