@@ -49,6 +49,7 @@ class TradingChartScaffold extends StatefulWidget {
     this.families = toolFamilies,
     this.indicators,
     this.indicatorTabs = const [],
+    this.indicatorPages = const [],
     this.indicatorBadges = const {},
     this.registry,
     this.prefs = const ChartUiPrefs(),
@@ -143,6 +144,9 @@ class TradingChartScaffold extends StatefulWidget {
 
   /// More tabs of the indicator picker, after "Indicators".
   final List<IndicatorTab> indicatorTabs;
+
+  /// Tabs of the indicators that the app fills itself.
+  final List<IndicatorPage> indicatorPages;
 
   /// A short mark after a name in the indicator picker, such as NEW or BETA,
   /// by [IndicatorEntry] id.
@@ -314,6 +318,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
                 onInstruments: onInstruments,
                 indicators: widget.indicators,
                 indicatorTabs: widget.indicatorTabs,
+                indicatorPages: widget.indicatorPages,
                 indicatorBadges: widget.indicatorBadges,
                 registry: widget.registry,
                 actions: widget.actions,
@@ -364,6 +369,7 @@ class _TradingChartScaffoldState extends State<TradingChartScaffold> {
               onInstruments: onInstruments,
               indicators: widget.indicators,
               indicatorTabs: widget.indicatorTabs,
+              indicatorPages: widget.indicatorPages,
               indicatorBadges: widget.indicatorBadges,
               registry: widget.registry,
               actions: [

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -327,16 +328,21 @@ class UiTabs extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final (i, l) in labels.indexed)
-            UiButton(
-                label: l,
-                showLabel: true,
-                selected: i == index,
-                onTap: () => onChanged(i)),
-        ]),
+  Widget build(BuildContext context) => ScrollConfiguration(
+        // A mouse has no other way to those that do not fit.
+        behavior: ScrollConfiguration.of(context)
+            .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, l) in labels.indexed)
+              UiButton(
+                  label: l,
+                  showLabel: true,
+                  selected: i == index,
+                  onTap: () => onChanged(i)),
+          ]),
+        ),
       );
 }
 

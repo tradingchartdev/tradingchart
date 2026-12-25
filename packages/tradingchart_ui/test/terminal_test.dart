@@ -58,6 +58,14 @@ void main() {
             (name: 'Extra', entries: [builtInIndicators.last])
           ],
           indicatorBadges: {builtInIndicators.last.id: 'NEW'},
+          indicatorPages: [
+            (
+              name: 'Own page',
+              builder: (_, chart, search) => ListView(children: [
+                    Text('Looking for "$search" on ${chart.bars.length}')
+                  ])
+            )
+          ],
           clock: () => DateTime.utc(2026, 12, 1, 3, 20),
           onError: (e, _) => errors.add(e),
         );
@@ -124,6 +132,23 @@ void main() {
   });
 
   for (final size in [wide, phone]) {
+    testWidgets('a page of the app, ${size.width} wide', (tester) async {
+      await open(tester, size: size);
+      await fromBar(tester, 'Indicators');
+      await tester.ensureVisible(button('Own page'));
+      await tester.tap(button('Own page'));
+      await settle(tester);
+      expect(find.textContaining('Looking for "" on '), findsOneWidget);
+      expect(find.text(builtInIndicators.first.name), findsNothing);
+      await tester.enterText(find.byType(EditableText).last, ' zones ');
+      await settle(tester);
+      expect(find.textContaining('Looking for "zones" on '), findsOneWidget);
+      await tester.tap(button('Indicators').last);
+      await settle(tester);
+      expect(find.text('Nothing found'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('more tabs of indicators, ${size.width} wide', (tester) async {
       await open(tester, size: size);
       await fromBar(tester, 'Indicators');

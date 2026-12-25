@@ -97,6 +97,7 @@ class TradingTerminal extends StatefulWidget {
     this.families = toolFamilies,
     this.indicators,
     this.indicatorTabs = const [],
+    this.indicatorPages = const [],
     this.indicatorBadges = const {},
     this.registry,
     this.translate,
@@ -151,6 +152,7 @@ class TradingTerminal extends StatefulWidget {
   final List<ToolFamily> families;
   final List<IndicatorEntry>? indicators;
   final List<IndicatorTab> indicatorTabs;
+  final List<IndicatorPage> indicatorPages;
   final Map<String, String> indicatorBadges;
   final IndicatorRegistry? registry;
   final String Function(String english)? translate;
@@ -1304,6 +1306,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
         families: widget.families,
         indicators: widget.indicators,
         indicatorTabs: widget.indicatorTabs,
+        indicatorPages: widget.indicatorPages,
         indicatorBadges: widget.indicatorBadges,
         registry: widget.registry,
         prefs: state.prefs,
