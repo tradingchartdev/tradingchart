@@ -245,6 +245,32 @@ abstract class Indicator {
   /// when it looks different now.
   void tapped(PaneSpace space, BarData bars, Pt at) {}
 
+  /// Whether a drag that begins at [at] moves something of this indicator, and
+  /// not the chart. [dragged] is called then.
+  bool dragsAt(PaneSpace space, BarData bars, Pt at) => false;
+
+  /// The mouse or finger that went down at a place of [dragsAt] moved [from]
+  /// its last place [to] another; [done]: it was lifted.
+  void dragged(PaneSpace space, BarData bars, Pt from, Pt to,
+      {required bool done}) {}
+
+  /// The mouse is at [at] in its pane, or a finger while it is down. [pressed]:
+  /// the left button or the finger is down. For an indicator that follows it
+  /// by itself; also called when it goes down and up.
+  void pointedAt(PaneSpace space, BarData bars, Pt at,
+      {required bool pressed}) {}
+
+  /// While true, a drag does not move the chart.
+  bool get holdsChart => false;
+
+  /// A key was pressed while the chart has the focus. [label] is what stands
+  /// on it, such as `A`, `F2` or `Arrow Left`; [repeated]: it is held down.
+  /// True: nobody else gets it. Not asked while Ctrl, Alt or Cmd is down.
+  bool keyed(String label, {required bool repeated}) => false;
+
+  /// What the user can type into at [at], after a tap there; null: nothing.
+  TypedField? fieldAt(PaneSpace space, BarData bars, Pt at) => null;
+
   /// The text to show beside [at], such as what a mark means: under the mouse,
   /// or where a finger tapped. Null: none. Asked at each move of the mouse.
   String? hintAt(PaneSpace space, BarData bars, Pt at) => null;
@@ -263,4 +289,35 @@ abstract class Indicator {
 
   /// Must include a `type` key known to the [IndicatorRegistry].
   Map<String, Object?> toJson();
+}
+
+/// A field of an indicator while the user types into it: the chart lays a real
+/// one over it, see [Indicator.fieldAt].
+final class TypedField {
+  const TypedField({
+    required this.at,
+    required this.width,
+    required this.height,
+    required this.text,
+    required this.done,
+    this.size = 13,
+    this.align = ShapeTextAlign.left,
+    this.color = 0xFF000000,
+    this.background = 0xFFFFFFFF,
+  });
+
+  /// Its corner at the top left, in pixels.
+  final Pt at;
+  final double width, height;
+
+  /// What is in it at first.
+  final String text;
+
+  /// Called with the new text, also when it is the old one.
+  final void Function(String text) done;
+
+  /// The size of the letters.
+  final double size;
+  final ShapeTextAlign align;
+  final int color, background;
 }

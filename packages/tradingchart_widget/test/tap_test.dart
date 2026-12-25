@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -168,4 +170,131 @@ void main() {
     expect(cursor(), SystemMouseCursors.basic);
     await mouse.removePointer();
   });
+
+  group('a box', () {
+    late _Box box;
+    Future<void> open(WidgetTester tester) async {
+      c = TradingChartController()
+        ..setBars(sampleBars(200))
+        ..addIndicator(box = _Box());
+      await tester
+          .pumpWidget(host(TradingChart(controller: c, autofocus: true)));
+      await tester.pump();
+    }
+
+    testWidgets('is dragged, and the chart stays', (tester) async {
+      await open(tester);
+      final view = c.viewport.value;
+      final g = await tester.startGesture(const Offset(110, 110));
+      for (var k = 0; k < 4; k++) {
+        await g.moveBy(const Offset(20, 10));
+      }
+      expect(box.log, isNot(contains('dragged')));
+      await g.up();
+      expect(box.at, (x: 180.0, y: 140.0));
+      expect(box.log, contains('dragged'));
+      expect(c.viewport.value, view);
+      // Elsewhere the chart moves, unless the indicator holds it.
+      box.hold = true;
+      await tester.dragFrom(const Offset(300, 200), const Offset(60, 0));
+      await tester.pumpAndSettle();
+      expect(c.viewport.value, view);
+      box.hold = false;
+      await tester.dragFrom(const Offset(300, 200), const Offset(60, 0));
+      expect(c.viewport.value, isNot(view));
+    });
+
+    testWidgets('hears the mouse and the keys', (tester) async {
+      await open(tester);
+      final m = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await m.addPointer(location: const Offset(300, 200));
+      await m.moveTo(const Offset(310, 200));
+      await m.down(const Offset(310, 200));
+      await m.moveTo(const Offset(330, 200));
+      await m.up();
+      expect(box.log,
+          containsAllInOrder(['310 up', '310 down', '330 down', '330 up']));
+      box.log.clear();
+      box.keys = true;
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyB), true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      expect(box.log, ['B', 'Arrow Left']);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      box.log.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(box.log, isEmpty);
+    });
+
+    testWidgets('takes a text, with the enter key or a tap outside',
+        (tester) async {
+      await open(tester);
+      await tester.tapAt(const Offset(110, 110));
+      await tester.pump();
+      expect(find.byType(EditableText), findsOneWidget);
+      tester.testTextInput.enterText('two');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(box.text, 'two');
+      expect(find.byType(EditableText), findsNothing);
+      await tester.tapAt(const Offset(110, 110));
+      await tester.pump();
+      tester.testTextInput.enterText('three');
+      box.log.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      expect(box.log, isEmpty, reason: 'the letters are for the field');
+      await tester.tapAt(const Offset(300, 250));
+      await tester.pump();
+      expect(box.text, 'three');
+      expect(find.byType(EditableText), findsNothing);
+    });
+  });
+}
+
+/// A box of 50 by 20 that can be dragged and typed into.
+final class _Box extends Indicator {
+  Pt at = (x: 100, y: 100);
+  String text = 'one';
+  final log = <String>[];
+  bool hold = false, keys = false;
+
+  bool _in(Pt p) =>
+      p.x >= at.x && p.x < at.x + 50 && p.y >= at.y && p.y < at.y + 20;
+
+  @override
+  String get id => 'box';
+  @override
+  IndicatorPlacement get placement => IndicatorPlacement.overlay;
+  @override
+  List<PlotSpec> get plots => const [];
+  @override
+  bool get holdsChart => hold;
+  @override
+  bool tapsAt(PaneSpace space, BarData bars, Pt p) => _in(p);
+  @override
+  bool dragsAt(PaneSpace space, BarData bars, Pt p) => _in(p);
+  @override
+  void dragged(PaneSpace space, BarData bars, Pt from, Pt to,
+      {required bool done}) {
+    at = (x: at.x + to.x - from.x, y: at.y + to.y - from.y);
+    if (done) log.add('dragged');
+  }
+
+  @override
+  void pointedAt(PaneSpace space, BarData bars, Pt at,
+          {required bool pressed}) =>
+      log.add('${at.x.round()} ${pressed ? 'down' : 'up'}');
+  @override
+  bool keyed(String label, {required bool repeated}) {
+    log.add(label);
+    return keys;
+  }
+
+  @override
+  TypedField? fieldAt(PaneSpace space, BarData bars, Pt p) => TypedField(
+      at: at, width: 50, height: 20, text: text, done: (t) => text = t);
+  @override
+  void compute(BarData bars, int fromIndex, List<Float64List> out) {}
+  @override
+  Map<String, Object?> toJson() => {'type': id};
 }

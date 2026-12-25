@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
@@ -386,6 +387,8 @@ class TradingChartState extends State<TradingChart>
     _clock?.cancel();
     _clockTick.dispose();
     _focus.dispose();
+    _typed.dispose();
+    _typing.dispose();
     _disposePainters();
     super.dispose();
   }
@@ -401,8 +404,12 @@ class TradingChartState extends State<TradingChart>
       return Focus(
         focusNode: _focus,
         autofocus: widget.autofocus,
-        onKeyEvent: (_, e) =>
-            _input.key(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+        onKeyEvent: (_, e) => _field != null
+            // The letters are for the field, and for nobody else.
+            ? KeyEventResult.skipRemainingHandlers
+            : _input.key(e) || _keyIndicators(e)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored,
         child: MouseRegion(
           cursor: _cursor,
           onHover: _hover,
@@ -440,6 +447,7 @@ class TradingChartState extends State<TradingChart>
                   ),
                 ),
                 if (_hint case final hint?) _hintBox(hint),
+                if (_field case final field?) _fieldBox(field),
               ]),
             ),
           ),
@@ -479,6 +487,7 @@ class TradingChartState extends State<TradingChart>
                 : MouseCursor.defer;
     if (cursor != _cursor) setState(() => _cursor = cursor);
     _showHint(e.localPosition);
+    _point(e.localPosition, false);
   }
 
   ({String text, Offset at})? _hint;
@@ -565,6 +574,7 @@ class TradingChartState extends State<TradingChart>
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
     _showHint(null);
+    _closeField();
     if (!_focus.hasFocus) _focus.requestFocus();
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
       final drawing = _input.drawingAt(e.localPosition, _scene, e.kind);
@@ -618,6 +628,22 @@ class TradingChartState extends State<TradingChart>
         }
       }
       _downPos = e.localPosition;
+      _stopped = false;
+      if (widget.onPickBar == null && _c.activeTool == null) {
+        _point(e.localPosition, true);
+        for (final (x, space) in _indicatorsAt(e.localPosition).toList()) {
+          if (!x.dragsAt(space, _c.bars, _pt(e.localPosition))) continue;
+          _longPress?.cancel();
+          _grab = (
+            what: x,
+            guest: space.guest,
+            pointer: e.pointer,
+            last: e.localPosition
+          );
+          _moved = false;
+          return;
+        }
+      }
       if (widget.onPickBar == null && _input.down(e, _scene)) {
         _drawPointer = e.pointer;
         return;
@@ -677,6 +703,10 @@ class TradingChartState extends State<TradingChart>
       if (e.pointer == _stretchPointer) _stretch(e.localPosition.dy);
       return;
     }
+    if (_grab case final g?) {
+      if (e.pointer == g.pointer) _drag(e.localPosition);
+      return;
+    }
     if (_drawPointer != null) {
       if (e.pointer != _drawPointer) return;
       if ((e.localPosition - _downPos).distance > kTouchSlop) {
@@ -696,6 +726,11 @@ class TradingChartState extends State<TradingChart>
       _pinchDistance = d;
       return;
     }
+    if (_c.activeTool == null) _point(e.localPosition, true);
+    if (_holds) {
+      _stopped = true;
+      _longPress?.cancel();
+    }
     _velocity?.addPosition(e.timeStamp, e.localPosition);
     if (_scrubbing) {
       _c.crosshair.value = _onPlot(e.localPosition);
@@ -711,7 +746,7 @@ class TradingChartState extends State<TradingChart>
       return;
     }
     if (e.kind == PointerDeviceKind.mouse) _c.crosshair.value = e.localPosition;
-    if (!_moved) return;
+    if (!_moved || _stopped) return;
     _setViewport(_vp.pan(e.delta.dx));
     _panPrices(e.localPosition);
   }
@@ -755,6 +790,16 @@ class TradingChartState extends State<TradingChart>
       }
       return;
     }
+    if (_grab case final g?) {
+      if (e.pointer == g.pointer) {
+        if (_moved) _drag(g.last, done: true);
+        _grab = null;
+        _point(e.localPosition, false);
+        if (!_moved && e is PointerUpEvent) _tap(e);
+        _release();
+      }
+      return;
+    }
     if (_drawPointer != null) {
       if (e.pointer == _drawPointer) {
         _drawPointer = null;
@@ -773,12 +818,13 @@ class TradingChartState extends State<TradingChart>
       _scrubbing = false; // the crosshair stays until a tap
       return;
     }
+    if (_c.activeTool == null) _point(e.localPosition, false);
     if (e is! PointerUpEvent) return;
     if (!_moved) {
       _tap(e);
       return;
     }
-    if (_held) return;
+    if (_held || _stopped) return;
     final v = _velocity?.getVelocity().pixelsPerSecond.dx ?? 0;
     if (v.abs() > 100) _startFling(v);
   }
@@ -847,12 +893,131 @@ class TradingChartState extends State<TradingChart>
           .where((x) => x.$1.tapsAt(x.$2, _c.bars, (x: at.dx, y: at.dy)))
           .firstOrNull;
 
+  static Pt _pt(Offset at) => (x: at.dx, y: at.dy);
+
+  /// Tells the indicators where the mouse or the finger is.
+  void _point(Offset at, bool pressed) {
+    for (final (x, space) in _indicatorsAt(at).toList()) {
+      x.pointedAt(space, _c.bars, _pt(at), pressed: pressed);
+    }
+  }
+
+  /// Something of an indicator that is being dragged.
+  ({Indicator what, bool guest, int pointer, Offset last})? _grab;
+
+  /// This drag does not move the chart, see [Indicator.holdsChart].
+  bool _stopped = false;
+
+  bool get _holds {
+    for (var k = 0; k < _c.indicatorCount; k++) {
+      if (_c.indicatorAt(k).holdsChart) return true;
+    }
+    return false;
+  }
+
+  void _drag(Offset to, {bool done = false}) {
+    final g = _grab!;
+    if ((to - _downPos).distance > 4) _moved = true;
+    if (!_moved) return;
+    // The place of the pane now: the prices may have moved meanwhile.
+    final space = _indicatorsAt(_downPos)
+        .where((x) => identical(x.$1, g.what) && x.$2.guest == g.guest)
+        .firstOrNull
+        ?.$2;
+    if (space == null) return;
+    g.what.dragged(space, _c.bars, _pt(g.last), _pt(to), done: done);
+    _grab = (what: g.what, guest: g.guest, pointer: g.pointer, last: to);
+  }
+
+  bool _keyIndicators(KeyEvent e) {
+    final keys = HardwareKeyboard.instance;
+    if (e is KeyUpEvent ||
+        _c.activeTool != null ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed) {
+      return false;
+    }
+    final label = e.logicalKey == LogicalKeyboardKey.space
+        ? 'Space'
+        : e.logicalKey.keyLabel;
+    var used = false;
+    for (final x in [
+      for (var k = 0; k < _c.indicatorCount; k++) _c.indicatorAt(k)
+    ]) {
+      used = x.keyed(label, repeated: e is KeyRepeatEvent) || used;
+    }
+    return used;
+  }
+
+  /// A field that the user types into, and its text.
+  TypedField? _field;
+  final _typed = TextEditingController();
+  final _typing = FocusNode(debugLabel: 'TradingChart field');
+
+  void _openField(TypedField field) {
+    _typed.value = TextEditingValue(
+        text: field.text,
+        selection:
+            TextSelection(baseOffset: 0, extentOffset: field.text.length));
+    setState(() => _field = field);
+    _typing.requestFocus();
+  }
+
+  void _closeField() {
+    final field = _field;
+    if (field == null) return;
+    setState(() => _field = null);
+    _focus.requestFocus();
+    field.done(_typed.text);
+  }
+
+  Widget _fieldBox(TypedField f) => Positioned(
+        left: f.at.x,
+        top: f.at.y,
+        width: f.width,
+        height: f.height,
+        child: Listener(
+          onPointerDown: (e) => _legendPointers.add(e.pointer),
+          child: Container(
+            color: Color(f.background),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: DefaultTextEditingShortcuts(
+              child: EditableText(
+                controller: _typed,
+                focusNode: _typing,
+                textAlign: switch (f.align) {
+                  ShapeTextAlign.left => TextAlign.left,
+                  ShapeTextAlign.center => TextAlign.center,
+                  ShapeTextAlign.right => TextAlign.right,
+                },
+                style: TextStyle(
+                    color: Color(f.color),
+                    fontSize: f.size,
+                    fontFamily: widget.fontFamily),
+                cursorColor: Color(f.color),
+                backgroundCursorColor: Color(f.background),
+                selectionColor: const Color(0x662962FF),
+                onSubmitted: (_) => _closeField(),
+                onTapOutside: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
   /// Tells the indicators of a tap; true when it was only for one of them.
   bool _tapIndicators(Offset at) {
     final button = _buttonAt(at);
     for (final (x, space)
         in button == null ? _indicatorsAt(at).toList() : [button]) {
       x.tapped(space, _c.bars, (x: at.dx, y: at.dy));
+    }
+    if (button case (final x, final space)?) {
+      if (x.fieldAt(space, _c.bars, _pt(at)) case final field?) {
+        _openField(field);
+      }
     }
     _showHint(at);
     return button != null;
