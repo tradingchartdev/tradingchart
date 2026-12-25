@@ -116,6 +116,15 @@ void main() {
       return sum;
     }
 
+    test('dashes run on from one segment to the next', () {
+      final calls = paint([
+        for (var i = 0; i < 25; i++)
+          Segment((x: i * 4.0, y: 0), (x: i * 4.0 + 4, y: 0),
+              dash: LineDash.dashed, along: i * 4)
+      ]);
+      expect(painted(calls), closeTo(60, 0.01));
+    });
+
     test('dashes run on across the points of a curve', () {
       final short = [for (var i = 0; i <= 100; i++) (x: i * 2.0, y: 10.0)];
       expect(painted(paint([Polyline(short)], style: dashed)), closeTo(120, 1));

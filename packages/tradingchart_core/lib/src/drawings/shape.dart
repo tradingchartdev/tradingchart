@@ -26,6 +26,7 @@ final class Segment extends Shape {
       {this.extendStart = false,
       this.extendEnd = false,
       this.dash,
+      this.along = 0,
       this.width,
       super.color});
 
@@ -36,6 +37,10 @@ final class Segment extends Shape {
 
   /// Replaces the style's dash.
   final LineDash? dash;
+
+  /// How far into the pattern of the dash [a] is, in pixels: so the dashes of
+  /// a line of many segments run on across its points.
+  final double along;
 
   /// Replaces the style's line width.
   final double? width;
