@@ -1,5 +1,7 @@
 ## Unreleased
 
+- The chart says what it shows: the logo and name of the symbol, the timeframe, and the exchange with its picture. The chart settings have a switch for it, "Symbol". With several charts the exchange stands in their headers.
+- `ChartArea.title`: the same for a chart of your own.
 - `indicatorPages` of `TradingTerminal`, `TradingChartScaffold`, the top bars and `showIndicatorPicker`: tabs in the window of indicators that your app fills itself, such as with indicators from its server. They get what is typed in the search.
 - Tabs that do not fit can be dragged with a mouse too, and the window of indicators is a little wider.
 - `homeButton` of `TradingTerminal` and `TradingChartScaffold`, `footer` of `DrawingToolbar`: a button for your app's own page, such as its logo. It stays in sight at the end of the drawing toolbar, and is last in the menu of the bottom bar.

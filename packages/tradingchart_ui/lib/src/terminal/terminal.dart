@@ -1130,6 +1130,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
             key: c.area,
             controller: c.controller,
             registry: widget.registry,
+            title: header ? null : _title(c),
             autofocus: active,
             timeZoneOffset: _offset,
             onNeedHistory: (_) => c.loader.loadOlder(),
@@ -1206,12 +1207,17 @@ class _TradingTerminalState extends State<TradingTerminal> {
             top: 0,
             height: height,
             child: ChartHeader(
-                name:
-                    c.loader.symbol?.name ?? state.charts[c.index].symbol ?? '',
-                timeframe:
-                    (c.loader.timeframe ?? state.charts[c.index].timeframe)
-                            ?.label ??
-                        '',
+                name: switch (c.loader.symbol) {
+                  final s? => _nameOf(s),
+                  null => state.charts[c.index].symbol ?? '',
+                },
+                timeframe: [
+                  (c.loader.timeframe ?? state.charts[c.index].timeframe)
+                          ?.label ??
+                      '',
+                  if (c.loader.symbol?.exchange case final e? when e.isNotEmpty)
+                    e,
+                ].join('  '),
                 active: active,
                 maximized: state.maximized,
                 onTap: () => _activate(c.index, focus: true),
@@ -1223,6 +1229,19 @@ class _TradingTerminalState extends State<TradingTerminal> {
       ]),
     );
   }
+
+  /// What the watchlist calls it, when that is shorter.
+  String _nameOf(SymbolInfo s) => widget.watchlistMark?.call(s)?.name ?? s.name;
+
+  Widget? _title(ChartCell c) => switch (c.loader.symbol) {
+        final s? => ChartTitle(
+            symbol: s,
+            name: _nameOf(s),
+            timeframe: c.loader.timeframe?.label ?? '',
+            logoBuilder: widget.logoBuilder,
+            exchangeLogo: widget.exchangeLogoBuilder?.call(s)),
+        null => null,
+      };
 
   DrawingMenuBuilder? _drawingMenu(ChartCell c) => switch (widget.drawingMenu) {
         final own? => (context, d) =>

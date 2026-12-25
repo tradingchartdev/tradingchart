@@ -28,6 +28,7 @@ class TradingChart extends StatefulWidget {
     required this.controller,
     this.timeZoneOffset = Duration.zero,
     this.onNeedHistory,
+    this.title,
     this.legendBuilder,
     this.priceFormatter,
     this.timeFormatter,
@@ -59,6 +60,10 @@ class TradingChart extends StatefulWidget {
   /// Load older bars and pass them to [TradingChartController.prependBars].
   /// If a call adds no bars, it is not called again until the next setBars.
   final Future<void> Function(int oldestTime)? onNeedHistory;
+
+  /// What the chart shows, such as its symbol: before the legend, or above it
+  /// when the chart is narrow. Hidden without [ChartTheme.showTitle].
+  final Widget? title;
 
   final LegendBuilder? legendBuilder;
 
@@ -1035,16 +1040,44 @@ class TradingChartState extends State<TradingChart>
   Widget _mainLegend(int? i) {
     final bar = i == null ? null : _c.seriesBars[i];
     final builder = widget.legendBuilder;
+    final values = builder != null
+        ? builder(context, bar)
+        : DefaultLegend(
+            bar: bar,
+            theme: _c.theme.forType(_c.chartType),
+            byPreviousClose: _c.theme.styleOf(_c.chartType).byPreviousClose,
+            formatPrice: _formatPrice,
+            previousClose:
+                i == null || i == 0 ? null : _c.seriesBars.close(i - 1));
+    final title = _c.theme.showTitle ? widget.title : null;
+    if (title == null) return IgnorePointer(child: values);
+    // By the width of the chart, not of the values: those change all the time.
+    final wide = _size.width >= 640;
     return IgnorePointer(
-      child: builder != null
-          ? builder(context, bar)
-          : DefaultLegend(
-              bar: bar,
-              theme: _c.theme.forType(_c.chartType),
-              byPreviousClose: _c.theme.styleOf(_c.chartType).byPreviousClose,
-              formatPrice: _formatPrice,
-              previousClose:
-                  i == null || i == 0 ? null : _c.seriesBars.close(i - 1)),
+      child: Flex(
+        direction: wide ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            // Clear of the buttons on the right.
+            constraints: BoxConstraints(
+                maxWidth:
+                    math.max(0, _size.width - ChartFrame.priceAxisWidth - 100)),
+            child: DefaultTextStyle.merge(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: Color(_c.theme.text),
+                    fontSize: _c.theme.textSize + 1,
+                    fontWeight: FontWeight.w600),
+                child: title),
+          ),
+          SizedBox(width: wide ? 12 : 0, height: wide ? 0 : 3),
+          values,
+        ],
+      ),
     );
   }
 

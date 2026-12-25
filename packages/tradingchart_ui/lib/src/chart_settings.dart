@@ -305,6 +305,10 @@ class _SettingsState extends State<_Settings> {
 
   List<Widget> _legend(ChartTheme t) => [
         UiToggle(
+            label: 'Symbol',
+            value: t.showTitle,
+            onChanged: (v) => _set(_t.copyWith(showTitle: v))),
+        UiToggle(
             label: 'Open, high, low, close',
             value: t.showOhlc,
             onChanged: (v) => _set(_t.copyWith(showOhlc: v))),
