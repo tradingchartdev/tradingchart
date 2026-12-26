@@ -117,6 +117,9 @@ void main() {
     expect(formatTimeLabel(utc(2026, 12, 21) + 15000, s15), '00:00:15');
     expect(formatTimeLabel(utc(2026, 12, 21), s15), '21 Dec');
     expect(formatTimeFull(t), '2026-12-21 14:05:30');
+    expect(formatTimeLong(t), 'Mon 21 Dec 2026 14:05:30');
+    expect(formatTimeLong(utc(2026, 10, 4)), 'Sun 4 Oct 2026 00:00');
+    expect(formatTimeLong(utc(2026, 10, 5), wholeDay: true), 'Mon 5 Oct 2026');
   });
 
   test('labels', () {
