@@ -5,6 +5,7 @@ const _minute = 60000;
 const _hour = 60 * _minute;
 const _day = 24 * _hour;
 const _week = 7 * _day;
+const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _monthNames = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -104,11 +105,19 @@ String formatTimeLabel(int localMs, TimeStep step) {
   return _clock(d);
 }
 
-/// Full label for the crosshair: `2026-12-21 14:05`.
+/// Date and time in numbers, as in a field: `2026-12-21 14:05`.
 String formatTimeFull(int localMs) {
   final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
   return '${d.year}-${_two(d.month)}-${_two(d.day)} '
       '${_clock(d)}';
+}
+
+/// Label for the crosshair: `Mon 21 Dec 2026 14:05`, for a [wholeDay] without
+/// the time.
+String formatTimeLong(int localMs, {bool wholeDay = false}) {
+  final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
+  return '${_dayNames[d.weekday - 1]} ${d.day} ${_monthNames[d.month - 1]} '
+      '${d.year}${wholeDay ? '' : ' ${_clock(d)}'}';
 }
 
 /// `14:05`, or `14:05:30` with seconds.

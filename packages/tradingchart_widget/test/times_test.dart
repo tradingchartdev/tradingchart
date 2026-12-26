@@ -104,15 +104,15 @@ void main() {
     c.viewport.value = const ChartViewport(rightIndex: 4, barSpacing: 90);
     for (final hours in [-8, 0, 7]) {
       final (cross, axis) = await labels(hours);
-      expect(cross, '2026-12-21', reason: '$hours');
+      expect(cross, 'Mon 21 Dec 2026', reason: '$hours');
       expect(axis, containsAll(['22', '23', '24', '25']), reason: '$hours');
       expect(axis, isNot(contains('20')), reason: '$hours');
     }
     c
       ..interval = const Duration(hours: 1)
       ..setBars(bars(5, hour, start: monday));
-    expect((await labels(-8)).$1, '2026-12-20 14:00');
-    expect((await labels(7)).$1, '2026-12-21 05:00');
+    expect((await labels(-8)).$1, 'Sun 20 Dec 2026 14:00');
+    expect((await labels(7)).$1, 'Mon 21 Dec 2026 05:00');
   });
 
   testWidgets('two intervals meet at the right edge', (tester) async {
@@ -269,8 +269,8 @@ void main() {
       for (final p in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
         if (p.painter case final OverlayPainter o) o.formatTime
     ].single;
-    expect(cross(summer), '2026-07-01 13:00');
-    expect(cross(winter), '2026-12-01 12:00');
+    expect(cross(summer), 'Wed 1 Jul 2026 13:00');
+    expect(cross(winter), 'Tue 1 Dec 2026 12:00');
   });
 
   testWidgets('focus', (tester) async {

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `formatTimeLong`: a date with the names of the day and the month, `Mon 5 Oct 2026 14:00`.
 - `PlaceClock`: the clock of a place such as `Europe/London`, with its summer time, without a database. `timeTickIndices` takes `offsetAt` for it.
 - `ChartTheme.showTitle`: the title of the chart, on or off.
 - `Indicator.colorsBars` and `barColor`: an indicator can colour the bars of the chart.

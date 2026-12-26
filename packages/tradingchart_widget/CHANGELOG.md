@@ -1,5 +1,6 @@
 ## Unreleased
 
+- The crosshair shows the day and the month by name: `Mon 5 Oct 2026 14:00`. `TradingChart.timeFormatter` still sets your own.
 - `TradingChartController.offsetAt`: the clock of the labels for each time on its own, for places with summer time.
 - `TradingChart.title`: what the chart shows, such as its symbol. It stands before the values of the bar, or above them on a narrow chart.
 - Shows bars in the colours that indicators give them (`Indicator.barColor`), texts beside the mouse or after a tap (`Indicator.hintAt`), and areas that fade (`FillShape.fade`).
