@@ -2,6 +2,9 @@
 
 Flutter financial charting packages, built from scratch for speed and customisation.
 
+Docs and running samples: [flutter.tradingchart.dev](https://flutter.tradingchart.dev).
+See it in a real app: [tradingchart.dev](https://hello.tradingchart.dev).
+
 | Package | What |
 |---|---|
 | [tradingchart_ui](packages/tradingchart_ui) | A complete trading screen: up to 5 charts, comparing, bar replay, symbol search, watchlists, drawing tools (start here) |

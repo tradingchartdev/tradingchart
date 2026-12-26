@@ -841,7 +841,7 @@ $main
 <footer>
 <div><b>tradingchart</b><p>Free, open source charts for Flutter. Apache 2.0 license.</p></div>
 <div><a href="/start/first-chart">Your first chart</a><a href="/samples">Samples</a><a href="/lists/indicators">All indicators</a><a href="/lists/drawing-tools">All drawing tools</a></div>
-<div><a href="$repo">GitHub</a><a href="https://pub.dev/packages/tradingchart_ui">pub.dev</a><a href="$repo/issues">Report a problem</a></div>
+<div><a href="https://hello.tradingchart.dev">See it in a real app</a><a href="$repo">GitHub</a><a href="https://pub.dev/packages/tradingchart_ui">pub.dev</a><a href="$repo/issues">Report a problem</a></div>
 <p class="legal">tradingchart is an independent project. It is not made by, or connected with, Google or the Flutter team. All prices on this site are made up. Nothing here is financial advice.</p>
 </footer>
 </body>
