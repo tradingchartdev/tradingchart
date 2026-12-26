@@ -165,7 +165,18 @@ class SeriesPainter extends CustomPainter {
         }
       case final type:
         final style = theme.styleOf(type);
-        g.build(bars, scene, type: type, style: style, colorOf: _barColors());
+        var colors = _barColors();
+        if (controller.settledBricks case final settled?) {
+          final own = colors;
+          colors = (i) {
+            final color = own?.call(i);
+            if (i < settled) return color;
+            final c = Color(
+                color ?? (style.rises(bars, i) ? t.upColor : t.downColor));
+            return c.withValues(alpha: c.a * 0.4).toARGB32();
+          };
+        }
+        g.build(bars, scene, type: type, style: style, colorOf: colors);
         final ohlc = type == ChartType.bars;
         final spacing = scene.viewport.barSpacing;
         // Zoomed out there are only wicks: then they are the bars.

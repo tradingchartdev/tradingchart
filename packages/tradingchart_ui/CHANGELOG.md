@@ -13,6 +13,7 @@
 - `indicatorPages` of `TradingTerminal`, `TradingChartScaffold`, the top bars and `showIndicatorPicker`: tabs in the window of indicators that your app fills itself, such as with indicators from its server. They get what is typed in the search.
 - Tabs that do not fit can be dragged with a mouse too, and the window of indicators is a little wider.
 - `homeButton` of `TradingTerminal` and `TradingChartScaffold`, `footer` of `DrawingToolbar`: a button for your app's own page, such as its logo. It stays in sight at the end of the drawing toolbar, and is last in the menu of the bottom bar.
+- Chart types Renko and Range bars, with their size in the settings: automatic, or your own in pips.
 
 ## 0.7.11
 

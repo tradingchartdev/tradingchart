@@ -6,6 +6,7 @@
 - Shows bars in the colours that indicators give them (`Indicator.barColor`), texts beside the mouse or after a tap (`Indicator.hintAt`), and areas that fade (`FillShape.fade`).
 - Lets the user drag what an indicator offers (`Indicator.dragsAt`), and type into its fields (`Indicator.fieldAt`). Tells indicators of the mouse and of keys (`Indicator.pointedAt` and `keyed`).
 - `TradingChartController.setOtherBars`: a price of a longer bar that began before the chart does no longer compute an indicator all over again.
+- Renko and range bars (`ChartType.renko`, `ChartType.range`): `bars` and all indicators are the bricks then, `timeBars` what they are made of. `brickSize` sets their size, else it fits the symbol. Bricks that can still vanish are pale.
 
 ## 0.3.12
 

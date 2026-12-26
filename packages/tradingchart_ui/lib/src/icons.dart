@@ -107,12 +107,18 @@ abstract final class UiIcons {
   static const highLow =
       UiIconData('M5 7L10 7L10 17L5 17ZM14 4L19 4L19 13L14 13Z');
 
+  static const renko = UiIconData(
+      'M3 14L8 14L8 19L3 19ZM8 9L13 9L13 14L8 14ZM13 4L18 4L18 9L13 9ZM18 9L22 9L22 14L18 14Z');
+  static const range = UiIconData(
+      'M4 9L8 9L8 20L4 20ZM10 4L14 4L14 15L10 15ZM16 8L20 8L20 19L16 19Z');
+
   static const all = [
     undo, redo, pointer, magnet, pencil, lock, unlock, eye, eyeOff, trash, //
     gear, plus, close, check, left, right, down, search, star, starred, more,
     tree, sun, indicators, compare, list, drag, front, back, scale, fill, text,
     anchoredText, flag, smile, bars,
-    candles, line, markers, steps, area, baseline, columns, highLow, replay,
+    candles, line, markers, steps, area, baseline, columns, highLow, renko,
+    range, replay,
     pickBar, stepBack, stepForward, play, pause, speed, calendar,
   ];
 }

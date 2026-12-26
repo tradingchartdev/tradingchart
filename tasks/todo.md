@@ -1,3 +1,11 @@
+# Renko and range bars
+
+- [x] core: `Bricks` (bars in, bricks out), automatic size, tests by hand
+- [x] core: `ChartType.renko`, `ChartType.range`, `brickSize` in `ChartTemplate`
+- [x] widget: controller (live, history, replay, indicators), pale newest bricks, legend
+- [x] ui: menu, icons, size in the settings, automatic again for another symbol
+- [x] changelogs, README, analyze, all tests
+
 # tradingchart - the website flutter.tradingchart.dev (folder `site/`)
 - [x] 1 Samples: one small program each in `site/lib/samples/`, tested, and runnable in the browser with `?sample=`
 - [x] 2 Pictures: `site/tool/shots.mjs` takes them from those same samples; every indicator, tool and chart type

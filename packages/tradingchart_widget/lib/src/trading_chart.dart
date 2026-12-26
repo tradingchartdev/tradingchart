@@ -240,6 +240,7 @@ class TradingChartState extends State<TradingChart>
   void _tickClock() {
     final c = _c, n = c.bars.length;
     final shown = n > 0 &&
+        !c.chartType.isBricks &&
         countdownText(c.bars.time(n - 1).toInt(), c.interval,
                 widget.clock().millisecondsSinceEpoch) !=
             null;
@@ -1215,9 +1216,18 @@ class TradingChartState extends State<TradingChart>
             previousClose:
                 i == null || i == 0 ? null : _c.seriesBars.close(i - 1));
     final title = _c.theme.showTitle ? widget.title : null;
-    if (title == null) return IgnorePointer(child: values);
+    final size = _c.brickSizeInUse;
+    final bricks = size == null
+        ? null
+        : Text(
+            '${_c.chartType == ChartType.renko ? 'Renko' : 'Range'} '
+            '${brickSizeText(size, _c.pip, _formatPrice)}',
+            style: TextStyle(
+                color: Color(_c.theme.text), fontSize: _c.theme.textSize));
+    if (title == null && bricks == null) return IgnorePointer(child: values);
     // By the width of the chart, not of the values: those change all the time.
     final wide = _size.width >= 640;
+    final gap = SizedBox(width: wide ? 12 : 0, height: wide ? 0 : 3);
     return IgnorePointer(
       child: Flex(
         direction: wide ? Axis.horizontal : Axis.vertical,
@@ -1225,21 +1235,24 @@ class TradingChartState extends State<TradingChart>
         crossAxisAlignment:
             wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            // Clear of the buttons on the right.
-            constraints: BoxConstraints(
-                maxWidth:
-                    math.max(0, _size.width - ChartFrame.priceAxisWidth - 100)),
-            child: DefaultTextStyle.merge(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: Color(_c.theme.text),
-                    fontSize: _c.theme.textSize + 1,
-                    fontWeight: FontWeight.w600),
-                child: title),
-          ),
-          SizedBox(width: wide ? 12 : 0, height: wide ? 0 : 3),
+          if (title != null) ...[
+            ConstrainedBox(
+              // Clear of the buttons on the right.
+              constraints: BoxConstraints(
+                  maxWidth: math.max(
+                      0, _size.width - ChartFrame.priceAxisWidth - 100)),
+              child: DefaultTextStyle.merge(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: Color(_c.theme.text),
+                      fontSize: _c.theme.textSize + 1,
+                      fontWeight: FontWeight.w600),
+                  child: title),
+            ),
+            gap,
+          ],
+          if (bricks != null) ...[bricks, gap],
           values,
         ],
       ),

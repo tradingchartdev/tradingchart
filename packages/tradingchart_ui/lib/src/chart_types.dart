@@ -16,4 +16,6 @@ const chartTypes = <ChartType, (String, UiIconData)>{
   ChartType.columns: ('Columns', UiIcons.columns),
   ChartType.highLow: ('High-low', UiIcons.highLow),
   ChartType.heikinAshi: ('Heikin Ashi', UiIcons.candles),
+  ChartType.renko: ('Renko', UiIcons.renko),
+  ChartType.range: ('Range bars', UiIcons.range),
 };

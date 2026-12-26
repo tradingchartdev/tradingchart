@@ -181,8 +181,7 @@ void main() {
     expect(
         ChartTemplate.fromJson(json..remove('chartType'), registry).chartType,
         ChartType.candles);
-    expect(
-        () => ChartTemplate.fromJson(json..['chartType'] = 'renko', registry),
+    expect(() => ChartTemplate.fromJson(json..['chartType'] = 'kagi', registry),
         throwsFormatException);
   });
 

@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('bars of every type', (tester) async {
     await pump(tester);
-    for (final type in ChartType.values) {
+    for (final type in ChartType.values.where((t) => !t.isBricks)) {
       c.chartType = type;
       await tester.pump();
       expect(await twice(tester, at(tester, 180, 100.5)), ['bars'],

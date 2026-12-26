@@ -1,3 +1,4 @@
+import '../bricks.dart';
 import '../indicators/indicator.dart';
 import '../indicators/registry.dart';
 import '../indicators/volume.dart';
@@ -13,7 +14,8 @@ final class ChartTemplate {
       {required this.theme,
       this.indicators = const [],
       PaneLayout? panes,
-      this.chartType = ChartType.candles})
+      this.chartType = ChartType.candles,
+      this.brickSize})
       : panes = panes ?? PaneLayout.forIndicators(indicators);
 
   static const version = 2;
@@ -25,11 +27,15 @@ final class ChartTemplate {
   /// How the main pane draws the bars.
   final ChartType chartType;
 
+  /// The size of bricks that the user chose; null: [Bricks.usualSize].
+  final double? brickSize;
+
   Map<String, Object?> toJson() => {
         'type': 'template',
         'version': version,
         'theme': theme.toJson(),
         'chartType': chartType.name,
+        if (brickSize != null) 'brickSize': brickSize,
         'indicators': [for (final i in indicators) i.toJson()],
         'panes': panes.toJson(),
       };
@@ -52,6 +58,11 @@ final class ChartTemplate {
     final chartType = json['chartType'] == null
         ? ChartType.candles
         : readEnum(json, 'chartType', ChartType.values);
+    final size = json['brickSize'];
+    if (size != null && !(size is num && size > 0 && size.isFinite)) {
+      throw const FormatException('brickSize must be above 0');
+    }
+    final brickSize = (size as num?)?.toDouble();
     final indicators = [
       for (final e in readField<List<Object?>>(json, 'indicators'))
         e is Map<String, Object?>
@@ -64,14 +75,19 @@ final class ChartTemplate {
     }
     if (v == 1) {
       // v0.1 drew volume itself; since v0.2 it is an indicator.
-      return ChartTemplate(theme: theme, chartType: chartType, indicators: [
-        if (!ids.contains('volume')) Volume(),
-        ...indicators,
-      ]);
+      return ChartTemplate(
+          theme: theme,
+          chartType: chartType,
+          brickSize: brickSize,
+          indicators: [
+            if (!ids.contains('volume')) Volume(),
+            ...indicators,
+          ]);
     }
     return ChartTemplate(
         theme: theme,
         chartType: chartType,
+        brickSize: brickSize,
         indicators: indicators,
         panes: PaneLayout.fromJson(_renamed(json['panes'], indicators), ids));
   }
