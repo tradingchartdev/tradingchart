@@ -105,7 +105,8 @@ class ChartTopBar extends StatefulWidget {
   /// The app's own buttons. They are always in the bar.
   final List<Widget> actions;
 
-  /// Whether all of it fits, whenever that changes.
+  /// Whether it fits, whenever that changes. Up to three tools may be in its
+  /// menu "More".
   final ValueChanged<bool>? onFits;
 
   @override
@@ -278,13 +279,13 @@ class _ChartTopBarState<T extends ChartTopBar> extends State<T> {
     final tools = _byImportance;
     final room = width - _widths.values.fold(0.0, (a, b) => a + b);
     final all = room >= tools.length * side;
-    if (_widths.isNotEmpty) _tellFits(all);
     final shown = {
       for (final t in all
           ? tools
           : tools.take(((room - side) / side).floor().clamp(0, tools.length)))
         t.label: t
     };
+    if (_widths.isNotEmpty) _tellFits(shown.length >= tools.length - 3);
     final named = <String>{};
     var left = room - tools.length * side;
     for (final name in _named.where((n) => all && shown.containsKey(n))) {

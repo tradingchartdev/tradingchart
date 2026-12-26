@@ -417,9 +417,26 @@ void main() {
     expect(c.activeTool, isNull);
   });
 
-  testWidgets('the bar is at the bottom only where the top one does not fit',
+  testWidgets('a little less room: up to three tools go into a menu on top',
       (tester) async {
     await pump(tester, title: 'A symbol with a long name');
+    var width = 768.0;
+    while (button('More').evaluate().isEmpty) {
+      tester.view.physicalSize = Size(width -= 10, 900);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(ChartBottomBar), findsNothing, reason: '$width');
+    expect(button('Light'), findsNothing);
+    expect(button('Indicators'), findsOneWidget);
+    await tester.tap(button('More'));
+    await tester.pumpAndSettle();
+    expect(row('Light'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the bar is at the bottom only where the top one does not fit',
+      (tester) async {
+    await pump(tester, title: 'A symbol with a much longer name');
     final state = tester.state(find.byType(TradingChart));
     for (final (size, bottom) in [
       (wide, false),

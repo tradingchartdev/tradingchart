@@ -1,5 +1,6 @@
 ## Unreleased
 
+- The top bar stays a little longer when a window gets narrow: up to three tools go into its menu "More" before the bar moves to the bottom.
 - Time zone: 25 cities to choose from. Each bar has the time of its own date, before and after summer time. `TradingTerminal.offsetAt` is the clock of your app, such as `deviceClock`, and `clockOf` the one of a chosen zone.
 - A replay goes on at its moment after a restart. The terminal keeps it in the storage under `replay`.
 - `TradingTerminal.onReplayTime`: your app hears the moment that a replay shows, and when it is over.
