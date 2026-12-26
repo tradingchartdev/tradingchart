@@ -226,6 +226,18 @@ void main() {
       expect(box.log, isEmpty);
     });
 
+    testWidgets('hears the end of a press that leaves the pane',
+        (tester) async {
+      await open(tester);
+      box.hold = true;
+      final g = await tester.startGesture(const Offset(300, 200));
+      final edge = tester.getSize(find.byType(TradingChart));
+      await g.moveTo(Offset(edge.width - 2, edge.height - 2));
+      await g.up();
+      expect(box.log.first, '300 down');
+      expect(box.log.last, endsWith('up'));
+    });
+
     testWidgets('takes a text, with the enter key or a tap outside',
         (tester) async {
       await open(tester);

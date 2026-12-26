@@ -727,7 +727,7 @@ class TradingChartState extends State<TradingChart>
       _pinchDistance = d;
       return;
     }
-    if (_c.activeTool == null) _point(e.localPosition, true);
+    if (_c.activeTool == null) _point(e.localPosition, true, from: _downPos);
     if (_holds) {
       _stopped = true;
       _longPress?.cancel();
@@ -795,7 +795,7 @@ class TradingChartState extends State<TradingChart>
       if (e.pointer == g.pointer) {
         if (_moved) _drag(g.last, done: true);
         _grab = null;
-        _point(e.localPosition, false);
+        _point(e.localPosition, false, from: _downPos);
         if (!_moved && e is PointerUpEvent) _tap(e);
         _release();
       }
@@ -819,7 +819,7 @@ class TradingChartState extends State<TradingChart>
       _scrubbing = false; // the crosshair stays until a tap
       return;
     }
-    if (_c.activeTool == null) _point(e.localPosition, false);
+    if (_c.activeTool == null) _point(e.localPosition, false, from: _downPos);
     if (e is! PointerUpEvent) return;
     if (!_moved) {
       _tap(e);
@@ -896,9 +896,10 @@ class TradingChartState extends State<TradingChart>
 
   static Pt _pt(Offset at) => (x: at.dx, y: at.dy);
 
-  /// Tells the indicators where the mouse or the finger is.
-  void _point(Offset at, bool pressed) {
-    for (final (x, space) in _indicatorsAt(at).toList()) {
+  /// Tells the indicators where the mouse or the finger is. What began in the
+  /// pane at [from] stays with that pane, also when it ends outside of it.
+  void _point(Offset at, bool pressed, {Offset? from}) {
+    for (final (x, space) in _indicatorsAt(from ?? at).toList()) {
       x.pointedAt(space, _c.bars, _pt(at), pressed: pressed);
     }
   }
