@@ -3,6 +3,7 @@ library;
 
 export 'src/bar.dart';
 export 'src/bar_series.dart';
+export 'src/bricks.dart';
 export 'src/heikin_ashi.dart';
 export 'src/drawings/drawing.dart';
 export 'src/drawings/drawing_history.dart';

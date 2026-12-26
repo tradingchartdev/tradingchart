@@ -21,7 +21,7 @@ Future<void> showChartSettings(BuildContext context,
     ChartTheme defaults = ChartTheme.dark,
     String? timeZone,
     ValueChanged<String>? onTimeZone}) async {
-  final before = controller.theme;
+  final before = controller.theme, size = controller.brickSize;
   final ok = await showUiPanel<bool>(context,
       width: 340,
       builder: (_) => _Settings(
@@ -31,7 +31,9 @@ Future<void> showChartSettings(BuildContext context,
           onTimeZone: onTimeZone));
   // The screen may be gone, and the controller with it.
   if (ok ?? false || !context.mounted) return;
-  controller.theme = before;
+  controller
+    ..theme = before
+    ..brickSize = size;
   if (timeZone != null) onTimeZone?.call(timeZone);
 }
 
@@ -72,6 +74,7 @@ class _SettingsState extends State<_Settings> {
   void _reset() {
     setState(() => _resets++);
     _set(widget.defaults);
+    widget.controller.brickSize = null;
     if (_zone != null) _setZone(chartTimeZones.first);
   }
 
@@ -95,17 +98,17 @@ class _SettingsState extends State<_Settings> {
         ],
         child: UiSelect(
           listenable: widget.controller,
-          select: () => _t,
-          builder: (context, t) => Column(
+          select: () => (_t, widget.controller.brickSizeInUse),
+          builder: (context, look) => Column(
               key: ValueKey((_tab, _resets)),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
                 ...switch (_tab) {
-                  0 => _symbol(context, t),
-                  1 => _canvas(t),
-                  2 => _scales(context, t),
-                  _ => _legend(t),
+                  0 => _symbol(context, _t),
+                  1 => _canvas(_t),
+                  2 => _scales(context, _t),
+                  _ => _legend(_t),
                 },
                 const SizedBox(height: 8),
                 // Not an action: with little room those are in the title.
@@ -184,8 +187,12 @@ class _SettingsState extends State<_Settings> {
             style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
       ...switch (_type) {
-        ChartType.candles || ChartType.heikinAshi => [
-            byPrevious,
+        ChartType.candles ||
+        ChartType.heikinAshi ||
+        ChartType.renko ||
+        ChartType.range =>
+          [
+            if (_type.isBricks) ..._bricks() else byPrevious,
             pair('Body', t.upColor, t.downColor, upDown,
                 on: s.body, turn: (s, v) => s.copyWith(body: v)),
             pair(
@@ -237,6 +244,22 @@ class _SettingsState extends State<_Settings> {
         ChartType.area =>
           [line, width],
       },
+    ];
+  }
+
+  List<Widget> _bricks() {
+    final c = widget.controller, pip = c.pip ?? 1;
+    final size = c.brickSizeInUse ?? pip;
+    return [
+      UiToggle(
+          label: 'Automatic size',
+          value: c.brickSize == null,
+          onChanged: (v) => setState(() => c.brickSize = v ? null : size)),
+      UiNumberField(
+          label: c.pip == null ? 'Size' : 'Size in pips',
+          value: double.parse((size / pip).toStringAsPrecision(6)),
+          min: 1e-9,
+          onChanged: (v) => setState(() => c.brickSize = v * pip)),
     ];
   }
 

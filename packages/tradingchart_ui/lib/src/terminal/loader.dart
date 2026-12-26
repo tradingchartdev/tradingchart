@@ -110,6 +110,8 @@ class ChartLoader extends ChangeNotifier {
     _rest = [];
     _held = [];
     _fills = 0;
+    // A size that fits one symbol does not fit another.
+    if (!same) controller.brickSize = null;
     // The old bars first: a replay would cut them by the new length.
     controller
       ..setBars(const [])
@@ -183,6 +185,10 @@ class ChartLoader extends ChangeNotifier {
         final from = fresh.first.time;
         final view = controller.viewport.value;
         final moved = view.rightIndex < controller.bars.length - 1;
+        // Of bricks there can be more or fewer now.
+        final time = moved && controller.chartType.isBricks
+            ? controller.timeAt(view.rightIndex)
+            : null;
         // Saved ones that do not reach the new ones would leave a gap.
         final joins = saved.last.time >= from;
         _rest = [];
@@ -192,7 +198,13 @@ class ChartLoader extends ChangeNotifier {
               if (b.time < from) b,
           ...fresh,
         ], again: true);
-        if (moved && joins) controller.viewport.value = view;
+        if (moved && joins) {
+          controller.viewport.value = time == null
+              ? view
+              : ChartViewport(
+                  barSpacing: view.barSpacing,
+                  rightIndex: controller.indexAt(time));
+        }
       }
       _release();
     } catch (e, stack) {

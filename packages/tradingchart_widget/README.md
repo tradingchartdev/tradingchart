@@ -2,7 +2,7 @@
 
 Fast, customisable financial charts for Flutter, with indicator panes and drawing tools.
 
-- 12 chart types, from candles and Heikin Ashi to area and baseline
+- 14 chart types, from candles, Heikin Ashi and Renko to area and baseline
 - 68 drawing tools with undo, magnet and per-symbol saving
 - Indicator panes the user can stack, reorder, resize and hide
 - Linear, log, percent and indexed price scales, per pane
@@ -76,13 +76,13 @@ Drag the gap between panes to resize them. Each pane legend has hide, settings a
 ## Chart types and price scales
 
 ```dart
-controller.chartType = ChartType.heikinAshi;   // 12 types, from bars to baseline
+controller.chartType = ChartType.heikinAshi;   // 14 types, from bars to Renko
 controller.setScale('main', const PriceScaleSettings(mode: ScaleMode.log));
 controller.interval = const Duration(minutes: 5); // optional; guessed from the bars
 ```
 
 Types: bars, candles, hollow candles, line, line with markers, step line, area, HLC area,
-baseline, columns, High-Low, Heikin Ashi. Scales per pane: linear, log, percent, indexed,
+baseline, columns, High-Low, Heikin Ashi, Renko, range bars. Scales per pane: linear, log, percent, indexed,
 each optionally inverted. Drag a price axis to stretch it; double tap it to autoscale again.
 `controller.lockScale(paneId, true)` keeps the range as it is, until another symbol is shown.
 A countdown to the bar close shows under the last price. Chart type and scales are saved in

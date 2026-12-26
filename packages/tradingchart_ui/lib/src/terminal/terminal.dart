@@ -654,6 +654,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
     final a = c.look, b = c.controller.template;
     var same = identical(a.panes, b.panes) &&
         a.chartType == b.chartType &&
+        a.brickSize == b.brickSize &&
         a.theme == b.theme &&
         a.indicators.length == b.indicators.length;
     for (var i = 0; same && i < a.indicators.length; i++) {

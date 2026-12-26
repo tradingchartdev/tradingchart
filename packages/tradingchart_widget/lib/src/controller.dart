@@ -38,8 +38,16 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   int? _replay;
 
   /// The bars, oldest first. Change them through the controller's methods.
-  /// In a replay only those that ended by [replayTime].
-  BarData get bars => _replay == null ? _all : _cut;
+  /// In a replay only those that ended by [replayTime]. With a [chartType] of
+  /// bricks these are the bricks.
+  BarData get bars => _bricks ?? timeBars;
+
+  /// As [bars], but never bricks: those that they are made of.
+  BarData get timeBars => _replay == null ? _all : _cut;
+
+  /// How many [bars] there were when they were last counted: a change of the
+  /// loaded ones shows in [bars] at once.
+  int get _count => _bricks?.length ?? _shown;
 
   /// All bars that were given, also those a replay hides.
   BarData get loadedBars => _all;
@@ -119,6 +127,45 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   ChartType _chartType = ChartType.candles;
   Duration? _interval;
 
+  /// Only while the [chartType] is one of bricks.
+  Bricks? _bricks;
+  double? _brickSize, _usualSize;
+
+  /// The size of the bricks of [ChartType.renko] and [ChartType.range], as a
+  /// difference of prices. Null, as at first: [Bricks.usualSize] when the bars
+  /// came. Throws [ArgumentError] for a size that is not above 0.
+  double? get brickSize => _brickSize;
+  set brickSize(double? value) {
+    if (value == _brickSize) return;
+    if (value != null && !(value > 0 && value.isFinite)) {
+      throw ArgumentError.value(value, 'brickSize', 'must be above 0');
+    }
+    _keepPlace(() => _brickSize = value);
+    notifyListeners();
+  }
+
+  /// The size that the bricks have; null: there are none.
+  double? get brickSizeInUse => _bricks?.size;
+
+  /// Bricks from here on can still vanish: the bar they come from runs.
+  @internal
+  int? get settledBricks =>
+      _chartType == ChartType.renko ? _bricks?.settled : null;
+
+  /// [change] of what bars there are; the view stays at its time.
+  void _keepPlace(VoidCallback change) {
+    final had = _bricks != null;
+    final v = viewport.value, n = bars.length;
+    final ends = n == 0 || v.rightIndex >= n - 1;
+    final time = ends ? 0.0 : timeAt(v.rightIndex);
+    change();
+    _rebuildAll();
+    if (n == 0 || (!had && _bricks == null)) return;
+    viewport.value = ends
+        ? v.followLast(bars.length)
+        : ChartViewport(barSpacing: v.barSpacing, rightIndex: indexAt(time));
+  }
+
   /// Low/high for autoscaling the main pane: the drawn bars' lows and highs,
   /// or their closes for the line family ([ChartType.fitsCloses]).
   RangeQuery get priceRange => _priceRange;
@@ -131,8 +178,12 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   ChartType get chartType => _chartType;
   set chartType(ChartType value) {
     if (value == _chartType) return;
-    _chartType = value;
-    _syncSeries();
+    if (_chartType.isBricks || value.isBricks) {
+      _keepPlace(() => _chartType = value);
+    } else {
+      _chartType = value;
+      _syncSeries();
+    }
     notifyListeners();
   }
 
@@ -149,7 +200,9 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     if (value != null && value <= Duration.zero) {
       throw ArgumentError.value(value, 'interval', 'must be > 0');
     }
+    final days = hasWholeDays;
     _interval = value;
+    if (_bricks != null && hasWholeDays != days) _rebuildAll();
     if (_replay != null) _reshape(_shown);
     notifyListeners();
   }
@@ -293,12 +346,14 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// What indicator [k] draws besides its plots, for bars [from] to [to].
   List<Shape> indicatorShapes(int k, PaneSpace space, int from, int to) {
     final a = _active[k];
+    if (a.apart != null) return const [];
     return a.indicator.shapes(space, bars, a.out, from, to);
   }
 
   /// The colour that indicator [k] gives bar [i].
-  int? barColorOf(int k, int i) =>
-      _active[k].indicator.barColor(_active[k].out, i);
+  int? barColorOf(int k, int i) => _active[k].apart != null
+      ? null
+      : _active[k].indicator.barColor(_active[k].out, i);
 
   RangeQuery plotRange(int k, int p) => _active[k].ranges[p];
 
@@ -306,6 +361,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void setBars(List<Bar> list) {
     _all.setAll(list);
     _epoch++;
+    _usualSize = null;
     _cut.length = _shown = _cutOf(_all);
     _rebuildAll();
     viewport.value = viewport.value.followLast(bars.length);
@@ -316,14 +372,14 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   void prependBars(List<Bar> list) {
     if (list.isEmpty) return;
     _all.prepend(list);
-    final before = _shown, v = viewport.value;
+    final before = _count, v = viewport.value;
     _cut.length = _shown = _cutOf(_all);
     _rebuildAll();
     viewport.value = _replay != null && before == 0
-        ? v.followLast(_shown)
+        ? v.followLast(bars.length)
         : ChartViewport(
             barSpacing: v.barSpacing,
-            rightIndex: v.rightIndex + _shown - before);
+            rightIndex: v.rightIndex + bars.length - before);
     notifyListeners();
   }
 
@@ -354,20 +410,33 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// After a change of the moment or of the bars from [from] on.
   void _reshape(int from, {bool keepView = false}) {
-    final before = _shown, now = _cutOf(_all);
+    final shown = _shown, count = _count, now = _cutOf(_all);
     _cut.length = _shown = now;
     _revision++;
-    if (now < before && from >= now) {
+    if (_bricks case final bricks?) {
+      // Bricks can vanish, but then more than the last one has changed.
+      final changed = bricks.update();
+      if (changed >= count - 1 && bricks.length >= count) {
+        _advance(changed, from: math.min(from, shown));
+      } else {
+        _rebuildAll();
+      }
+    } else if (now < shown && from >= now) {
       // Fewer of the same bars: what was counted for them still holds.
       _ha?.update();
       for (final a in _active) {
         if (a.indicator.rewrites) _recompute(a);
       }
-    } else if (now >= before && from >= before - 1) {
-      _advance(math.min(from, before));
+    } else if (now >= shown && from >= shown - 1) {
+      _advance(math.min(from, shown));
     } else {
       _rebuildAll();
     }
+    _follow(count, bars.length, keepView: keepView);
+  }
+
+  /// There were [before] bars and are [now].
+  void _follow(int before, int now, {required bool keepView}) {
     if (keepView || now == before) return;
     final v = viewport.value;
     if (before > 0 && v.rightIndex >= before - 1) {
@@ -379,11 +448,13 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   }
 
   /// Computes the shown bars from [from] on, which is at most one before the
-  /// first new one.
-  void _advance(int from) {
-    if (from >= _shown) return;
+  /// first new one. With bricks [first] is one of them, and [from] the first
+  /// changed bar of time.
+  void _advance(int first, {int? from}) {
+    final n = _bricks?.length ?? _shown;
+    if (first >= n) return;
     final b = seriesBars, closes = _chartType.fitsCloses;
-    for (var i = from; i < _shown; i++) {
+    for (var i = first; i < n; i++) {
       if (_ha case final ha?) {
         // It takes one new bar at a time.
         _cut.length = i + 1;
@@ -393,7 +464,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
           i, closes ? b.close(i) : b.low(i), closes ? b.close(i) : b.high(i));
     }
     for (final a in _active) {
-      _update(a, from);
+      _update(a, a.apart == null ? first : from!);
     }
   }
 
@@ -763,7 +834,8 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       theme: _theme,
       indicators: [for (final a in _active) a.indicator],
       panes: _panes,
-      chartType: _chartType);
+      chartType: _chartType,
+      brickSize: _brickSize);
 
   /// Replaces theme, indicators and panes. Throws [ArgumentError] (changing
   /// nothing) if two indicators share an id or the panes do not hold exactly
@@ -785,13 +857,14 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       ..addAll([
         for (final x in t.indicators) _activate(x)..others = others[x],
       ]);
-    _active.forEach(_recompute);
+    _keepPlace(() {
+      _chartType = t.chartType;
+      _brickSize = t.brickSize;
+    });
     _replacePanes(t.panes);
     forgetIndicators();
     _keepChoice();
     _theme = t.theme;
-    _chartType = t.chartType;
-    _syncSeries();
     notifyListeners();
   }
 
@@ -822,9 +895,22 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// The drawn bars and their range, after a change of the bars or the type.
   void _syncSeries() {
     _ha = _chartType == ChartType.heikinAshi ? HeikinAshi(_cut) : null;
+    _bricks = _chartType.isBricks
+        ? Bricks(_cut, _chartType,
+            size: _brickSize ?? _usual(), days: hasWholeDays)
+        : null;
     final b = seriesBars, closes = _chartType.fitsCloses;
     _priceRange.build(
         b.length, closes ? b.close : b.low, closes ? b.close : b.high);
+  }
+
+  /// Of the bars that came first: older ones and new prices do not change it.
+  double _usual() {
+    if (_usualSize case final size?) return size;
+    final size = Bricks.usualSize(_all);
+    // With fewer bars it is only a guess.
+    if (_all.length > 14) _usualSize = size;
+    return size;
   }
 
   Duration? _guessInterval() {
@@ -852,13 +938,22 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       if (shows != null)
         for (final _ in x.otherBars(shows)) BarSeries(),
     ];
-    x.computeWith(bars, from, a.out, shows, others);
+    x.computeWith(a.apart == null ? bars : timeBars, from, a.apart ?? a.out,
+        shows, others);
   }
 
   void _recompute(_Active a) {
-    final capacity = math.max(256, bars.length * 2);
-    final count = a.indicator.plots.length + a.indicator.hiddenCount;
-    a.out = [for (var p = 0; p < count; p++) Float64List(capacity)];
+    final plots = a.indicator.plots.length;
+    List<Float64List> room(int bars, int count) =>
+        [for (var p = 0; p < count; p++) Float64List(math.max(256, bars * 2))];
+    a.out = room(bars.length, plots + a.indicator.hiddenCount);
+    a.apart = null;
+    if (_bricks != null && a.indicator.needsTime) {
+      for (final o in a.out) {
+        o.fillRange(0, o.length, double.nan);
+      }
+      a.apart = room(_shown, plots + a.indicator.hiddenCount);
+    }
     _compute(a, 0);
     _measure(a);
   }
@@ -873,13 +968,19 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// Computes [a] from bar [from] on.
   void _update(_Active a, int from) {
-    if (a.out.isNotEmpty && a.out.first.length < _shown) return _recompute(a);
+    final n = bars.length;
+    bool full(List<Float64List> out, int n) =>
+        out.isNotEmpty && out.first.length < n;
+    if (full(a.out, n) || full(a.apart ?? const [], _shown)) {
+      return _recompute(a);
+    }
     _compute(a, from);
+    if (a.apart != null) return;
     // Old bars can have changed too.
     if (a.indicator.rewrites) return _measure(a);
     for (var p = 0; p < a.ranges.length; p++) {
       final values = a.out[p];
-      for (var i = from; i < _shown; i++) {
+      for (var i = from; i < n; i++) {
         a.ranges[p].set(i, values[i], values[i]);
       }
     }
@@ -905,6 +1006,10 @@ class _Active {
   final Indicator indicator;
   final List<RangeMinMax> ranges;
   List<Float64List> out = const [];
+
+  /// The values at the bars of time, of one that needs them on a chart of
+  /// bricks. Then [out] is empty.
+  List<Float64List>? apart;
 
   /// What [Indicator.otherBars] named. Null: not made yet.
   List<BarData>? others;

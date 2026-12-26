@@ -139,6 +139,25 @@ void main() {
     end();
   });
 
+  testWidgets('another symbol has bricks of the automatic size again',
+      (tester) async {
+    make(TestSource());
+    c
+      ..chartType = ChartType.renko
+      ..brickSize = 5;
+    for (final (i, (id, t, size)) in [
+      ('AAA', m1, 5.0), // as it was saved
+      ('AAA', h1, 5.0),
+      ('BBB', m1, null)
+    ].indexed) {
+      loader.open(sym(id), t);
+      source.calls[i].answer.complete(run(30));
+      await settle(tester);
+      expect(c.brickSize, size);
+    }
+    end();
+  });
+
   testWidgets('a new timeframe keeps drawings and indicators', (tester) async {
     make(TestSource(timeframesText: ['1', '5']));
     c

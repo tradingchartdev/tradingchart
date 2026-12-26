@@ -70,6 +70,28 @@ void main() {
       await tap(tester, button('Close'));
     }
 
+    testWidgets('the size of bricks: automatic, own, taken back',
+        (tester) async {
+      await show(tester, type: ChartType.renko);
+      final usual = c.brickSizeInUse!;
+      expect(toggle('Colour by previous close'), findsNothing);
+      await tester.enterText(field('Size'), '3');
+      expect((c.brickSize, c.brickSizeInUse), (3, 3));
+      await tester.enterText(field('Size'), '0');
+      expect(c.brickSize, 3);
+      await tester.pump();
+      await tap(tester, toggle('Automatic size'));
+      expect((c.brickSize, c.brickSizeInUse), (null, usual));
+      c.pip = 0.1;
+      await tap(tester, button('Canvas'));
+      await tap(tester, button('Symbol'));
+      await tester.enterText(field('Size in pips'), '20');
+      expect(c.brickSize, 2);
+      await tester.pump();
+      await tap(tester, button('Cancel'));
+      expect(c.brickSize, null);
+    });
+
     testWidgets('every control changes its part, and what follows it',
         (tester) async {
       await show(tester);

@@ -215,6 +215,11 @@ abstract class Indicator {
   /// change, and compute it anew when bars are taken away, as in a replay.
   bool get rewrites => false;
 
+  /// True: it only makes sense on bars of time, as a test of trades does. On a
+  /// chart of bricks ([ChartType.isBricks]) it gets the bars that the bricks
+  /// are made of, and the chart draws nothing of it.
+  bool get needsTime => false;
+
   /// Tells that something else it draws has changed, such as events that an
   /// app loads. Charts then compute it again. A broadcast stream.
   Stream<void>? get changes => null;
