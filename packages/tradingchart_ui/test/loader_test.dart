@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_ui/src/terminal/loader.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
@@ -52,6 +54,32 @@ void main() {
     await settle(tester);
     expect(errors, isEmpty);
     expect(c.bars.length, 3);
+    end();
+  });
+
+  testWidgets('bid and ask: of the shown symbol only', (tester) async {
+    final quotes = {
+      for (final id in ['AAA', 'BBB']) id: StreamController<BidAsk?>()
+    };
+    source = TestSource();
+    c = TradingChartController();
+    loader = ChartLoader(
+        source: source,
+        controller: c,
+        onError: (e, _) => fail('$e'),
+        bidAsk: (s) => quotes[s.id]!.stream);
+    loader.open(sym('AAA'), m1);
+    quotes['AAA']!.add((bid: 1, ask: 2));
+    await tester.pump();
+    expect(c.bidAsk.value, (bid: 1.0, ask: 2.0));
+    loader.open(sym('BBB'), m1);
+    expect(c.bidAsk.value, null, reason: 'not the one of the symbol before');
+    quotes['AAA']!.add((bid: 3, ask: 4));
+    await tester.pump();
+    expect(c.bidAsk.value, null);
+    quotes['BBB']!.add((bid: 5, ask: 6));
+    await tester.pump();
+    expect(c.bidAsk.value, (bid: 5.0, ask: 6.0));
     end();
   });
 

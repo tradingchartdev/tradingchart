@@ -9,6 +9,9 @@ import 'compare.dart';
 import 'drawing_controls.dart';
 import 'replay.dart';
 
+/// What a symbol is sold at (bid) and bought at (ask).
+typedef BidAsk = ({double bid, double ask});
+
 /// One chart's data, indicators, theme and view.
 ///
 /// Listeners of the controller hear data, theme and indicator changes.
@@ -104,6 +107,15 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// Marks this price in the main pane, as [markedTime] marks a moment.
   final ValueNotifier<double?> markedPrice = ValueNotifier(null);
+
+  /// What the symbol is sold and bought at now, from the app. The chart then
+  /// shows a line at the ask and the spread ([ChartTheme.showSpread]), not in
+  /// a replay. Null, as at first: not known.
+  final ValueNotifier<BidAsk?> bidAsk = ValueNotifier(null);
+
+  /// [bidAsk] when the chart shows it.
+  BidAsk? get shownBidAsk =>
+      theme.showSpread && replayTime == null ? bidAsk.value : null;
 
   /// Width of the bars' area, without the price axis. Null while no chart
   /// shows this controller.
@@ -995,6 +1007,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     crosshair.dispose();
     markedTime.dispose();
     markedPrice.dispose();
+    bidAsk.dispose();
     super.dispose();
   }
 }

@@ -23,6 +23,12 @@ final switches =
     (t) => t.showCountdown
   ),
   (
+    'showSpread',
+    true,
+    (v) => ChartTheme.dark.copyWith(showSpread: v),
+    (t) => t.showSpread
+  ),
+  (
     'showTitle',
     true,
     (v) => ChartTheme.dark.copyWith(showTitle: v),
@@ -90,6 +96,46 @@ void main() {
       ('periodColor', -1),
       ('periodWidth', 0),
       ('periodDash', 'wavy')
+    ]) {
+      expect(() => ChartTheme.fromJson({...other.toJson(), key: bad}),
+          throwsFormatException,
+          reason: key);
+    }
+  });
+
+  test('the line of the bid: default, copy, equality and JSON', () {
+    for (final key in ['bidColor', 'bidWidth', 'bidDash']) {
+      expect(ChartTheme.light.toJson(), isNot(contains(key)));
+    }
+    final other = ChartTheme.dark
+        .copyWith(bidColor: 0xFF123456, bidWidth: 3, bidDash: LineDash.dotted);
+    expect(other, isNot(ChartTheme.dark));
+    expect(other.copyWith(), other);
+    expect(ChartTheme.fromJson(other.toJson()), other);
+    for (final (key, bad) in [
+      ('bidColor', -1),
+      ('bidWidth', 0),
+      ('bidDash', 'wavy')
+    ]) {
+      expect(() => ChartTheme.fromJson({...other.toJson(), key: bad}),
+          throwsFormatException,
+          reason: key);
+    }
+  });
+
+  test('the line of the ask: default, copy, equality and JSON', () {
+    for (final key in ['askColor', 'askWidth', 'askDash']) {
+      expect(ChartTheme.light.toJson(), isNot(contains(key)));
+    }
+    final other = ChartTheme.dark
+        .copyWith(askColor: 0xFF123456, askWidth: 3, askDash: LineDash.dotted);
+    expect(other, isNot(ChartTheme.dark));
+    expect(other.copyWith(), other);
+    expect(ChartTheme.fromJson(other.toJson()), other);
+    for (final (key, bad) in [
+      ('askColor', -1),
+      ('askWidth', 0),
+      ('askDash', 'wavy')
     ]) {
       expect(() => ChartTheme.fromJson({...other.toJson(), key: bad}),
           throwsFormatException,

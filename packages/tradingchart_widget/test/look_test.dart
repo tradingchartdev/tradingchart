@@ -250,6 +250,73 @@ void main() {
     expect(_label(after), greaterThan(10));
   });
 
+  testWidgets('bid and ask: a line and the spread, not in a replay',
+      (tester) async {
+    /// Rows of the axis in the colour of the ask's label.
+    Future<List<int>> asked() async {
+      final d = await _pixels(tester);
+      return [
+        for (var y = 0; y < 370; y++)
+          if (_at(d, 798, y) == 0xFFABCDEF) y
+      ];
+    }
+
+    Future<int> price() async {
+      final d = await _pixels(tester);
+      return [
+        for (var y = 0; y < 370; y++)
+          if (_at(d, 798, y) case _up || _down) y
+      ].first;
+    }
+
+    await show(tester, _theme.copyWith(askColor: 0xFFABCDEF, showGrid: false));
+    final last = c.bars.close(c.bars.length - 1);
+    expect(find.textContaining('Spread'), findsNothing);
+    expect(await asked(), isEmpty);
+
+    c.bidAsk.value = (bid: last, ask: last + 0.02);
+    await tester.pump();
+    expect(find.text('Spread 0.02'), findsOneWidget);
+    final rows = await asked();
+    expect(rows.length, greaterThan(10));
+    expect(rows.last, lessThan(await price()),
+        reason: 'the labels do not cover each other');
+    c.pip = 0.01;
+    c.bidAsk.value = (bid: last, ask: last + 0.03);
+    await tester.pump();
+    expect(find.text('Spread 3.0 pips'), findsOneWidget);
+
+    c.theme = c.theme.copyWith(showSpread: false);
+    await tester.pump();
+    expect(find.textContaining('Spread'), findsNothing);
+    expect(await asked(), isEmpty);
+    c.theme = c.theme.copyWith(showSpread: true);
+    await tester.pump();
+    expect(await asked(), isNotEmpty);
+
+    // Each line in its own style; the labels are never see-through.
+    c.theme = c.theme.copyWith(
+        askColor: 0x80ABCDEF, askWidth: 3, bidColor: 0xFF0A0B0C, bidWidth: 3);
+    await tester.pump();
+    expect(await asked(), isNotEmpty);
+    final d = await _pixels(tester);
+    expect(
+        [
+          for (var y = 0; y < 370; y++)
+            if (_at(d, 798, y) == 0xFF0A0B0C) y
+        ].length,
+        greaterThan(10));
+
+    c.setReplayTime(c.bars.time(c.bars.length - 5).toInt());
+    await tester.pump();
+    expect(find.textContaining('Spread'), findsNothing);
+    expect(await asked(), isEmpty);
+    c.setReplayTime(null);
+    c.bidAsk.value = null;
+    await tester.pump();
+    expect(find.textContaining('Spread'), findsNothing);
+  });
+
   testWidgets('countdown off: a smaller label and no timer', (tester) async {
     await show(tester, _theme.copyWith(showCountdown: false));
     final one = _label(await _pixels(tester));

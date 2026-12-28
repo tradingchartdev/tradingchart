@@ -34,6 +34,7 @@ final class ChartTheme {
     this.showGrid = true,
     this.showPriceLine = true,
     this.showCountdown = true,
+    this.showSpread = true,
     this.showTitle = true,
     this.showOhlc = true,
     this.showChange = false,
@@ -42,11 +43,20 @@ final class ChartTheme {
     this.periodColor = _periodColor,
     this.periodWidth = 1,
     this.periodDash = LineDash.dashed,
+    this.bidColor,
+    this.bidWidth = 1,
+    this.bidDash = LineDash.solid,
+    this.askColor = _askColor,
+    this.askWidth = 1,
+    this.askDash = LineDash.dashed,
     this.styles = const {},
   });
 
   /// Shows on dark and light charts.
   static const _periodColor = 0x99888888;
+
+  /// Unlike rising and falling bars.
+  static const _askColor = 0xFFE8A33D;
 
   static const dark = ChartTheme(
     background: 0xFF0F1117,
@@ -131,6 +141,10 @@ final class ChartTheme {
   /// Time left in the last bar, under the last price.
   final bool showCountdown;
 
+  /// The line at the ask price and the spread in the legend, when the app
+  /// tells the chart both prices.
+  final bool showSpread;
+
   /// The title of the chart, such as its symbol, when the app gives one.
   final bool showTitle;
 
@@ -149,6 +163,17 @@ final class ChartTheme {
   final int periodColor;
   final double periodWidth;
   final LineDash periodDash;
+
+  /// The line at the last price, which is the bid where there are two prices.
+  /// The label on the axis has its colour. Null: the colour of the last bar.
+  final int? bidColor;
+  final double bidWidth;
+  final LineDash bidDash;
+
+  /// The line at the ask price ([showSpread]) and its label.
+  final int askColor;
+  final double askWidth;
+  final LineDash askDash;
 
   /// What chart types have of their own. Those that are not here look as the
   /// colours above say.
@@ -212,6 +237,7 @@ final class ChartTheme {
     bool? showGrid,
     bool? showPriceLine,
     bool? showCountdown,
+    bool? showSpread,
     bool? showTitle,
     bool? showOhlc,
     bool? showChange,
@@ -220,6 +246,12 @@ final class ChartTheme {
     int? periodColor,
     double? periodWidth,
     LineDash? periodDash,
+    int? bidColor,
+    double? bidWidth,
+    LineDash? bidDash,
+    int? askColor,
+    double? askWidth,
+    LineDash? askDash,
     Map<ChartType, SeriesStyle>? styles,
   }) =>
       ChartTheme(
@@ -252,6 +284,7 @@ final class ChartTheme {
         showGrid: showGrid ?? this.showGrid,
         showPriceLine: showPriceLine ?? this.showPriceLine,
         showCountdown: showCountdown ?? this.showCountdown,
+        showSpread: showSpread ?? this.showSpread,
         showTitle: showTitle ?? this.showTitle,
         showOhlc: showOhlc ?? this.showOhlc,
         showChange: showChange ?? this.showChange,
@@ -260,6 +293,12 @@ final class ChartTheme {
         periodColor: periodColor ?? this.periodColor,
         periodWidth: periodWidth ?? this.periodWidth,
         periodDash: periodDash ?? this.periodDash,
+        bidColor: bidColor ?? this.bidColor,
+        bidWidth: bidWidth ?? this.bidWidth,
+        bidDash: bidDash ?? this.bidDash,
+        askColor: askColor ?? this.askColor,
+        askWidth: askWidth ?? this.askWidth,
+        askDash: askDash ?? this.askDash,
         styles: styles ?? this.styles,
       );
 
@@ -292,6 +331,7 @@ final class ChartTheme {
         if (!showGrid) 'showGrid': showGrid,
         if (!showPriceLine) 'showPriceLine': showPriceLine,
         if (!showCountdown) 'showCountdown': showCountdown,
+        if (!showSpread) 'showSpread': showSpread,
         if (!showTitle) 'showTitle': showTitle,
         if (!showOhlc) 'showOhlc': showOhlc,
         if (showChange) 'showChange': showChange,
@@ -300,6 +340,12 @@ final class ChartTheme {
         if (periodColor != _periodColor) 'periodColor': periodColor,
         if (periodWidth != 1) 'periodWidth': periodWidth,
         if (periodDash != LineDash.dashed) 'periodDash': periodDash.name,
+        if (bidColor != null) 'bidColor': bidColor,
+        if (bidWidth != 1) 'bidWidth': bidWidth,
+        if (bidDash != LineDash.solid) 'bidDash': bidDash.name,
+        if (askColor != _askColor) 'askColor': askColor,
+        if (askWidth != 1) 'askWidth': askWidth,
+        if (askDash != LineDash.dashed) 'askDash': askDash.name,
         if (_ownStyles.isNotEmpty)
           'styles': {
             for (final MapEntry(:key, :value) in _ownStyles)
@@ -375,6 +421,7 @@ final class ChartTheme {
       showGrid: flag('showGrid', true),
       showPriceLine: flag('showPriceLine', true),
       showCountdown: flag('showCountdown', true),
+      showSpread: flag('showSpread', true),
       showTitle: flag('showTitle', true),
       showOhlc: flag('showOhlc', true),
       showChange: flag('showChange', false),
@@ -385,6 +432,16 @@ final class ChartTheme {
       periodDash: j['periodDash'] == null
           ? LineDash.dashed
           : readEnum(j, 'periodDash', LineDash.values),
+      bidColor: j['bidColor'] == null ? null : colorOr('bidColor', 0),
+      bidWidth: numOr('bidWidth', 1, 0.5, 10),
+      bidDash: j['bidDash'] == null
+          ? LineDash.solid
+          : readEnum(j, 'bidDash', LineDash.values),
+      askColor: colorOr('askColor', _askColor),
+      askWidth: numOr('askWidth', 1, 0.5, 10),
+      askDash: j['askDash'] == null
+          ? LineDash.dashed
+          : readEnum(j, 'askDash', LineDash.values),
       styles: j['styles'] == null
           ? const {}
           : {
@@ -428,6 +485,7 @@ final class ChartTheme {
         showGrid,
         showPriceLine,
         showCountdown,
+        showSpread,
         showTitle,
         showOhlc,
         showChange,
@@ -436,6 +494,12 @@ final class ChartTheme {
         periodColor,
         periodWidth,
         periodDash,
+        bidColor ?? '',
+        bidWidth,
+        bidDash,
+        askColor,
+        askWidth,
+        askDash,
         for (final type in ChartType.values) styleOf(type),
       ];
 
