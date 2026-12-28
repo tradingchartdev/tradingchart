@@ -94,14 +94,31 @@ List<int> timeTickIndices(
   return out;
 }
 
-/// Short axis label for a tick at [localMs].
-String formatTimeLabel(int localMs, TimeStep step) {
+/// What begins with a bar at [localMs] when the bar before it is at
+/// [previousMs]: 2 a month, 1 a day, 0 neither.
+int timeRank(int localMs, int previousMs) {
+  bool begins(TimeStep step) =>
+      timeBucket(localMs, step) != timeBucket(previousMs, step);
+  return begins(const TimeStep.months(1))
+      ? 2
+      : begins(const TimeStep.ms(_day))
+          ? 1
+          : 0;
+}
+
+/// Short axis label for a tick at [localMs]. With the time of the bar before
+/// it, [previousMs], the first bar of a day or a month has its name also when
+/// it is later than midnight or the 1st, as after a weekend.
+String formatTimeLabel(int localMs, TimeStep step, {int? previousMs}) {
   final d = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
   final month = _monthNames[d.month - 1];
   if (step.months >= 12) return '${d.year}';
   if (step.months > 0) return d.month == 1 ? '${d.year}' : month;
-  if (step.ms >= _day) return d.day == 1 ? month : '${d.day}';
-  if (localMs % _day == 0) return '${d.day} $month';
+  final rank = previousMs == null ? null : timeRank(localMs, previousMs);
+  if (step.ms >= _day) {
+    return (rank == null ? d.day == 1 : rank == 2) ? month : '${d.day}';
+  }
+  if (rank == null ? localMs % _day == 0 : rank > 0) return '${d.day} $month';
   return _clock(d);
 }
 
