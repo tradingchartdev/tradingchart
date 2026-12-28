@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -26,8 +25,8 @@ void main() {
     await tester.pump();
     expect(find.byType(LegendCorners), findsWidgets);
 
-    Uint8List? png;
-    final taken = camera.take(pixelRatio: 2).then((p) => png = p);
+    ui.Image? image;
+    final taken = camera.take(pixelRatio: 2).then((i) => image = i);
     await tester.pump();
     expect(find.byType(LegendButton), findsNothing);
     expect(find.byType(LegendCorners), findsNothing);
@@ -36,11 +35,9 @@ void main() {
     await tester.pump();
     expect(find.byType(LegendCorners), findsWidgets);
 
-    final image = await tester.runAsync(() async =>
-        (await (await ui.instantiateImageCodec(png!)).getNextFrame()).image);
-    expect(Size(image!.width / 2, image.height / 2),
+    expect(Size(image!.width / 2, image!.height / 2),
         tester.getSize(find.byType(ChartArea)));
-    image.dispose();
+    image!.dispose();
 
     await tester.pumpWidget(const SizedBox());
     expect(await camera.take(), null);

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' as ui show ImageByteFormat;
+import 'dart:ui' as ui show Image;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -96,11 +96,13 @@ class SymbolOpener extends ChangeNotifier {
 class ChartCamera {
   _TradingTerminalState? _terminal;
 
-  /// The charts on the screen with their indicators and drawings as a PNG,
-  /// without the bars, the lists and the buttons around and on them. Null when
-  /// no terminal has this camera. [pixelRatio]: pixels for each unit of the
-  /// layout; null: as the screen, at least 2.
-  Future<Uint8List?> take({double? pixelRatio}) async {
+  /// The charts on the screen with their indicators and drawings, without the
+  /// bars, the lists and the buttons around and on them. Null when no terminal
+  /// has this camera. [pixelRatio]: pixels for each unit of the layout; null:
+  /// as the screen, at least 2.
+  ///
+  /// The caller disposes the picture.
+  Future<ui.Image?> take({double? pixelRatio}) async {
     final terminal = _terminal;
     if (terminal == null) return null;
     final charts = [for (final c in terminal._cells) c.controller];
@@ -113,13 +115,7 @@ class ChartCamera {
       if (!terminal.mounted || box is! RenderRepaintBoundary) return null;
       final ratio =
           pixelRatio ?? math.max(2, View.of(terminal.context).devicePixelRatio);
-      final image = await box.toImage(pixelRatio: ratio);
-      try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        return data?.buffer.asUint8List();
-      } finally {
-        image.dispose();
-      }
+      return await box.toImage(pixelRatio: ratio);
     } finally {
       // Those that are still there: a chart may be closed meanwhile.
       if (terminal.mounted) {
