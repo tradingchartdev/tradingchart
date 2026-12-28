@@ -14,6 +14,7 @@
 - Tabs that do not fit can be dragged with a mouse too, and the window of indicators is a little wider.
 - `homeButton` of `TradingTerminal` and `TradingChartScaffold`, `footer` of `DrawingToolbar`: a button for your app's own page, such as its logo. It stays in sight at the end of the drawing toolbar, and is last in the menu of the bottom bar.
 - Chart types Renko and Range bars, with their size in the settings: automatic, or your own in pips.
+- `TradingTerminal.bidAsk`: your app tells the bid and the ask of a symbol, and the chart shows the ask as a line and the spread. The canvas settings have a switch for it, "Ask line and spread", and the colour, width and dashes of the ask line and the bid line.
 
 ## 0.7.11
 

@@ -10,6 +10,7 @@
 - An indicator can have things to drag (`Indicator.dragsAt` and `dragged`) and fields to type into (`fieldAt`, `TypedField`), follow the mouse (`pointedAt`), hold the chart still (`holdsChart`) and hear keys (`keyed`).
 - `ChartType.renko` and `ChartType.range`, with `Bricks`: bars that a move of the price makes, not time. `ChartTemplate.brickSize` keeps the size.
 - `Indicator.needsTime`: for an indicator that only makes sense on bars of time.
+- `ChartTheme.showSpread`: the ask line and the spread, on or off. `askColor`, `askWidth`, `askDash`, `bidColor`, `bidWidth` and `bidDash`: the style of both price lines.
 
 ## 0.3.11
 

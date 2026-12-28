@@ -130,6 +130,7 @@ class TradingTerminal extends StatefulWidget {
     this.watchlistDrawer,
     this.watchlistFooter,
     this.onReplayTime,
+    this.bidAsk,
     this.onError,
   });
 
@@ -197,6 +198,10 @@ class TradingTerminal extends StatefulWidget {
   /// null when it is over. At the start it hears once whether one goes on.
   /// While the user picks another moment nothing is told.
   final ValueChanged<int?>? onReplayTime;
+
+  /// What a symbol is sold and bought at now, and then each change; null when
+  /// the ask is not known. The charts show the ask as a line, and the spread.
+  final Stream<BidAsk?> Function(SymbolInfo symbol)? bidAsk;
 
   /// The app's own things over every chart, such as buttons or a logo, clear
   /// of its axes. Where it is empty the chart gets the touches: place them
@@ -366,9 +371,12 @@ class _TradingTerminalState extends State<TradingTerminal> {
         if (mounted && _state != null) f();
       });
 
-  ChartLoader _newLoader(TradingChartController c) =>
-      ChartLoader(source: widget.source, controller: c, onError: _report)
-        ..addListener(() => setState(() {}));
+  ChartLoader _newLoader(TradingChartController c) => ChartLoader(
+      source: widget.source,
+      controller: c,
+      onError: _report,
+      bidAsk: widget.bidAsk)
+    ..addListener(() => setState(() {}));
 
   CompareFeed _newFeed(TradingChartController c, ChartLoader main) =>
       CompareFeed(

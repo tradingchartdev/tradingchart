@@ -32,6 +32,7 @@ class OverlayPainter extends CustomPainter {
           controller.crosshair,
           controller.markedTime,
           controller.markedPrice,
+          controller.bidAsk,
           tick,
           controller.drawings,
           controller.selection,
@@ -46,6 +47,9 @@ class OverlayPainter extends CustomPainter {
   final DateTime Function() clock;
   final String? fontFamily;
   final labels = LabelCache();
+
+  /// A label on the price axis is this much higher than its text.
+  static const _labelPad = 4;
   final _dashes = FloatBuffer();
   final _line = Paint()..strokeWidth = 1;
   final _fill = Paint();
@@ -70,9 +74,10 @@ class OverlayPainter extends CustomPainter {
     final n = c.bars.length;
     final lastClose = c.bars.close(n - 1);
     final look = t.forType(c.chartType);
-    final lastColor = t.styleOf(c.chartType).rises(c.bars, n - 1)
-        ? look.upColor
-        : look.downColor;
+    final lastColor = t.bidColor ??
+        (t.styleOf(c.chartType).rises(c.bars, n - 1)
+            ? look.upColor
+            : look.downColor);
     final ly = main.price.priceToY(lastClose);
     final shown =
         main.plot.height > 0 && ly >= main.plot.top && ly <= main.plot.bottom;
@@ -83,16 +88,40 @@ class OverlayPainter extends CustomPainter {
         ? countdownText(c.bars.time(n - 1).toInt(), c.interval,
             clock().millisecondsSinceEpoch)
         : null;
-    _tags(canvas, scene, shown ? ly : null, left == null ? 1 : 2);
+    final h = labels.get(main.label(lastClose, formatPrice)).height + _labelPad;
+    final price =
+        (top: ly - h / 2, bottom: ly + h * (left == null ? 0.5 : 1.5));
+    final ask = c.shownBidAsk?.ask;
+    final ay = ask == null ? double.nan : main.price.priceToY(ask);
+    final asked = ay >= main.plot.top && ay <= main.plot.bottom;
+    // The label of the ask is over that of the price where they would touch.
+    final al =
+        asked && shown && ay + h / 2 > price.top && ay - h / 2 < price.bottom
+            ? ly - h
+            : ay;
+    _tags(
+        canvas,
+        scene,
+        !asked
+            ? (shown ? price : null)
+            : (
+                top: math.min(al - h / 2, shown ? price.top : al),
+                bottom: math.max(al + h / 2, shown ? price.bottom : al)
+              ));
+    if (asked) {
+      _level(canvas, main.plot, ay, t.askColor, t.askWidth, t.askDash);
+      _priceLabel(canvas, main.axis, al, main.label(ask!, formatPrice),
+          t.askColor | 0xFF000000);
+    }
     if (shown) {
-      _line.color = Color(lastColor);
       if (t.showPriceLine) {
-        canvas.drawLine(
-            Offset(main.plot.left, ly), Offset(main.plot.right, ly), _line);
+        _level(canvas, main.plot, ly, lastColor, t.bidWidth, t.bidDash);
       }
-      final h = _priceLabel(
-          canvas, main.axis, ly, main.label(lastClose, formatPrice), lastColor);
-      if (left != null) _priceLabel(canvas, main.axis, ly + h, left, lastColor);
+      // The label is never see-through.
+      final tag = t.bidColor == null ? lastColor : lastColor | 0xFF000000;
+      _priceLabel(
+          canvas, main.axis, ly, main.label(lastClose, formatPrice), tag);
+      if (left != null) _priceLabel(canvas, main.axis, ly + h, left, tag);
     }
 
     _shapes.beginFrame(fontFamily);
@@ -125,9 +154,27 @@ class OverlayPainter extends CustomPainter {
     labels.endFrame();
   }
 
-  /// The changes of the compared symbols at the last bar, clear of the main
-  /// price at [price] and its [rows].
-  void _tags(Canvas canvas, ChartScene scene, double? price, int rows) {
+  /// A line at a price, over the whole width.
+  void _level(Canvas canvas, Rect plot, double y, int color, double width,
+      LineDash dash) {
+    final line = Paint()
+      ..color = Color(color)
+      ..strokeWidth = width
+      ..strokeCap = dash == LineDash.dotted ? StrokeCap.round : StrokeCap.butt;
+    if (dash == LineDash.solid) {
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), line);
+      return;
+    }
+    final (on, period) = dashPattern(dash, width);
+    _dashes.clear();
+    dashLine(_dashes, plot.left, y, plot.right, y, on: on, period: period);
+    canvas.drawRawPoints(PointMode.lines, _dashes.view, line);
+  }
+
+  /// The changes of the compared symbols at the last bar, clear of the labels
+  /// of the main price in [taken].
+  void _tags(
+      Canvas canvas, ChartScene scene, ({double top, double bottom})? taken) {
     final main = scene.main, i = controller.bars.length - 1;
     if (main.plot.isEmpty) return;
     final tags = <(ComparedSeries, String, double)>[];
@@ -139,13 +186,9 @@ class OverlayPainter extends CustomPainter {
       }
     }
     if (tags.isEmpty) return;
-    final h = labels.get(tags.first.$2).height + 4;
+    final h = labels.get(tags.first.$2).height + _labelPad;
     final at = spreadTags([for (final (_, _, y) in tags) y], h,
-        top: main.plot.top,
-        bottom: main.plot.bottom,
-        taken: price == null
-            ? null
-            : (top: price - h / 2, bottom: price + h * (rows - 0.5)));
+        top: main.plot.top, bottom: main.plot.bottom, taken: taken);
     for (final (k, (s, text, _)) in tags.indexed) {
       if (at[k] case final y?) {
         _priceLabel(canvas, main.axis, y, text, s.color,
@@ -262,7 +305,7 @@ class OverlayPainter extends CustomPainter {
     final light = Color(background).computeLuminance() > 0.6;
     final p = labels.get(text, color: color ?? (light ? 0xFF000000 : null));
     final rect = Rect.fromLTWH(
-        axis.left, y - p.height / 2 - 2, axis.width, p.height + 4);
+        axis.left, y - p.height / 2 - 2, axis.width, p.height + _labelPad);
     _fill.color = Color(background);
     canvas.drawRect(rect, _fill);
     p.paint(canvas, Offset(rect.left + 6, rect.top + 2));

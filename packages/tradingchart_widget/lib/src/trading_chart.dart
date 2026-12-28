@@ -1225,7 +1225,6 @@ class TradingChartState extends State<TradingChart>
             '${brickSizeText(size, _c.pip, _formatPrice)}',
             style: TextStyle(
                 color: Color(_c.theme.text), fontSize: _c.theme.textSize));
-    if (title == null && bricks == null) return IgnorePointer(child: values);
     // By the width of the chart, not of the values: those change all the time.
     final wide = _size.width >= 640;
     final gap = SizedBox(width: wide ? 12 : 0, height: wide ? 0 : 3);
@@ -1255,6 +1254,21 @@ class TradingChartState extends State<TradingChart>
           ],
           if (bricks != null) ...[bricks, gap],
           values,
+          ValueListenableBuilder(
+            valueListenable: _c.bidAsk,
+            builder: (context, _, __) => switch (_c.shownBidAsk) {
+              final q? => Padding(
+                  padding:
+                      EdgeInsets.only(left: wide ? 12 : 0, top: wide ? 0 : 3),
+                  child: Text(
+                      'Spread ${brickSizeText(q.ask - q.bid, _c.pip, _formatPrice)}',
+                      style: TextStyle(
+                          color: Color(_c.theme.text),
+                          fontSize: _c.theme.textSize)),
+                ),
+              null => const SizedBox.shrink(),
+            },
+          ),
         ],
       ),
     );

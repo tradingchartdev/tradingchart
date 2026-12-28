@@ -126,6 +126,16 @@ void main() {
       await check(() => tester.enterText(field('Text size'), '3'), {});
       await check(() => tester.enterText(field('Text size'), 'x'), {});
 
+      await check(
+          () => tap(tester, toggle('Ask line and spread')), {'showSpread'});
+      for (final (line, key) in [('Ask line', 'ask'), ('Bid line', 'bid')]) {
+        await tap(tester, button(line));
+        await check(() => tap(tester, button('Line width 3')), {'${key}Width'});
+        await check(() => tap(tester, button('Dotted')), {'${key}Dash'});
+        await check(() => pickColor(tester, 0xFF0000F7), {'${key}Color'});
+        await tap(tester, button('Close'));
+      }
+
       await tap(tester, button('Scales'));
       await check(() => tap(tester, toggle('Price line')), {'showPriceLine'});
       await check(() => tap(tester, toggle('Countdown')), {'showCountdown'});
