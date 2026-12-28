@@ -1144,7 +1144,7 @@ class TradingChartState extends State<TradingChart>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isMain && pane.scale.locked)
+                        if (isMain && pane.scale.locked && _c.legendButtons)
                           Row(mainAxisSize: MainAxisSize.min, children: [
                             _padlock(pane),
                             _mainLegend(i),
@@ -1155,7 +1155,9 @@ class TradingChartState extends State<TradingChart>
                           _comparedLegends(i),
                         for (final id in pane.indicatorIds)
                           if (_c.indexOfIndicator(id) >= 0)
-                            if (!isMain && id == pane.indicatorIds.first)
+                            if (!isMain &&
+                                id == pane.indicatorIds.first &&
+                                _c.legendButtons)
                               Row(mainAxisSize: MainAxisSize.min, children: [
                                 _indicatorLegend(id, pane, i),
                                 _padlock(pane),
@@ -1167,7 +1169,8 @@ class TradingChartState extends State<TradingChart>
                   ));
                   final all = _c.maximizedPane == null;
                   final full = widget.onFullScreen;
-                  if (layout.length > 1 || !all || full != null) {
+                  if (_c.legendButtons &&
+                      (layout.length > 1 || !all || full != null)) {
                     final gap = all && full == null ? 4.0 : 0.0;
                     children.add(Positioned(
                       right: ChartFrame.priceAxisWidth + gap,
@@ -1303,6 +1306,7 @@ class TradingChartState extends State<TradingChart>
                     onRemove: () => _c.removeCompared(s.id),
                     onSettings: settings == null ? null : () => settings(s.id),
                     onRetry: retry == null ? null : () => retry(s.id),
+                    buttons: _c.legendButtons,
                   ),
               ],
             ),
@@ -1328,6 +1332,7 @@ class TradingChartState extends State<TradingChart>
       onSettings: settings == null ? null : () => settings(id),
       onEdit: widget.onIndicatorEdit?.call(ind),
       showValues: _c.theme.showIndicatorValues,
+      buttons: _c.legendButtons,
     );
     if (menu == null) return row;
     return GestureDetector(

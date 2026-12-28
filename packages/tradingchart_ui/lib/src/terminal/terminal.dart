@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui show ImageByteFormat;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tradingchart_indicators/tradingchart_indicators.dart';
@@ -89,6 +91,46 @@ class SymbolOpener extends ChangeNotifier {
   }
 }
 
+/// Takes pictures of the charts of a [TradingTerminal], for the app to save or
+/// to share.
+class ChartCamera {
+  _TradingTerminalState? _terminal;
+
+  /// The charts on the screen with their indicators and drawings as a PNG,
+  /// without the bars, the lists and the buttons around and on them. Null when
+  /// no terminal has this camera. [pixelRatio]: pixels for each unit of the
+  /// layout; null: as the screen, at least 2.
+  Future<Uint8List?> take({double? pixelRatio}) async {
+    final terminal = _terminal;
+    if (terminal == null) return null;
+    final charts = [for (final c in terminal._cells) c.controller];
+    try {
+      for (final c in charts) {
+        c.legendButtons = false;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      final box = terminal._charts.currentContext?.findRenderObject();
+      if (!terminal.mounted || box is! RenderRepaintBoundary) return null;
+      final ratio =
+          pixelRatio ?? math.max(2, View.of(terminal.context).devicePixelRatio);
+      final image = await box.toImage(pixelRatio: ratio);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data?.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      // Those that are still there: a chart may be closed meanwhile.
+      if (terminal.mounted) {
+        for (final c in terminal._cells) {
+          c.controller.legendButtons = true;
+        }
+      }
+    }
+  }
+}
+
 /// A complete trading screen for a [SymbolSource]: up to
 /// [ChartLayout.maxCharts] charts, symbol search, watchlists and timeframes.
 /// It loads the bars, follows live prices and keeps what the user sets up in
@@ -100,6 +142,7 @@ class TradingTerminal extends StatefulWidget {
     this.storage,
     this.controller,
     this.opener,
+    this.camera,
     this.initialSymbol,
     this.initialTimeframe,
     this.initialWatchlists,
@@ -148,6 +191,9 @@ class TradingTerminal extends StatefulWidget {
 
   /// To show a symbol from outside. The app disposes it.
   final SymbolOpener? opener;
+
+  /// Takes pictures of the charts.
+  final ChartCamera? camera;
 
   /// Id of the first symbol, while nothing is saved. Default: the first one
   /// of the list, or of the source.
@@ -286,6 +332,14 @@ class _TradingTerminalState extends State<TradingTerminal> {
   /// Below the scaffold's theme, where panels can be opened.
   final _inside = GlobalKey();
 
+  /// What a [ChartCamera] sees.
+  final _charts = GlobalKey();
+
+  /// Another terminal may have it already.
+  void _leaveCamera(ChartCamera? c) {
+    if (c?._terminal == this) c!._terminal = null;
+  }
+
   // It outlives the widget: the last writes may fail later.
   late void Function(Object, StackTrace)? _onError = widget.onError;
   void _report(Object e, StackTrace s) {
@@ -297,6 +351,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   void initState() {
     super.initState();
     widget.opener?.addListener(_openWish);
+    widget.camera?._terminal = this;
     _own = _c.theme;
     _start = _c.template;
     _app = AppLifecycleListener(
@@ -392,6 +447,10 @@ class _TradingTerminalState extends State<TradingTerminal> {
     super.didUpdateWidget(old);
     _onError = widget.onError;
     if (old.offsetAt != widget.offsetAt) _afterBuild(_setClocks);
+    if (old.camera != widget.camera) {
+      _leaveCamera(old.camera);
+      widget.camera?._terminal = this;
+    }
     if (old.opener != widget.opener) {
       old.opener?.removeListener(_openWish);
       widget.opener?.addListener(_openWish);
@@ -430,6 +489,7 @@ class _TradingTerminalState extends State<TradingTerminal> {
   @override
   void dispose() {
     widget.opener?.removeListener(_openWish);
+    _leaveCamera(widget.camera);
     _saver.flush();
     _app.dispose();
     _replay
@@ -1180,13 +1240,17 @@ class _TradingTerminalState extends State<TradingTerminal> {
                     active: state.active,
                     onTap: (i) => _activate(i, focus: true)),
               Expanded(
-                child: SplitView(
-                    layout: state.layout,
-                    only:
-                        _turns || state.maximized || full ? state.active : null,
-                    onLayout: (l) => _set(_state!.copyWith(layout: l)),
-                    chartBuilder: (context, i) => _chart(context, _cells[i],
-                        header: many && !_turns && !full)),
+                child: RepaintBoundary(
+                  key: _charts,
+                  child: SplitView(
+                      layout: state.layout,
+                      only: _turns || state.maximized || full
+                          ? state.active
+                          : null,
+                      onLayout: (l) => _set(_state!.copyWith(layout: l)),
+                      chartBuilder: (context, i) => _chart(context, _cells[i],
+                          header: many && !_turns && !full)),
+                ),
               ),
               if (_replay.on)
                 ReplayBar(replay: _replay, timeZoneOffset: _offset),
