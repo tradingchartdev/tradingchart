@@ -253,6 +253,7 @@ class IndicatorLegend extends StatelessWidget {
     this.onSettings,
     this.onEdit,
     this.showValues = true,
+    this.buttons = true,
   });
 
   final Indicator indicator;
@@ -266,6 +267,7 @@ class IndicatorLegend extends StatelessWidget {
   final VoidCallback? onSettings;
   final VoidCallback? onEdit;
   final bool showValues;
+  final bool buttons;
 
   /// What plot [p] shows at bar [i], or null.
   double? _valueAt(int p, int i) {
@@ -299,17 +301,20 @@ class IndicatorLegend extends StatelessWidget {
                       _ => Color(theme.text),
                     })),
               ),
-        const SizedBox(width: 4),
-        LegendButton(hidden ? '○' : '◉', theme: theme, onTap: onHide),
-        if (settings != null) LegendButton('⚙', theme: theme, onTap: settings),
-        if (onEdit case final edit?)
-          Semantics(
-              label: 'Edit',
-              excludeSemantics: true,
-              button: true,
-              onTap: edit,
-              child: LegendButton('{ }', theme: theme, onTap: edit)),
-        LegendButton('✕', theme: theme, onTap: onRemove),
+        if (buttons) ...[
+          const SizedBox(width: 4),
+          LegendButton(hidden ? '○' : '◉', theme: theme, onTap: onHide),
+          if (settings != null)
+            LegendButton('⚙', theme: theme, onTap: settings),
+          if (onEdit case final edit?)
+            Semantics(
+                label: 'Edit',
+                excludeSemantics: true,
+                button: true,
+                onTap: edit,
+                child: LegendButton('{ }', theme: theme, onTap: edit)),
+          LegendButton('✕', theme: theme, onTap: onRemove),
+        ],
       ]),
     );
   }
@@ -328,6 +333,7 @@ class CompareLegend extends StatelessWidget {
     required this.onRemove,
     this.onSettings,
     this.onRetry,
+    this.buttons = true,
   });
 
   final ComparedSeries series;
@@ -339,6 +345,7 @@ class CompareLegend extends StatelessWidget {
   final VoidCallback onRemove;
   final VoidCallback? onSettings;
   final VoidCallback? onRetry;
+  final bool buttons;
 
   @override
   Widget build(BuildContext context) {
@@ -366,9 +373,9 @@ class CompareLegend extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 6),
                 child: Text(value, style: style)),
           const SizedBox(width: 4),
-          if (onRetry case final retry? when s.canRetry && !s.hidden)
+          if (onRetry case final retry? when buttons && s.canRetry && !s.hidden)
             button('↻', retry),
-          if (!narrow) ...[
+          if (buttons && !narrow) ...[
             button(s.hidden ? '○' : '◉', onHide),
             if (onSettings case final settings?) button('⚙', settings),
             button('✕', onRemove),

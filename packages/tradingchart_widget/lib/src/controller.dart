@@ -156,6 +156,16 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     notifyListeners();
   }
 
+  /// Whether the legends have their buttons, such as for the settings of an
+  /// indicator. Off while an app takes a picture of the chart.
+  bool get legendButtons => _legendButtons;
+  bool _legendButtons = true;
+  set legendButtons(bool value) {
+    if (value == _legendButtons) return;
+    _legendButtons = value;
+    notifyListeners();
+  }
+
   /// The size that the bricks have; null: there are none.
   double? get brickSizeInUse => _bricks?.size;
 

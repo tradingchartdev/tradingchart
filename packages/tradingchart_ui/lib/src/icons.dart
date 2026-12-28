@@ -112,6 +112,13 @@ abstract final class UiIcons {
   static const range = UiIconData(
       'M4 9L8 9L8 20L4 20ZM10 4L14 4L14 15L10 15ZM16 8L20 8L20 19L16 19Z');
 
+  static const camera =
+      UiIconData('M4 8L8 8L10 5L14 5L16 8L20 8L20 19L4 19ZO12 13 3.5');
+  static const download =
+      UiIconData('M12 4L12 15M7 10.5L12 15.5L17 10.5M5 20L19 20');
+  static const share =
+      UiIconData('M12 15L12 4M8 8L12 4L16 8M8 11L5 11L5 20L19 20L19 11L16 11');
+
   static const all = [
     undo, redo, pointer, magnet, pencil, lock, unlock, eye, eyeOff, trash, //
     gear, plus, close, check, left, right, down, search, star, starred, more,
@@ -119,7 +126,8 @@ abstract final class UiIcons {
     anchoredText, flag, smile, bars,
     candles, line, markers, steps, area, baseline, columns, highLow, renko,
     range, replay,
-    pickBar, stepBack, stepForward, play, pause, speed, calendar,
+    pickBar, stepBack, stepForward, play, pause, speed, calendar, camera,
+    download, share,
   ];
 }
 
