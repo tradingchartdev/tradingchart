@@ -108,6 +108,20 @@ void main() {
         [1]);
   });
 
+  test('the first bar of a day has its date, also later than midnight', () {
+    const h6 = TimeStep.ms(6 * 3600000), day = TimeStep.ms(86400000);
+    final friday = utc(2026, 12, 25, 3), monday = utc(2026, 12, 28, 6);
+    expect(formatTimeLabel(monday, h6, previousMs: friday), '28 Dec');
+    expect(formatTimeLabel(monday, h6, previousMs: monday - 900000), '06:00');
+    expect(formatTimeLabel(monday, day, previousMs: friday), '28');
+    // The 1st of August 2026 is a Saturday.
+    expect(formatTimeLabel(utc(2026, 8, 3), day, previousMs: utc(2026, 7, 31)),
+        'Aug');
+    expect(timeRank(monday, friday), 1);
+    expect(timeRank(utc(2026, 8, 3), utc(2026, 7, 31)), 2);
+    expect(timeRank(monday + 900000, monday), 0);
+  });
+
   test('seconds', () {
     expect(pickTimeStep(100, 80).ms, 10000); // 1-second bars, 10 px each
     const s15 = TimeStep.ms(15000);

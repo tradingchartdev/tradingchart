@@ -12,6 +12,23 @@ import 'geometry.dart';
 import 'label_cache.dart';
 import 'scene.dart';
 
+typedef TimeLabel = ({double x, int i, int rank});
+
+/// Those of [labels], from left to right, that have room. Where two are too
+/// close, a new day or month takes the place of one that is not more: Monday
+/// that of the few hours of Saturday.
+List<TimeLabel> labelsApart(Iterable<TimeLabel> labels) {
+  final out = <TimeLabel>[];
+  for (final label in labels) {
+    if (out.isNotEmpty && label.x - out.last.x < 60) {
+      if (label.rank == 0 || label.rank < out.last.rank) continue;
+      out.removeLast();
+    }
+    out.add(label);
+  }
+  return out;
+}
+
 /// Background, grid lines, axis borders and axis labels.
 class BackgroundPainter extends CustomPainter {
   BackgroundPainter(this.controller,
@@ -63,24 +80,27 @@ class BackgroundPainter extends CustomPainter {
           : 60000.0;
       final step = pickTimeStep(msPerBar / scene.viewport.barSpacing, 80);
       final width = scene.frame.plotWidth;
-      var lastX = double.negativeInfinity;
-      for (final i in timeTickIndices(
-          bars, range.first, range.last, step, offset,
-          wholeDays: days, offsetAt: controller.offsetAt)) {
-        final x = scene.xOf(i);
-        if (x < 0 || x > width || x - lastX < 60) continue;
-        lastX = x;
+      int local(int i) {
+        final time = bars.time(i).toInt();
+        return days
+            ? tradingDay(time)
+            : time + (controller.offsetAt?.call(time) ?? offset);
+      }
+
+      for (final (:x, :i, rank: _) in labelsApart([
+        for (final i in timeTickIndices(
+            bars, range.first, range.last, step, offset,
+            wholeDays: days, offsetAt: controller.offsetAt))
+          if (scene.xOf(i) case final x when x >= 0 && x <= width)
+            (x: x, i: i, rank: timeRank(local(i), local(i - 1))),
+      ])) {
         if (t.showGrid) {
           for (final pane in scene.panes) {
             _grid.line(x, pane.plot.top, x, pane.plot.bottom);
           }
         }
-        final time = bars.time(i).toInt();
-        final label = labels.get(formatTimeLabel(
-            days
-                ? tradingDay(time)
-                : time + (controller.offsetAt?.call(time) ?? offset),
-            step));
+        final label = labels
+            .get(formatTimeLabel(local(i), step, previousMs: local(i - 1)));
         label.paint(
             canvas, Offset(x - label.width / 2, scene.frame.timeAxis.top + 4));
       }
