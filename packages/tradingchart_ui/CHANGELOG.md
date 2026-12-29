@@ -17,6 +17,7 @@
 - `TradingTerminal.bidAsk`: your app tells the bid and the ask of a symbol, and the chart shows the ask as a line and the spread. The canvas settings have a switch for it, "Ask line and spread", and the colour, width and dashes of the ask line and the bid line.
 - `ChartCamera`, for `TradingTerminal.camera`: a picture of the charts with their indicators and drawings, without anything around them. New icons: `UiIcons.camera`, `download` and `share`.
 - `TradingTerminal.events`: your app tells what happens at a time that matters to a symbol, and the charts mark it above the time axis. The canvas settings have a switch for it, "Events".
+- With several charts the crosshair shows in the others too when it is after the last bar.
 
 ## 0.7.11
 

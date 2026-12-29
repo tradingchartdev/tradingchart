@@ -132,7 +132,7 @@ class OverlayPainter extends CustomPainter {
     final j = pos == null ? null : scene.frame.paneAt(pos);
     if (pos != null && j != null) {
       final pane = scene.panes[j];
-      final i = barIndexAt(c, pos.dx, size)!;
+      final i = c.placeAt(pos.dx, scene.frame.plotWidth);
       final x = scene.xOf(i);
       _dashes.clear();
       dashLine(_dashes, pane.plot.left, pos.dy, pane.plot.right, pos.dy);
@@ -147,8 +147,8 @@ class OverlayPainter extends CustomPainter {
           pos.dy,
           pane.label(pane.price.yToPrice(pos.dy), formatPrice),
           t.labelBackground);
-      _timeLabel(canvas, scene.frame.timeAxis, x,
-          formatTime(c.bars.time(i).toInt()), t.labelBackground);
+      _timeLabel(canvas, scene.frame.timeAxis, x, formatTime(c.timeOf(i)),
+          t.labelBackground);
     }
     if (pos == null) _mark(canvas, scene);
     labels.endFrame();
@@ -202,10 +202,26 @@ class OverlayPainter extends CustomPainter {
   /// The bar at [TradingChartController.markedTime] and the price at
   /// [TradingChartController.markedPrice].
   void _mark(Canvas canvas, ChartScene scene) {
-    final c = controller, time = c.markedTime.value;
+    final c = controller;
+    var time = c.markedTime.value;
     final price = c.markedPrice.value, main = scene.main;
-    final i = time == null ? -1 : c.barBefore(time);
-    var x = i < 0 || c.bars.time(i) != time ? null : scene.xOf(i);
+    var i = time == null ? -1 : c.barBefore(time);
+    var x = i < 0 ? null : scene.xOf(i);
+    if (x != null && c.bars.time(i) != time) {
+      if (i < c.bars.length - 1 || c.chartType.isBricks) {
+        x = null;
+      } else {
+        // One to come: as far as the screen shows.
+        var start = c.bars.time(i).toInt();
+        for (var end = c.endOf(start);
+            end <= time! && x! <= scene.frame.plotWidth;
+            end = c.endOf(start)) {
+          start = end;
+          x = scene.xOf(++i);
+        }
+        time = start;
+      }
+    }
     if (x != null && (x < 0 || x > scene.frame.plotWidth)) x = null;
     var y = price == null ? null : main.price.priceToY(price);
     if (main.plot.isEmpty ||
