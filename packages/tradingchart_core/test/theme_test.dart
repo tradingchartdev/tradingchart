@@ -29,6 +29,12 @@ final switches =
     (t) => t.showSpread
   ),
   (
+    'showEvents',
+    true,
+    (v) => ChartTheme.dark.copyWith(showEvents: v),
+    (t) => t.showEvents
+  ),
+  (
     'showTitle',
     true,
     (v) => ChartTheme.dark.copyWith(showTitle: v),

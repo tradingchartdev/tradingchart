@@ -7,6 +7,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'compare.dart';
 import 'drawing_controls.dart';
+import 'events.dart';
 import 'replay.dart';
 
 /// What a symbol is sold at (bid) and bought at (ask).
@@ -112,6 +113,10 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   /// shows a line at the ask and the spread ([ChartTheme.showSpread]), not in
   /// a replay. Null, as at first: not known.
   final ValueNotifier<BidAsk?> bidAsk = ValueNotifier(null);
+
+  /// What the chart marks above its time axis, from the app
+  /// ([ChartTheme.showEvents]). Not on bricks and bars longer than a day.
+  final ValueNotifier<List<ChartEvent>> events = ValueNotifier(const []);
 
   /// [bidAsk] when the chart shows it.
   BidAsk? get shownBidAsk =>
@@ -1018,6 +1023,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
     markedTime.dispose();
     markedPrice.dispose();
     bidAsk.dispose();
+    events.dispose();
     super.dispose();
   }
 }

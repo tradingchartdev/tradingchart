@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tradingchart_ui/src/terminal/loader.dart';
 import 'package:tradingchart_ui/tradingchart_ui.dart';
@@ -80,6 +81,36 @@ void main() {
     quotes['BBB']!.add((bid: 5, ask: 6));
     await tester.pump();
     expect(c.bidAsk.value, (bid: 5.0, ask: 6.0));
+    end();
+  });
+
+  testWidgets('events: of the shown symbol only', (tester) async {
+    ChartEvent event(int time) => ChartEvent(
+        time: time,
+        kind: 'Results',
+        color: 0xFFFF0000,
+        mark: const SizedBox(),
+        details: (_, __) => const SizedBox());
+    final told = {
+      for (final id in ['AAA', 'BBB']) id: StreamController<List<ChartEvent>>()
+    };
+    source = TestSource();
+    c = TradingChartController();
+    loader = ChartLoader(
+        source: source,
+        controller: c,
+        onError: (e, _) => fail('$e'),
+        events: (s) => told[s.id]!.stream);
+    loader.open(sym('AAA'), m1);
+    told['AAA']!.add([event(1)]);
+    await tester.pump();
+    expect(c.events.value.single.time, 1);
+    loader.open(sym('BBB'), m1);
+    expect(c.events.value, isEmpty);
+    told['AAA']!.add([event(2)]);
+    told['BBB']!.add([event(3)]);
+    await tester.pump();
+    expect(c.events.value.single.time, 3);
     end();
   });
 

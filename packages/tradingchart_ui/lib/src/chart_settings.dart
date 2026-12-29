@@ -286,6 +286,10 @@ class _SettingsState extends State<_Settings> {
                 dash: t.periodDash,
                 onDash: (v) => _set(_t.copyWith(periodDash: v)))),
         UiToggle(
+            label: 'Events',
+            value: t.showEvents,
+            onChanged: (v) => _set(_t.copyWith(showEvents: v))),
+        UiToggle(
             label: 'Ask line and spread',
             value: t.showSpread,
             onChanged: (v) => _set(_t.copyWith(showSpread: v))),
