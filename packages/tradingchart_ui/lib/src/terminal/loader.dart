@@ -17,7 +17,8 @@ class ChartLoader extends ChangeNotifier {
       {required this.source,
       required this.controller,
       required this.onError,
-      this.bidAsk});
+      this.bidAsk,
+      this.events});
 
   final SymbolSource source;
   final TradingChartController controller;
@@ -25,6 +26,9 @@ class ChartLoader extends ChangeNotifier {
 
   /// As [TradingTerminal.bidAsk].
   final Stream<BidAsk?> Function(SymbolInfo s)? bidAsk;
+
+  /// As [TradingTerminal.events].
+  final Stream<List<ChartEvent>> Function(SymbolInfo s)? events;
 
   /// Pages a first load that has a bar, or a filled gap, may take.
   static const _maxPages = 10;
@@ -62,6 +66,7 @@ class ChartLoader extends ChangeNotifier {
 
   RetryStream<PriceTick>? _live;
   RetryStream<BidAsk?>? _quotes;
+  RetryStream<List<ChartEvent>>? _happenings;
 
   /// Prices that wait for the bars before them; null: none need to.
   List<PriceTick>? _held;
@@ -111,6 +116,7 @@ class ChartLoader extends ChangeNotifier {
     _symbol = s;
     controller.pip = s.pip;
     controller.bidAsk.value = null;
+    controller.events.value = const [];
     _timeframe = t;
     _from = from;
     _oldest = null;
@@ -133,6 +139,10 @@ class ChartLoader extends ChangeNotifier {
     if (bidAsk case final of?) {
       _quotes = RetryStream(() => of(s),
           onData: (q) => controller.bidAsk.value = q, onError: onError);
+    }
+    if (events case final of?) {
+      _happenings = RetryStream(() => of(s),
+          onData: (e) => controller.events.value = e, onError: onError);
     }
     return _firstLoad = _load(_run);
   }
@@ -442,6 +452,7 @@ class ChartLoader extends ChangeNotifier {
     if (!_switched.isCompleted) _switched.complete();
     _live?.close();
     _quotes?.close();
+    _happenings?.close();
     _again?.cancel();
     _again = null;
     _pause?.cancel();

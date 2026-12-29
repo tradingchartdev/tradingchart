@@ -35,6 +35,7 @@ final class ChartTheme {
     this.showPriceLine = true,
     this.showCountdown = true,
     this.showSpread = true,
+    this.showEvents = true,
     this.showTitle = true,
     this.showOhlc = true,
     this.showChange = false,
@@ -145,6 +146,9 @@ final class ChartTheme {
   /// tells the chart both prices.
   final bool showSpread;
 
+  /// The marks of the app's events above the time axis.
+  final bool showEvents;
+
   /// The title of the chart, such as its symbol, when the app gives one.
   final bool showTitle;
 
@@ -238,6 +242,7 @@ final class ChartTheme {
     bool? showPriceLine,
     bool? showCountdown,
     bool? showSpread,
+    bool? showEvents,
     bool? showTitle,
     bool? showOhlc,
     bool? showChange,
@@ -285,6 +290,7 @@ final class ChartTheme {
         showPriceLine: showPriceLine ?? this.showPriceLine,
         showCountdown: showCountdown ?? this.showCountdown,
         showSpread: showSpread ?? this.showSpread,
+        showEvents: showEvents ?? this.showEvents,
         showTitle: showTitle ?? this.showTitle,
         showOhlc: showOhlc ?? this.showOhlc,
         showChange: showChange ?? this.showChange,
@@ -332,6 +338,7 @@ final class ChartTheme {
         if (!showPriceLine) 'showPriceLine': showPriceLine,
         if (!showCountdown) 'showCountdown': showCountdown,
         if (!showSpread) 'showSpread': showSpread,
+        if (!showEvents) 'showEvents': showEvents,
         if (!showTitle) 'showTitle': showTitle,
         if (!showOhlc) 'showOhlc': showOhlc,
         if (showChange) 'showChange': showChange,
@@ -422,6 +429,7 @@ final class ChartTheme {
       showPriceLine: flag('showPriceLine', true),
       showCountdown: flag('showCountdown', true),
       showSpread: flag('showSpread', true),
+      showEvents: flag('showEvents', true),
       showTitle: flag('showTitle', true),
       showOhlc: flag('showOhlc', true),
       showChange: flag('showChange', false),
@@ -486,6 +494,7 @@ final class ChartTheme {
         showPriceLine,
         showCountdown,
         showSpread,
+        showEvents,
         showTitle,
         showOhlc,
         showChange,

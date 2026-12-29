@@ -10,6 +10,7 @@ import 'package:tradingchart_core/tradingchart_core.dart';
 
 import 'controller.dart';
 import 'drawing_input.dart';
+import 'events.dart';
 import 'legend.dart';
 import 'scale_lock.dart';
 import 'render/background_painter.dart';
@@ -198,6 +199,9 @@ class TradingChartState extends State<TradingChart>
 
   /// Pointers that went down on a legend button: not chart gestures.
   final _legendPointers = <int>{};
+
+  /// As [EventMarks.open].
+  final _openEvent = ValueNotifier<int?>(null);
   double _resizeY = 0;
   MouseCursor _cursor = MouseCursor.defer;
 
@@ -341,14 +345,16 @@ class TradingChartState extends State<TradingChart>
     scheduleMicrotask(c.endDrag);
   }
 
+  int _offsetAt(int time) =>
+      _c.offsetAt?.call(time) ?? widget.timeZoneOffset.inMilliseconds;
+
   void _makePainters() {
     final precision = _c.pricePrecision;
-    final offset = widget.timeZoneOffset.inMilliseconds;
     _formatPrice = widget.priceFormatter ?? (p) => p.toStringAsFixed(precision);
     final formatTime = widget.timeFormatter ??
         (t) => _c.hasWholeDays
             ? formatTimeLong(tradingDay(t), wholeDay: true)
-            : formatTimeLong(t + (_c.offsetAt?.call(t) ?? offset));
+            : formatTimeLong(t + _offsetAt(t));
     _background = BackgroundPainter(_c,
         formatPrice: _formatPrice,
         timeZoneOffset: widget.timeZoneOffset,
@@ -385,6 +391,7 @@ class TradingChartState extends State<TradingChart>
     _abandonDrag(_c);
     _legendIndex.dispose();
     _baseIndex.dispose();
+    _openEvent.dispose();
     _clock?.cancel();
     _clockTick.dispose();
     _focus.dispose();
@@ -439,6 +446,17 @@ class TradingChartState extends State<TradingChart>
                 Positioned.fill(
                     child:
                         RepaintBoundary(child: CustomPaint(painter: _overlay))),
+                Positioned.fill(
+                  child: EventMarks(
+                    controller: _c,
+                    size: _size,
+                    open: _openEvent,
+                    offset: _offsetAt,
+                    enabled: widget.onPickBar == null,
+                    onPress: _legendPointers.add,
+                    fontFamily: widget.fontFamily,
+                  ),
+                ),
                 Positioned.fill(
                   // Runs before the chart's Listener, so a press on a legend
                   // button never pans, scrubs or double-taps the chart.
@@ -575,6 +593,7 @@ class TradingChartState extends State<TradingChart>
   void _down(PointerDownEvent e) {
     if (_legendPointers.contains(e.pointer)) return;
     _showHint(null);
+    _openEvent.value = null;
     _closeField();
     if (!_focus.hasFocus) _focus.requestFocus();
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
