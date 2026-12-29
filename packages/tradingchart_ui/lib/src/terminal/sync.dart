@@ -212,33 +212,31 @@ final class ChartSync {
 
   void _mark() {
     final from = _switches.crosshair ? _pointed : null;
-    final bar = from?.controller.crosshairBar, t = from?.loader.timeframe;
-    int? start, end;
-    if (bar != null && t != null) {
-      start = from!.controller.bars.time(bar).toInt();
-      end = barEnd(start, t);
-    }
+    final start = from?.controller.crosshairTime, t = from?.loader.timeframe;
+    final end = start == null || t == null ? null : barEnd(start, t);
     final price = from?.controller.crosshairPrice;
     final symbol = from?.loader.symbol?.id;
     for (final c in _followers.keys) {
       c.controller.markedPrice.value =
           c == from || c.loader.symbol?.id != symbol ? null : price;
       final t = c.loader.timeframe;
-      c.controller.markedTime.value = c == from || start == null || t == null
-          ? null
-          : markFor(c.controller, t, start, end!);
+      c.controller.markedTime.value =
+          c == from || start == null || end == null || t == null
+              ? null
+              : markFor(c.controller, t, start, end);
     }
   }
 }
 
 /// The start of the bar of [c] that holds [start], or else of its first one
-/// before [end]. Null: it has no such bar.
+/// before [end]. After its last bar [start] itself. Null: it has no such bar.
 @visibleForTesting
 int? markFor(TradingChartController c, Timeframe t, int start, int end) {
   final i = c.barBefore(start), bars = c.bars;
   if (i >= 0) {
     final time = bars.time(i).toInt();
     if (start < barEnd(time, t)) return time;
+    if (i == bars.length - 1) return start;
   }
   return i + 1 < bars.length && bars.time(i + 1) < end
       ? bars.time(i + 1).toInt()

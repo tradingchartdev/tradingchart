@@ -11,6 +11,7 @@
 - `TradingChartController.bidAsk`: what the symbol is sold and bought at now. The chart shows the ask as a dashed line and the spread in the legend, in pips when the symbol has them (`ChartTheme.showSpread`).
 - `TradingChartController.legendButtons`: the buttons in the legends, off while an app takes a picture of the chart.
 - `TradingChartController.events`: round marks above the time axis at what happens at a time, also in the time to come. The mouse over a mark, or a tap on it, shows a card with your own details (`ChartEvent`, `ChartTheme.showEvents`).
+- The crosshair goes on after the last bar, with the time to come in its label. `TradingChartController.crosshairTime` is that time; `crosshairBar` stays the last bar there.
 
 ## 0.3.12
 

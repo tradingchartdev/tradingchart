@@ -343,6 +343,42 @@ void main() {
     expect(asked, greaterThan(0), reason: 'and on again');
   });
 
+  testWidgets('crosshair and mark after the last bar', (tester) async {
+    await show(
+        tester,
+        _theme.copyWith(
+            crosshairColor: 0xFFFF00FF, grid: ChartTheme.dark.background));
+    c.viewport.value =
+        ChartViewport(barSpacing: 10, rightIndex: c.bars.length + 19);
+    final last = c.bars.length - 1, width = c.plotWidth!;
+    // Where a line stands from top to bottom.
+    Future<List<int>> columns() async {
+      await tester.pump();
+      final d = await _pixels(tester);
+      return [
+        for (var x = 0; x < width - 2; x++)
+          if ([
+                for (var y = 0; y < 370; y++)
+                  if (_at(d, x, y) != ChartTheme.dark.background) y
+              ].length >
+              150)
+            x
+      ];
+    }
+
+    final x = c.viewport.value.indexToX(last + 12, width);
+    c.crosshair.value = Offset(x + 2, 100);
+    expect(await columns(), contains(closeTo(x, 1)));
+    c.crosshair.value = null;
+    expect(await columns(), isEmpty);
+    // The moment another chart shows, within a bar to come.
+    c.markedTime.value = c.bars.time(last).toInt() + 12 * 60000 + 5000;
+    expect(await columns(), contains(closeTo(x, 1)));
+    // Far off the screen.
+    c.markedTime.value = c.bars.time(last).toInt() + 5000000 * 60000;
+    expect(await columns(), isEmpty);
+  });
+
   Bar bar(int i, double open, double close) => Bar(
       time: i * 60000,
       open: open,

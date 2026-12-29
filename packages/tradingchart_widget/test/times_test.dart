@@ -161,6 +161,48 @@ void main() {
     expect(c.crosshairBar, isNull);
   });
 
+  testWidgets('the crosshair goes on after the last bar', (tester) async {
+    final c = await pump(tester, bars(200, minute));
+    // Room for ten bars beside the last one.
+    c.viewport.value = const ChartViewport(rightIndex: 209);
+    expect(c.crosshairTime, isNull);
+    void at(double index) => c.crosshair.value =
+        Offset(c.viewport.value.indexToX(index, c.plotWidth!), 50);
+    at(150);
+    expect(c.crosshairTime, t0 + 150 * minute);
+    at(205.2);
+    expect(c.crosshairTime, t0 + 205 * minute);
+    expect(c.crosshairBar, 199, reason: 'the legend keeps the last bar');
+    // Months are not all as long.
+    c
+      ..barEnd = ((start) => barEnd(start, Timeframe.parse('1M')))
+      ..setBars([
+        for (var i = 0; i < 12; i++)
+          Bar(
+              time: DateTime.utc(2026, 1 + i).millisecondsSinceEpoch,
+              open: 1,
+              high: 1,
+              low: 1,
+              close: 1,
+              volume: 1)
+      ])
+      ..viewport.value = const ChartViewport(rightIndex: 20);
+    at(14);
+    expect(c.crosshairTime, DateTime.utc(2027, 3).millisecondsSinceEpoch);
+    // Before the first bar there is nothing.
+    at(-3);
+    expect(c.crosshairTime, DateTime.utc(2026).millisecondsSinceEpoch);
+    // Nobody knows when the next brick comes.
+    c
+      ..barEnd = null
+      ..chartType = ChartType.range
+      ..setBars(bars(200, minute));
+    final n = c.bars.length;
+    c.viewport.value = ChartViewport(rightIndex: n + 9);
+    at(n + 5);
+    expect(c.crosshairTime, c.bars.time(n - 1));
+  });
+
   testWidgets('a marked bar', (tester) async {
     final c = await pump(tester, sampleBars(120), size: const Size(600, 300));
     c.addIndicator(Osc());

@@ -156,8 +156,17 @@ void main() {
       await m.moveTo(at(tester, 0, end - 3 * hour));
       expect(chart(tester, 1).markedTime.value, end - day - 2 * hour);
       await m.moveTo(at(tester, 0, end - 1 * hour));
-      expect(chart(tester, 1).markedTime.value, isNull,
-          reason: 'the next day has no bar yet');
+      expect(chart(tester, 1).markedTime.value, end - hour,
+          reason: 'the next day, which has no bar yet');
+      // After the last bar.
+      final c = chart(tester, 0);
+      c.viewport.value = ChartViewport(
+          barSpacing: c.viewport.value.barSpacing,
+          rightIndex: c.bars.length + 9);
+      await tester.pump();
+      await m.moveTo(
+          at(tester, 0, end) + Offset(c.viewport.value.barSpacing * 4, 0));
+      expect(chart(tester, 1).markedTime.value, end + 3 * hour);
       await m.moveTo(at(tester, 1, gap));
       expect(chart(tester, 0).markedTime.value, isNull);
       await m.moveTo(at(tester, 1, gap + day));

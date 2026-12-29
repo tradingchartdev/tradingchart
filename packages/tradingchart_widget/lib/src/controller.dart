@@ -104,6 +104,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
 
   /// Marks the bar that starts at this time (UTC ms) with a line and its time
   /// label, while there is no [crosshair]: the moment another chart shows.
+  /// After the last bar it marks the one to come that holds the time.
   final ValueNotifier<int?> markedTime = ValueNotifier(null);
 
   /// Marks this price in the main pane, as [markedTime] marks a moment.
@@ -789,6 +790,35 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
       return null;
     }
     return viewport.value.xToIndex(x, width).round().clamp(0, bars.length - 1);
+  }
+
+  /// When the bar under the [crosshair] starts (UTC ms), also one that comes
+  /// after the last; null when it is hidden or not over the bars.
+  int? get crosshairTime {
+    final x = crosshair.value?.dx, width = _plotWidth;
+    if (x == null || width == null || x < 0 || x >= width || bars.isEmpty) {
+      return null;
+    }
+    return timeOf(placeAt(x, width));
+  }
+
+  /// The bar at [x] of a plot of this [width], or the place of one that comes
+  /// after the last. Of bricks nobody knows when the next one comes.
+  @internal
+  int placeAt(double x, double width) {
+    final i = math.max(0, viewport.value.xToIndex(x, width).round());
+    return chartType.isBricks ? math.min(i, bars.length - 1) : i;
+  }
+
+  /// When the bar at [place] starts, see [placeAt].
+  @internal
+  int timeOf(int place) {
+    final last = bars.length - 1;
+    var time = bars.time(math.min(place, last)).toInt();
+    for (var i = last; i < place; i++) {
+      time = endOf(time);
+    }
+    return time;
   }
 
   /// The price under the [crosshair]; null when it is hidden or not over the
