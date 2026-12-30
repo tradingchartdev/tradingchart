@@ -1,9 +1,16 @@
+import 'dart:math' as math;
+
+import '../bar_series.dart';
 import '../json.dart';
 import '../model/pane_layout.dart';
 
 /// A point on the chart: time (UTC ms, may lie between or beyond the bars)
 /// and price.
 typedef Anchor = ({double time, double price});
+
+/// The bar whose [high] or low an anchor was put on: that [price], and the
+/// bar's length in ms. It started at the anchor's time.
+typedef AnchorBar = ({bool high, double price, int length});
 
 /// How a drawing's lines are stroked.
 enum LineDash { solid, dashed, dotted }
@@ -156,6 +163,7 @@ final class Drawing {
     this.name,
     this.paneId = PaneLayout.mainId,
     required this.anchors,
+    this.anchorBars = const [],
     this.style = const DrawingStyle(),
     this.props = const {},
     this.locked = false,
@@ -182,6 +190,12 @@ final class Drawing {
       anchors: [
         for (final a in readField<List<Object?>>(json, 'anchors')) _anchor(a)
       ],
+      anchorBars: json['bars'] == null
+          ? const []
+          : [
+              for (final b in readField<List<Object?>>(json, 'bars'))
+                b == null ? null : _anchorBar(b)
+            ],
       style: json['style'] == null
           ? const DrawingStyle()
           : DrawingStyle.fromJson(json['style']),
@@ -209,6 +223,9 @@ final class Drawing {
   final String? name;
   final String paneId;
   final List<Anchor> anchors;
+
+  /// For each anchor the bar it is on; null, or missing: none that is known.
+  final List<AnchorBar?> anchorBars;
   final DrawingStyle style;
 
   /// Tool-specific settings (fib levels, text, ...), plain JSON values.
@@ -228,11 +245,46 @@ final class Drawing {
       interval == null ||
       visibleOn.any((r) => r.contains(interval));
 
-  /// An empty [name] clears it.
+  /// This drawing on [bars] of [interval] ms. An anchor on the high or low of
+  /// a longer bar moves to the bar within it that made that price; it stays
+  /// where [bars] do not go back so far.
+  // ponytail: looks through the bars at each call; keep the result if a chart
+  // ever has hundreds of such drawings.
+  Drawing onBars(BarData bars, double interval) {
+    if (bars.isEmpty) return this;
+    List<Anchor>? moved;
+    for (var i = 0; i < math.min(anchors.length, anchorBars.length); i++) {
+      final on = anchorBars[i], a = anchors[i];
+      if (on == null || interval >= on.length || bars.time(0) > a.time) {
+        continue;
+      }
+      int? best;
+      for (var k = bars.countUntil(a.time - 1);
+          k < bars.length && bars.time(k) < a.time + on.length;
+          k++) {
+        final v = on.high ? bars.high(k) : -bars.low(k);
+        // The bar may have gone further after the anchor was put there.
+        final there = v >= (on.high ? on.price : -on.price);
+        if (there ||
+            best == null ||
+            v > (on.high ? bars.high(best) : -bars.low(best))) {
+          best = k;
+        }
+        if (there) break;
+      }
+      if (best == null || bars.time(best) == a.time) continue;
+      (moved ??= [...anchors])[i] = (time: bars.time(best), price: a.price);
+    }
+    return moved == null ? this : copyWith(anchors: moved);
+  }
+
+  /// An empty [name] clears it. Anchors that change lose their [anchorBars],
+  /// unless those are given too.
   Drawing copyWith({
     String? name,
     String? paneId,
     List<Anchor>? anchors,
+    List<AnchorBar?>? anchorBars,
     DrawingStyle? style,
     Map<String, Object?>? props,
     bool? locked,
@@ -246,6 +298,15 @@ final class Drawing {
         name: name == null ? this.name : (name.isEmpty ? null : name),
         paneId: paneId ?? this.paneId,
         anchors: anchors ?? this.anchors,
+        anchorBars: anchorBars ??
+            (anchors == null || this.anchorBars.isEmpty
+                ? this.anchorBars
+                : [
+                    for (final (i, a) in anchors.indexed)
+                      i < this.anchorBars.length && a == this.anchors[i]
+                          ? this.anchorBars[i]
+                          : null
+                  ]),
         style: style ?? this.style,
         props: props ?? this.props,
         locked: locked ?? this.locked,
@@ -262,6 +323,11 @@ final class Drawing {
         'anchors': [
           for (final a in anchors) [a.time, a.price]
         ],
+        if (anchorBars.any((b) => b != null))
+          'bars': [
+            for (final b in anchorBars)
+              b == null ? null : [b.high ? 'high' : 'low', b.price, b.length]
+          ],
         'style': style.toJson(),
         'props': props,
         'locked': locked,
@@ -269,6 +335,14 @@ final class Drawing {
         'visibleOn': [for (final r in visibleOn) r.toJson()],
         'z': z,
       };
+}
+
+AnchorBar _anchorBar(Object? b) {
+  if (b case [final String side && ('high' || 'low'), final num p, final int l]
+      when p.isFinite && l > 0) {
+    return (high: side == 'high', price: p.toDouble(), length: l);
+  }
+  throw const FormatException('an anchor bar is ["high" or "low", price, ms]');
 }
 
 Anchor _anchor(Object? a) {

@@ -19,14 +19,14 @@ extension DrawingCopies on TradingChartController {
   /// Adds a copy of drawing [id] a little beside it, and selects it. Throws
   /// [ArgumentError] for an unknown id.
   void cloneDrawing(String id) {
-    final d = _find(id);
+    final d = drawnAt(_find(id));
     _addCopy(d, _beside(d, spaceOf?.call(d)));
   }
 
   /// Keeps drawing [id] for [pasteDrawing]. Throws [ArgumentError] for an
   /// unknown id.
   void copyDrawing(String id) {
-    final d = _find(id);
+    final d = drawnAt(_find(id));
     final space = spaceOf?.call(d);
     _copied = (
       drawing: d,
@@ -98,6 +98,12 @@ extension DrawingCopies on TradingChartController {
     select(id);
   }
 }
+
+/// Tools whose anchors mean a time more than a price.
+const _byTime = {
+  'verticalLine', 'crossLine', 'dateRange', 'datePriceRange', //
+  'regressionTrend', 'fibTimeZones', 'fibTrendTime',
+};
 
 /// A change that can be undone. [held]: the indicator it is about; null for
 /// drawings, whose steps are of no use for another symbol.
@@ -438,12 +444,20 @@ mixin DrawingControls on ChangeNotifier {
   void _complete(DrawingTool tool, PaneSpace? space) {
     final p = _placing.value!;
     final placed = p.anchors.take(_placed).toList();
+    final anchors = space == null ? placed : tool.complete(placed, space);
     // The id is chosen now: a redo while placing may have taken p.id.
     final d = Drawing(
         id: _freeId(),
         tool: p.tool,
         paneId: p.paneId,
-        anchors: space == null ? placed : tool.complete(placed, space),
+        anchors: anchors,
+        anchorBars: [
+          if (space != null)
+            for (final (i, a) in anchors.indexed)
+              i < placed.length && a == placed[i]
+                  ? anchorBarOf(p, tool, a, space)
+                  : null
+        ],
         style: p.style,
         props: p.props,
         z: p.z);
@@ -477,6 +491,16 @@ mixin DrawingControls on ChangeNotifier {
     _commit(_drawings.value.withDrawing(d.copyWith(
         z: front ? zs.reduce(math.max) + 1 : zs.reduce(math.min) - 1)));
   }
+
+  /// The bar that [a], just placed or dragged for [d], is on.
+  @internal
+  AnchorBar? anchorBarOf(Drawing d, DrawingTool? tool, Anchor a, PaneSpace s) =>
+      tool == null ||
+              tool.placement == ToolPlacement.freehand ||
+              _byTime.contains(d.tool) ||
+              d.paneId != PaneLayout.mainId
+          ? null
+          : s.barAt(a);
 
   static bool _finite(Anchor a) => a.time.isFinite && a.price.isFinite;
 

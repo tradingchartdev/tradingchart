@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import '../bar_series.dart';
+import '../bricks.dart';
 import '../scale/chart_viewport.dart';
 import '../scale/price_scale.dart';
 import 'drawing.dart';
@@ -92,6 +95,27 @@ final class PaneSpace {
     var i = viewport.xToIndex(p.x, width);
     if (snap) i = i.roundToDouble();
     return (time: timeOf(i), price: scale.yToPrice(p.y));
+  }
+
+  /// The bar whose high or low is at most [reach] px from [a], for
+  /// [Drawing.anchorBars]. Null: there is none, or the bars are bricks.
+  AnchorBar? barAt(Anchor a, {double reach = 10}) {
+    if (paneFixed || bars.isEmpty || bars is Bricks) return null;
+    final i = bars.countUntil(a.time) - 1;
+    if (i < 0 || bars.time(i) != a.time) return null;
+    double off(double price) =>
+        (scale.priceToY(price) - scale.priceToY(a.price)).abs();
+    final up = off(bars.high(i)), down = off(bars.low(i));
+    if (!(math.min(up, down) <= reach)) return null;
+    const day = Duration.millisecondsPerDay;
+    // A month has up to 31 days; the next bar tells.
+    final length = interval >= 28 * day ? 31.0 * day : interval;
+    final next = i + 1 < bars.length ? bars.time(i + 1) - a.time : length;
+    return (
+      high: up <= down,
+      price: up <= down ? bars.high(i) : bars.low(i),
+      length: math.min(length, next).round(),
+    );
   }
 
   /// [a] moved by ([dx], [dy]) px. Its time moves by whole bars, so anchors

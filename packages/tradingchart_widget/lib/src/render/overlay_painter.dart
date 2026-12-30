@@ -286,8 +286,9 @@ class OverlayPainter extends CustomPainter {
       canvas.restore();
     }
     final id = c.selectedDrawing;
-    final d = id == null ? null : c.drawings.value.byId(id);
-    if (d == null || !isShown(c, d)) return;
+    final saved = id == null ? null : c.drawings.value.byId(id);
+    if (saved == null || !isShown(c, saved)) return;
+    final d = c.drawnAt(saved);
     final pane = scene.paneFor(d.paneId);
     final tool = c.drawingTools[d.tool]!;
     final space = scene.space(c, pane, formatPrice).fixedIf(tool.paneFixed);

@@ -24,7 +24,8 @@ bool isShown(TradingChartController c, Drawing d) {
 }
 
 /// The drawings shown in [pane], bottom first: in that pane (the main pane
-/// also takes drawings whose pane is gone) and [isShown].
+/// also takes drawings whose pane is gone) and [isShown]. Where they are on
+/// these bars (`TradingChartController.drawnAt`).
 List<(Drawing, DrawingTool)> drawingsIn(
     TradingChartController c, ChartScene scene, PaneScene pane) {
   final all = c.drawings.value.drawings;
@@ -32,7 +33,7 @@ List<(Drawing, DrawingTool)> drawingsIn(
   for (var k = 0; k < all.length; k++) {
     final d = all[k];
     if (!isShown(c, d) || !identical(scene.paneFor(d.paneId), pane)) continue;
-    found.add((d, c.drawingTools[d.tool]!, k));
+    found.add((c.drawnAt(d), c.drawingTools[d.tool]!, k));
   }
   // List.sort is not stable: ties keep list order through the index.
   found.sort((a, b) =>

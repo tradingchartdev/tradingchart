@@ -832,6 +832,12 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   @internal
   double? Function(Offset position)? priceAt;
 
+  /// [d] with its anchors where this chart draws them: on the bars that made
+  /// the high or low of a longer bar it was drawn on ([Drawing.onBars]).
+  Drawing drawnAt(Drawing d) => d.anchorBars.isEmpty || _chartType.isBricks
+      ? d
+      : d.onBars(bars, _step.toDouble());
+
   int get _step => (interval ?? const Duration(minutes: 1)).inMilliseconds;
 
   /// The time (UTC ms) at a place on the X axis: `i` is where bar `i` starts.

@@ -1,6 +1,8 @@
 import 'package:test/test.dart';
 import 'package:tradingchart_core/tradingchart_core.dart';
 
+import 'drawing_helpers.dart';
+
 void main() {
   // Bars at 0, 1000, 2000 and 4000 ms: a gap before the last one.
   final bars = BarSeries()
@@ -47,5 +49,20 @@ void main() {
     final s = space(data: BarSeries());
     expect(s.toPixel((time: 1000, price: 1)).x.isFinite, isTrue);
     expect(s.toAnchor((x: 50, y: 50)).time.isFinite, isTrue);
+  });
+
+  test('barAt: the high or low an anchor is near', () {
+    final bars = BarSeries()
+      ..setAll([
+        for (var i = 0; i < 3; i++)
+          Bar(time: i * 60000, open: 100, high: 150, low: 50, close: 100)
+      ]);
+    final s = gridSpace(bars: bars);
+    expect(s.barAt(at(1, 145)), (high: true, price: 150.0, length: 60000));
+    expect(s.barAt(at(1, 50)), (high: false, price: 50.0, length: 60000));
+    expect(s.barAt(at(1, 100)), isNull, reason: 'in the middle');
+    expect(s.barAt(at(1.5, 150)), isNull, reason: 'between two bars');
+    expect(s.barAt(at(7, 150)), isNull, reason: 'after the last');
+    expect(s.fixedIf(true).barAt(at(1, 150)), isNull);
   });
 }

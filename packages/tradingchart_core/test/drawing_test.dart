@@ -201,4 +201,74 @@ void main() {
       'extendEnd': false,
     });
   });
+
+  group('an anchor on a longer bar', () {
+    const m = 60000;
+    // Four hours of 15 minute bars from 08:00; the high is at 10:45, the low
+    // at 09:30.
+    BarSeries small({double late = 0}) => BarSeries()
+      ..setAll([
+        for (var i = 0; i < 32; i++)
+          Bar(
+              time: 480 * m + i * 15 * m,
+              open: 100,
+              high: i == 11 ? 110 : (i == 14 && late > 0 ? late : 101),
+              low: i == 6 ? 90 : 99,
+              close: 100)
+      ]);
+    final Anchor top = (time: 480.0 * m, price: 110);
+    Drawing on(AnchorBar? bar, [Anchor? a]) => Drawing(
+        id: 'd',
+        tool: 'trendLine',
+        anchors: [a ?? top, (time: 720.0 * m, price: 100)],
+        anchorBars: [bar, null]);
+    const high = (high: true, price: 110.0, length: 240 * m);
+    double at(Drawing d, BarData bars, [int minutes = 15]) =>
+        d.onBars(bars, minutes * 60000.0).anchors.first.time / m;
+
+    test('goes to the bar that made its high or low', () {
+      expect(at(on(high), small()), 645);
+      expect(at(on((high: false, price: 90, length: 240 * m)), small()), 570);
+      final moved = on(high).onBars(small(), 15.0 * m);
+      expect(moved.anchors.first.price, 110);
+      expect(moved.anchors.last, on(high).anchors.last);
+    });
+
+    test('a price that went further later does not take it along', () {
+      expect(at(on(high), small(late: 120)), 645);
+    });
+
+    test('a high that no bar has: the highest', () {
+      expect(at(on((high: true, price: 111, length: 240 * m)), small()), 645);
+    });
+
+    test('stays on bars as long, on bars that begin later and without one', () {
+      expect(at(on(high), small(), 240), 480);
+      expect(at(on(null), small()), 480);
+      expect(at(on(high, (time: 470.0 * m, price: 110)), small()), 470);
+      expect(at(on(high), BarSeries()), 480);
+    });
+
+    test('is saved, and forgotten when the anchor changes', () {
+      final d = on(high);
+      final read = Drawing.fromJson(jsonDecode(jsonEncode(d.toJson())));
+      expect(read.anchorBars, [high, null]);
+      expect(on(null).toJson().containsKey('bars'), isFalse);
+      expect(d.copyWith(anchors: [top, top]).anchorBars, [high, null]);
+      expect(d.copyWith(anchors: [(time: 1, price: 110), top]).anchorBars.first,
+          isNull);
+      for (final bad in [
+        ['up', 1, 1],
+        ['high', 1, 0],
+        'x'
+      ]) {
+        expect(
+            () => Drawing.fromJson({
+                  ...d.toJson(),
+                  'bars': [bad]
+                }),
+            throwsFormatException);
+      }
+    });
+  });
 }
