@@ -35,6 +35,14 @@ Set<StylePart> stylePartsOf(DrawingTool tool, Drawing d, BarData bars) {
   };
 }
 
+/// Whether what [tool] draws for [d] can be seen from [time] on: an anchor is
+/// there, or a line goes on to the right.
+bool reachesPast(DrawingTool tool, Drawing d, BarData bars, double time) =>
+    d.anchors.any((a) => a.time >= time) ||
+    tool.build(d, _spaceFor(tool, d, bars)).any((s) =>
+        s is Segment &&
+        (s.a.x <= s.b.x ? s.extendEnd : s.extendStart || s.a.x == s.b.x));
+
 /// Everything of [s] that can differ, in the colours of [style].
 List<Object?> _look(Shape s, DrawingStyle style) {
   List<Object?> outline() =>

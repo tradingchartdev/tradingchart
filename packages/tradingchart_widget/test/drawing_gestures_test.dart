@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tradingchart_widget/src/render/frame.dart';
 import 'package:tradingchart_widget/src/render/scene.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
@@ -950,6 +951,53 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         tester.getSize(find.byType(DrawingToolIcon).first), const Size(24, 24));
+  });
+
+  testWidgets('a line from a high is on that high on smaller bars too',
+      (tester) async {
+    final small = sampleBars(480);
+    List<Bar> joined(int n) => [
+          for (var i = 0; i < small.length; i += n)
+            Bar(
+                time: small[i].time,
+                open: small[i].open,
+                high: [for (final b in small.skip(i).take(n)) b.high]
+                    .reduce(math.max),
+                low: [for (final b in small.skip(i).take(n)) b.low]
+                    .reduce(math.min),
+                close: small[i + n - 1].close)
+        ];
+    final c = TradingChartController()
+      ..interval = const Duration(hours: 1)
+      ..setBars(joined(60));
+    await tester.pumpWidget(host(TradingChart(controller: c)));
+    c.magnet = MagnetMode.strong;
+    Offset on(int i) {
+      final x = c.viewport.value
+          .indexToX(i.toDouble(), 800 - ChartFrame.priceAxisWidth);
+      return Offset(x, c.priceToY(c.bars.high(i))!);
+    }
+
+    c.startDrawing('trendLine');
+    for (final i in [2, 5]) {
+      await tester.tapAt(on(i));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final d = c.drawings.value.drawings.single;
+    expect([for (final b in d.anchorBars) b!.high], [true, true]);
+    expect(c.drawnAt(d), same(d));
+
+    c
+      ..setBars(small)
+      ..interval = const Duration(minutes: 1);
+    await tester.pump();
+    final there = c.drawnAt(d);
+    for (final (k, a) in there.anchors.indexed) {
+      final i = small.indexWhere((b) => b.time == a.time);
+      expect(small[i].high, d.anchors[k].price);
+      expect(i ~/ 60, [2, 5][k]);
+    }
+    expect(c.drawings.value.drawings.single, same(d), reason: 'not changed');
   });
 }
 

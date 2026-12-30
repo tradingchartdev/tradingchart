@@ -18,6 +18,7 @@
 - `ChartCamera`, for `TradingTerminal.camera`: a picture of the charts with their indicators and drawings, without anything around them. New icons: `UiIcons.camera`, `download` and `share`.
 - `TradingTerminal.events`: your app tells what happens at a time that matters to a symbol, and the charts mark it above the time axis. The canvas settings have a switch for it, "Events".
 - With several charts the crosshair shows in the others too when it is after the last bar.
+- Smaller timeframes load the bars back to the start of the lines on the chart, up to 40,000 bar lengths. A line from before the loaded bars leaned wrong until then.
 
 ## 0.7.11
 

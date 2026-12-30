@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:tradingchart_widget/tradingchart_widget.dart';
 
+import '../style_parts.dart';
 import 'retry.dart';
 
 enum LoadStatus { idle, loading, ready, empty, failed }
@@ -18,7 +19,9 @@ class ChartLoader extends ChangeNotifier {
       required this.controller,
       required this.onError,
       this.bidAsk,
-      this.events});
+      this.events}) {
+    controller.drawings.addListener(_reachDrawings);
+  }
 
   final SymbolSource source;
   final TradingChartController controller;
@@ -38,6 +41,9 @@ class ChartLoader extends ChangeNotifier {
 
   /// Smaller bars that one built bar may need.
   static const _maxJoined = 1440;
+
+  /// How far back a drawing may ask for bars, in bar lengths.
+  static const _maxReach = 40000;
 
   SymbolInfo? _symbol;
   Timeframe? _timeframe;
@@ -60,6 +66,9 @@ class ChartLoader extends ChangeNotifier {
   /// The source's bars before the first whole built one.
   List<Bar> _rest = [];
   Future<void>? _firstLoad;
+
+  /// [_reachDrawings] is loading.
+  bool _reaching = false;
 
   /// The running [loadOlder].
   Future<void>? _more;
@@ -179,8 +188,49 @@ class ChartLoader extends ChangeNotifier {
       onError(e, stack);
       if (_status == LoadStatus.loading) _set(LoadStatus.failed);
     } finally {
-      if (run == _run) _firstLoad = null;
+      if (run == _run) {
+        _firstLoad = null;
+        _reachDrawings();
+      }
     }
+  }
+
+  /// Loads the bars back to the start of the drawings on the chart. Without
+  /// them nobody knows how many there are, and a line would lean wrong.
+  void _reachDrawings() {
+    final bars = controller.loadedBars;
+    if (_status != LoadStatus.ready ||
+        _firstLoad != null ||
+        _reaching ||
+        _ended ||
+        bars.isEmpty) {
+      return;
+    }
+    final first = bars.time(0);
+    final reach = _maxReach * _timeframe!.duration.inMilliseconds;
+    var from = first;
+    for (final d in controller.drawings.value.drawings) {
+      final tool = controller.drawingTools[d.tool];
+      if (tool == null ||
+          tool.paneFixed ||
+          d.hidden ||
+          d.anchors.length < math.max(2, tool.minAnchors) ||
+          !d.visibleFor(controller.interval)) {
+        continue;
+      }
+      final start = d.anchors.map((a) => a.time).reduce(math.min);
+      if (start < from &&
+          first - start <= reach &&
+          reachesPast(tool, d, bars, first)) {
+        from = start;
+      }
+    }
+    if (from == first) return;
+    final run = _run;
+    _reaching = true;
+    loadUntil(bars.length + _maxReach, time: from).whenComplete(() {
+      if (run == _run) _reaching = false;
+    });
   }
 
   /// Shows what the device has and puts the newest page over it. Prices wait
@@ -324,10 +374,11 @@ class ChartLoader extends ChangeNotifier {
     }
   }
 
-  /// Loads until the chart has [count] bars, or all there are. They come to
+  /// Loads until the chart has [count] bars, or all there are, or those since
+  /// [time] (UTC ms). They come to
   /// the chart in one go: each page on its own would compute every indicator
   /// again. Stops at an error, with what it has by then.
-  Future<void> loadUntil(int count) async {
+  Future<void> loadUntil(int count, {double? time}) async {
     final run = _run;
     await _firstLoad;
     while (_more != null) {
@@ -335,14 +386,14 @@ class ChartLoader extends ChangeNotifier {
     }
     if (run != _run || controller.loadedBars.isEmpty) return;
     late final Future<void> mine;
-    mine =
-        Future.any([_loadUntil(count, run), _switched.future]).whenComplete(() {
+    mine = Future.any([_loadUntil(count, time, run), _switched.future])
+        .whenComplete(() {
       if (identical(_more, mine)) _more = null;
     });
     return _more = mine;
   }
 
-  Future<void> _loadUntil(int count, int run) async {
+  Future<void> _loadUntil(int count, double? time, int run) async {
     final each =
         _timeframe!.duration.inMilliseconds / _from.duration.inMilliseconds;
     final need = (count - controller.loadedBars.length) * each;
@@ -350,7 +401,9 @@ class ChartLoader extends ChangeNotifier {
     var got = 0, ended = _ended;
     try {
       while (!ended && got < need) {
-        final page = await _page(pages.lastOrNull?.first.time ?? _oldest);
+        final oldest = pages.lastOrNull?.first.time ?? _oldest;
+        if (time != null && oldest != null && oldest <= time) break;
+        final page = await _page(oldest);
         if (run != _run) return;
         if (page.isEmpty) ended = true;
         if (page.isNotEmpty) pages.add(page);
@@ -458,10 +511,12 @@ class ChartLoader extends ChangeNotifier {
     _pause?.cancel();
     _firstLoad = null;
     _more = null;
+    _reaching = false;
   }
 
   @override
   void dispose() {
+    controller.drawings.removeListener(_reachDrawings);
     _stop();
     super.dispose();
   }

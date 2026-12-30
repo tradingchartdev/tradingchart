@@ -12,6 +12,7 @@
 - `TradingChartController.legendButtons`: the buttons in the legends, off while an app takes a picture of the chart.
 - `TradingChartController.events`: round marks above the time axis at what happens at a time, also in the time to come. The mouse over a mark, or a tap on it, shows a card with your own details (`ChartEvent`, `ChartTheme.showEvents`).
 - The crosshair goes on after the last bar, with the time to come in its label. `TradingChartController.crosshairTime` is that time; `crosshairBar` stays the last bar there.
+- A line drawn on the high or low of a bar is on that same high or low in smaller timeframes too, not at the start of the longer bar. `TradingChartController.drawnAt` tells where a drawing is on these bars.
 
 ## 0.3.12
 

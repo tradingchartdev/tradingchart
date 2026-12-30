@@ -691,6 +691,40 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     expect(source.live, hasLength(1));
   });
+
+  testWidgets('bars come back to the start of a line', (tester) async {
+    final all = run(1050);
+    double ago(int n) => all[all.length - n].time.toDouble();
+    Drawing line(String id, int from, int to, {String tool = 'trendLine'}) =>
+        Drawing(id: id, tool: tool, anchors: [
+          (time: ago(from), price: 100),
+          if (tool != 'horizontalLine') (time: ago(to), price: 101)
+        ]);
+    Future<int> shown(Drawing d) async {
+      make(TestSource(data: (_, __) => all));
+      c.setDrawings(DrawingSet([d]));
+      await loader.open(sym('AAA'), m1);
+      await settle(tester);
+      final n = c.bars.length;
+      end();
+      return n;
+    }
+
+    expect(await shown(line('a', 450, 20)), 500);
+    expect(await shown(line('a', 450, 300)), 100, reason: 'out of sight');
+    expect(await shown(line('a', 450, 300, tool: 'ray')), 500);
+    expect(await shown(line('a', 450, 0, tool: 'horizontalLine')), 100);
+    expect(await shown(line('a', 90, 20)), 100);
+
+    // Drawn later, as on another chart of the symbol.
+    make(TestSource(data: (_, __) => all));
+    await loader.open(sym('AAA'), m1);
+    await settle(tester);
+    c.setDrawings(DrawingSet([line('a', 250, 20)]));
+    await settle(tester);
+    expect(c.bars.length, 300);
+    end();
+  });
 }
 
 class _Throwing extends TestSource {

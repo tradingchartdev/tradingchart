@@ -13,6 +13,7 @@
 - `Indicator.needsTime`: for an indicator that only makes sense on bars of time.
 - `ChartTheme.showSpread`: the ask line and the spread, on or off. `askColor`, `askWidth`, `askDash`, `bidColor`, `bidWidth` and `bidDash`: the style of both price lines.
 - `ChartTheme.showEvents`: the marks of events above the time axis, on or off.
+- `Drawing.anchorBars`: the bar whose high or low an anchor was put on. `Drawing.onBars` finds the shorter bar that made that price, and `PaneSpace.barAt` the bar an anchor is on.
 
 ## 0.3.11
 

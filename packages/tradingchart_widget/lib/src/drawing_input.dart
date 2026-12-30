@@ -150,7 +150,7 @@ final class DrawingInput {
     final pane = scene.paneFor(d.paneId);
     final space = spaceOf(d, scene);
     final h = g.handle;
-    final from0 = g.from.anchors;
+    final from0 = c.drawnAt(g.from).anchors;
     if (h == null) {
       c.dragDrawing(d.copyWith(anchors: [
         for (final a in from0) space.shift(a, delta.dx, delta.dy),
@@ -158,9 +158,17 @@ final class DrawingInput {
     } else if (h < d.anchors.length) {
       final ref =
           from0.length > 1 ? space.toPixel(from0[h == 0 ? 1 : h - 1]) : null;
-      c.dragDrawing(d.copyWith(
-          anchors: [...d.anchors]..[h] = space
-              .toAnchor(snap(e.localPosition, pane, scene, space, ref: ref))));
+      final to =
+          space.toAnchor(snap(e.localPosition, pane, scene, space, ref: ref));
+      final bars = d.anchorBars;
+      c.dragDrawing(d.copyWith(anchors: [...d.anchors]..[h] = to, anchorBars: [
+        for (var k = 0; k < d.anchors.length; k++)
+          k == h
+              ? c.anchorBarOf(d, c.drawingTools[d.tool], to, space)
+              : k < bars.length
+                  ? bars[k]
+                  : null
+      ]));
     }
   }
 
@@ -335,8 +343,9 @@ final class DrawingInput {
   ({String id, int? handle})? _handleAt(
       Offset pos, ChartScene scene, double tol) {
     final id = c.selectedDrawing;
-    final d = id == null ? null : c.drawings.value.byId(id);
-    if (d == null || !isShown(c, d)) return null;
+    final saved = id == null ? null : c.drawings.value.byId(id);
+    if (saved == null || !isShown(c, saved)) return null;
+    final d = c.drawnAt(saved);
     if (!c.drawingTools[d.tool]!.hasHandles) return null;
     final pane = scene.paneFor(d.paneId);
     if (!pane.plot.contains(pos)) return null;
