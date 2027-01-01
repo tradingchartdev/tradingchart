@@ -1276,21 +1276,6 @@ class TradingChartState extends State<TradingChart>
           ],
           if (bricks != null) ...[bricks, gap],
           values,
-          ValueListenableBuilder(
-            valueListenable: _c.bidAsk,
-            builder: (context, _, __) => switch (_c.shownBidAsk) {
-              final q? => Padding(
-                  padding:
-                      EdgeInsets.only(left: wide ? 12 : 0, top: wide ? 0 : 3),
-                  child: Text(
-                      'Spread ${brickSizeText(q.ask - q.bid, _c.pip, _formatPrice)}',
-                      style: TextStyle(
-                          color: Color(_c.theme.text),
-                          fontSize: _c.theme.textSize)),
-                ),
-              null => const SizedBox.shrink(),
-            },
-          ),
         ],
       ),
     );

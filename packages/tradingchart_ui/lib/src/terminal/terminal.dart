@@ -243,7 +243,7 @@ class TradingTerminal extends StatefulWidget {
   final ValueChanged<int?>? onReplayTime;
 
   /// What a symbol is sold and bought at now, and then each change; null when
-  /// the ask is not known. The charts show the ask as a line, and the spread.
+  /// the ask is not known. The charts show the ask as a line.
   final Stream<BidAsk?> Function(SymbolInfo symbol)? bidAsk;
 
   /// What happens at a time that matters to a symbol, such as the results of a

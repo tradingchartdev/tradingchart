@@ -127,8 +127,7 @@ void main() {
       await check(() => tester.enterText(field('Text size'), 'x'), {});
 
       await check(() => tap(tester, toggle('Events')), {'showEvents'});
-      await check(
-          () => tap(tester, toggle('Ask line and spread')), {'showSpread'});
+      await check(() => tap(tester, toggle('Show ask line')), {'showSpread'});
       for (final (line, key) in [('Ask line', 'ask'), ('Bid line', 'bid')]) {
         await tap(tester, button(line));
         await check(() => tap(tester, button('Line width 3')), {'${key}Width'});
