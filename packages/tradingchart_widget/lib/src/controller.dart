@@ -111,8 +111,7 @@ class TradingChartController extends ChangeNotifier with DrawingControls {
   final ValueNotifier<double?> markedPrice = ValueNotifier(null);
 
   /// What the symbol is sold and bought at now, from the app. The chart then
-  /// shows a line at the ask and the spread ([ChartTheme.showSpread]), not in
-  /// a replay. Null, as at first: not known.
+  /// shows a line at the ask ([ChartTheme.showSpread]), not in a replay. Null, as at first: not known.
   final ValueNotifier<BidAsk?> bidAsk = ValueNotifier(null);
 
   /// What the chart marks above its time axis, from the app

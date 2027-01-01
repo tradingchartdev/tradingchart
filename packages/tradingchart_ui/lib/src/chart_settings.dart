@@ -290,7 +290,7 @@ class _SettingsState extends State<_Settings> {
             value: t.showEvents,
             onChanged: (v) => _set(_t.copyWith(showEvents: v))),
         UiToggle(
-            label: 'Ask line and spread',
+            label: 'Show ask line',
             value: t.showSpread,
             onChanged: (v) => _set(_t.copyWith(showSpread: v))),
         UiField('Ask line',

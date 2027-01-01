@@ -90,7 +90,7 @@ String formatValue(ValueFormat f, double v, PriceFormatter price) =>
       ValueFormat.fine => v.toStringAsFixed(5),
     };
 
-/// The size of bricks or a spread: in pips when the symbol has a [pip], else as a price.
+/// The size of bricks: in pips when the symbol has a [pip], else as a price.
 String brickSizeText(double size, double? pip, PriceFormatter price) {
   if (pip == null) return price(size);
   final pips = size / pip;

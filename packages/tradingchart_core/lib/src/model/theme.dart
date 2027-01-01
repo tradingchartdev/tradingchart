@@ -142,8 +142,7 @@ final class ChartTheme {
   /// Time left in the last bar, under the last price.
   final bool showCountdown;
 
-  /// The line at the ask price and the spread in the legend, when the app
-  /// tells the chart both prices.
+  /// The line at the ask price, when the app tells the chart both prices.
   final bool showSpread;
 
   /// The marks of the app's events above the time axis.
